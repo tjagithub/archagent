@@ -11,8 +11,8 @@ use std::time::Duration;
 
 use archagent_broker::{Full, Mailbox};
 
+use crate::lock;
 use crate::protocol::{Event, Message};
-use crate::state::lock;
 
 /// Events held for one subscriber.
 pub(crate) const OUTBOX: usize = 32;

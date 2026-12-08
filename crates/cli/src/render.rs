@@ -2,7 +2,7 @@ use std::fmt::Write;
 
 use archagent_core::delivery::Summary;
 use archagent_core::{Compared, Status};
-use archagent_daemon::protocol::{Event, Status as DaemonStatus, WorktreeState};
+use archagent_daemon::protocol::{EndReason, Event, Session, Status as DaemonStatus, WorktreeState};
 use archagent_engine::{CheckOutput, ModuleInfo, ViewRow};
 
 fn number(v: f64) -> String {
@@ -155,4 +155,42 @@ pub fn event(e: &Event) -> String {
         let _ = writeln!(out, "- {} {}:{} cleared", c.finding.module, c.finding.path, c.finding.line);
     }
     out
+}
+
+fn session_line(s: &Session) -> String {
+    let label = s.label.as_deref().map(|l| format!("  {l}")).unwrap_or_default();
+    let agent = match (&s.harness, s.pid) {
+        (Some(h), Some(pid)) => format!("  {h} pid {pid}"),
+        (None, Some(pid)) => format!("  pid {pid}"),
+        (h, None) => h.as_deref().map(|h| format!("  {h}")).unwrap_or_default(),
+    };
+    let ended = match (s.ended, s.end_reason) {
+        (None, _) => "",
+        (Some(_), Some(EndReason::ProcessExited)) => "  (ended: process exited)",
+        (Some(_), _) => "  (ended)",
+    };
+    format!("{}  {}{agent}{label}{ended}", s.id, s.worktree.display())
+}
+
+pub fn sessions(list: &[Session]) -> String {
+    if list.is_empty() {
+        return "no sessions\n".into();
+    }
+    list.iter().map(|s| session_line(s) + "\n").collect()
+}
+
+/// Children under their parent; a session whose parent is not listed starts a tree.
+pub fn session_tree(list: &[Session]) -> String {
+    fn walk(out: &mut String, list: &[Session], s: &Session, depth: usize) {
+        let _ = writeln!(out, "{}{}", "  ".repeat(depth), session_line(s));
+        for c in list.iter().filter(|c| c.parent.as_deref() == Some(s.id.as_str())) {
+            walk(out, list, c, depth + 1);
+        }
+    }
+    let mut out = String::new();
+    let listed = |id: &Option<String>| id.as_ref().is_some_and(|p| list.iter().any(|s| &s.id == p));
+    for root in list.iter().filter(|s| !listed(&s.parent)) {
+        walk(&mut out, list, root, 0);
+    }
+    if out.is_empty() { "no sessions\n".into() } else { out }
 }

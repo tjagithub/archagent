@@ -1,6 +1,7 @@
 //! `archagent <noun> <verb> [--param]`. Commands go through the repository daemon,
 //! or run the engine in-process with `--no-daemon` (or `ARCHAGENT_NO_DAEMON=1`).
 
+mod args;
 mod render;
 
 use std::io::Write;
@@ -8,143 +9,18 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::anyhow;
-use archagent_core::delivery::Extent;
-use archagent_daemon::protocol::{CheckParams, DirParams, ViewParams, WatchParams, WorktreeState};
+use archagent_daemon::agent::Agent;
+use archagent_daemon::protocol::{
+    CheckParams, DirParams, RegisterParams, Session, SessionListParams, SessionParams, ViewParams, WatchParams,
+    WorktreeState,
+};
 use archagent_daemon::{Client, ClientError, DaemonError, Options, serve};
 use archagent_engine::{CheckOutput, Engine, ModuleInfo, ViewRow};
-use clap::{Args, Parser, Subcommand, ValueEnum};
+use args::*;
+use clap::Parser;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
-
-#[derive(Parser)]
-#[command(name = "archagent", version, about = "Keeps code on its architecture")]
-struct Cli {
-    /// Run as if started in this directory.
-    #[arg(short = 'C', global = true, value_name = "DIR")]
-    dir: Option<PathBuf>,
-    /// Print JSON instead of text.
-    #[arg(long, global = true)]
-    json: bool,
-    /// Run the engine in this process; never start or use the daemon. Also ARCHAGENT_NO_DAEMON=1.
-    #[arg(long, global = true)]
-    no_daemon: bool,
-    #[command(subcommand)]
-    noun: Noun,
-}
-
-#[derive(Subcommand)]
-enum Noun {
-    /// Start, stop or inspect the repository daemon.
-    Daemon {
-        #[command(subcommand)]
-        verb: DaemonVerb,
-    },
-    /// Check a change against the architecture.
-    Check {
-        #[command(subcommand)]
-        verb: CheckVerb,
-    },
-    /// Stream finding changes as files change.
-    Events {
-        #[command(subcommand)]
-        verb: EventsVerb,
-    },
-    /// Inspect the modules and their levels.
-    Module {
-        #[command(subcommand)]
-        verb: ModuleVerb,
-    },
-    /// Inspect the views that apply to a path.
-    View {
-        #[command(subcommand)]
-        verb: ViewVerb,
-    },
-    /// Inspect the worktrees the daemon watches.
-    Worktree {
-        #[command(subcommand)]
-        verb: WorktreeVerb,
-    },
-}
-
-#[derive(Subcommand)]
-enum DaemonVerb {
-    /// Start the daemon in the background, if it does not run.
-    Start,
-    /// Stop the daemon.
-    Stop,
-    /// Show the daemon and its worktrees. Exit 3 when no daemon runs.
-    Status,
-    /// Run the daemon in the foreground.
-    #[command(hide = true)]
-    Run,
-}
-
-#[derive(Subcommand)]
-enum EventsVerb {
-    /// Print an event each time the findings of this worktree change.
-    Watch {
-        /// Events of every worktree, not only this one.
-        #[arg(long)]
-        all: bool,
-        /// Findings per event. 0 shows all.
-        #[arg(long)]
-        budget: Option<usize>,
-    },
-}
-
-#[derive(Subcommand)]
-enum WorktreeVerb {
-    /// List worktrees with their last base → worktree summary.
-    List,
-}
-
-#[derive(Subcommand)]
-enum CheckVerb {
-    /// Compare two snapshots. RANGE uses git diff grammar: none, `staged`, A, A B, A..B, A...B, X^!.
-    Run(RunArgs),
-}
-
-#[derive(Args)]
-struct RunArgs {
-    range: Vec<String>,
-    #[arg(long, value_enum, default_value_t = ExtentArg::Change)]
-    extent: ExtentArg,
-    /// Groups per page. 0 shows all. Default: [delivery] budget in archagent.toml.
-    #[arg(long)]
-    budget: Option<usize>,
-    #[arg(long, default_value_t = 1)]
-    page: usize,
-}
-
-#[derive(Clone, Copy, ValueEnum)]
-enum ExtentArg {
-    Change,
-    Touched,
-    Global,
-}
-
-impl From<ExtentArg> for Extent {
-    fn from(e: ExtentArg) -> Self {
-        match e {
-            ExtentArg::Change => Extent::Change,
-            ExtentArg::Touched => Extent::Touched,
-            ExtentArg::Global => Extent::Global,
-        }
-    }
-}
-
-#[derive(Subcommand)]
-enum ModuleVerb {
-    /// List modules, their root levels and the axes they need.
-    List,
-}
-
-#[derive(Subcommand)]
-enum ViewVerb {
-    /// Show the effective level of every module at a path.
-    Show { path: String },
-}
 
 /// Exit codes: 0 ok, 1 the check fails, 2 usage or configuration error, 3 no daemon (`daemon status`).
 fn main() -> ExitCode {
@@ -162,8 +38,32 @@ fn env_no_daemon() -> bool {
     std::env::var("ARCHAGENT_NO_DAEMON").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
+/// Connects, and registers the calling agent once so the daemon lives as long as the agent does.
 fn connect(dir: &Path) -> Result<Client, ClientError> {
-    Client::ensure(dir, &std::env::current_exe()?)
+    let mut client = Client::ensure(dir, &std::env::current_exe()?)?;
+    if std::env::var_os("ARCHAGENT_SESSION").is_none()
+        && let Some(agent) = Agent::from_env()
+    {
+        let params = register_params(dir, Some(&agent), None, None, None);
+        if let Err(e) = client.call::<_, Session>("session.register", &params) {
+            eprintln!("archagent: could not register this agent: {e}");
+        }
+    }
+    Ok(client)
+}
+
+/// A subagent shares its parent's process, so only a top-level session takes the agent's client key.
+fn register_params(
+    dir: &Path,
+    agent: Option<&Agent>,
+    parent: Option<String>,
+    client: Option<String>,
+    label: Option<String>,
+) -> RegisterParams {
+    let client = client.or_else(|| parent.is_none().then(|| agent.map(|a| a.client.clone())).flatten());
+    let (harness, pid, pid_start) =
+        agent.map(|a| (Some(a.harness.clone()), a.pid, a.pid_start.clone())).unwrap_or_default();
+    RegisterParams { dir: dir.to_path_buf(), parent, client, label, harness, pid, pid_start }
 }
 
 /// Calls the daemon; runs `local` when the daemon is off or cannot be reached, but not after a start timeout.
@@ -230,11 +130,13 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             let name = match noun {
                 Noun::Daemon { .. } => "daemon",
                 Noun::Events { .. } => "events",
+                Noun::Session { .. } => "session",
                 _ => "worktree",
             };
             Err(anyhow!("`{name}` needs the daemon; drop --no-daemon or ARCHAGENT_NO_DAEMON"))
         }
         Noun::Daemon { verb } => daemon(&dir, verb, json),
+        Noun::Session { verb } => session(&dir, verb, json),
         Noun::Worktree { verb: WorktreeVerb::List } => {
             let list: Vec<WorktreeState> = connect(&dir)?.call("worktree.list", &json!({}))?;
             print(json, &list, |l| render::worktrees(l))?;
@@ -287,4 +189,25 @@ fn daemon(dir: &Path, verb: DaemonVerb, json: bool) -> anyhow::Result<ExitCode> 
             Ok(ExitCode::SUCCESS)
         }
     }
+}
+
+fn session(dir: &Path, verb: SessionVerb, json: bool) -> anyhow::Result<ExitCode> {
+    let mut client = Client::ensure(dir, &std::env::current_exe()?)?;
+    match verb {
+        SessionVerb::Register { parent, client: key, label } => {
+            let params = register_params(dir, Agent::from_env().as_ref(), parent, key, label);
+            let s: Session = client.call("session.register", &params)?;
+            print(json, &s, |s| format!("{}\n", s.id))?;
+        }
+        SessionVerb::End { id } => {
+            let ended: Vec<String> = client.call("session.end", &SessionParams { id })?;
+            print(json, &ended, |e| e.iter().map(|id| format!("ended {id}\n")).collect())?;
+        }
+        SessionVerb::List { all } | SessionVerb::Tree { all } => {
+            let tree = matches!(verb, SessionVerb::Tree { .. });
+            let list: Vec<Session> = client.call("session.list", &SessionListParams { all })?;
+            print(json, &list, |l| if tree { render::session_tree(l) } else { render::sessions(l) })?;
+        }
+    }
+    Ok(ExitCode::SUCCESS)
 }

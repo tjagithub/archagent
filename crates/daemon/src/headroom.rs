@@ -4,7 +4,8 @@ use std::time::Duration;
 
 use archagent_broker::{Headroom, allowed};
 
-use crate::state::{State, lock};
+use crate::lock;
+use crate::state::State;
 
 const SAMPLE: Duration = Duration::from_secs(2);
 

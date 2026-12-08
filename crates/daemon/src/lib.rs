@@ -2,20 +2,31 @@
 //! It watches every worktree and pushes finding changes to subscribers (ADR 4, ADR 5).
 //! Work goes through bounded mailboxes and a fixed worker pool (ADR 15).
 
+pub mod agent;
 pub mod client;
 mod headroom;
+mod liveness;
+mod options;
 mod outbox;
 pub mod protocol;
+mod rpc;
 mod server;
+mod sessions;
 mod state;
 mod watch;
 
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::UNIX_EPOCH;
 
 pub use client::{Client, ClientError};
-pub use server::{DaemonError, Options, serve};
+pub use options::Options;
+pub use server::{DaemonError, serve};
+
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// Socket paths are limited to about 104 bytes. Longer ones move to the temp dir.
 const MAX_SOCKET_PATH: usize = 100;

@@ -10,6 +10,7 @@ archagent-broker = { version = "0.1.0", path = "../broker" }
 archagent-core = { version = "0.1.0", path = "../core" }
 archagent-engine = { version = "0.1.0", path = "../engine" }
 archagent-snapshot = { version = "0.1.0", path = "../snapshot" }
+archagent-store = { version = "0.1.0", path = "../store" }
 libc = "0.2.191"
 notify = "9.0.0"
 serde = { version = "1.0.229", features = ["derive"] }

@@ -7,6 +7,8 @@ use archagent_core::delivery::{Extent, Summary};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub use archagent_store::{EndReason, Session};
+
 pub const PARSE_ERROR: i64 = -32700;
 pub const METHOD_NOT_FOUND: i64 = -32601;
 pub const INVALID_PARAMS: i64 = -32602;
@@ -66,6 +68,32 @@ pub struct DirParams {
 pub struct ViewParams {
     pub dir: PathBuf,
     pub path: String,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct RegisterParams {
+    /// A directory inside the session's worktree.
+    pub dir: PathBuf,
+    pub parent: Option<String>,
+    /// A stable key from the agent; registering it again returns the same session.
+    pub client: Option<String>,
+    pub label: Option<String>,
+    pub harness: Option<String>,
+    /// The agent process; the session ends when it exits. The daemon finds its start time if none is given.
+    pub pid: Option<u32>,
+    pub pid_start: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct SessionParams {
+    pub id: String,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct SessionListParams {
+    /// Ended sessions too.
+    #[serde(default)]
+    pub all: bool,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]

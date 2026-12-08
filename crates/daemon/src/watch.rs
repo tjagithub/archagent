@@ -1,7 +1,6 @@
 //! File events to rechecks: classify each path, then wait for quiescence per worktree.
 //! The watcher callback keeps one timestamp per worktree, so an event storm cannot grow a queue.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
@@ -10,7 +9,8 @@ use std::time::{Duration, Instant};
 use archagent_core::config::FILE_NAME;
 use archagent_engine::is_source;
 
-use crate::state::{State, lock};
+use crate::lock;
+use crate::state::State;
 
 const TICK: Duration = Duration::from_millis(50);
 const SKIP_DIRS: &[&str] = &[".git", "node_modules", "target", "dist", "build"];
@@ -18,13 +18,6 @@ const SKIP_DIRS: &[&str] = &[".git", "node_modules", "target", "dist", "build"];
 enum Change {
     Worktree { root: PathBuf, config: bool },
     Worktrees,
-}
-
-/// Pending changes, merged at the source.
-#[derive(Default)]
-pub(crate) struct Changes {
-    roots: BTreeMap<PathBuf, Instant>,
-    rediscover: bool,
 }
 
 pub(crate) fn start(state: &Arc<State>) -> notify::Result<()> {

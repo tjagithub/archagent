@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use archagent_broker::{Headroom, Pool, PoolError, Serial};
@@ -13,15 +13,20 @@ use archagent_core::Compared;
 use archagent_core::delivery::{Extent, Summary};
 use archagent_engine::{Cache, Engine, EngineError};
 use archagent_snapshot::{Repo, SnapshotError, Spec, Worktree};
+use archagent_store::Store;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
+use crate::agent::Agents;
+use crate::lock;
+use crate::options::Options;
 use crate::outbox::Subscribers;
 use crate::protocol::{Event, Status, WorktreeState};
-use crate::server::Options;
-use crate::watch::Changes;
 
-pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(PoisonError::into_inner)
+/// Pending file changes, merged at the source; see `watch`.
+#[derive(Default)]
+pub(crate) struct Changes {
+    pub roots: BTreeMap<PathBuf, Instant>,
+    pub rediscover: bool,
 }
 
 struct LastCheck {
@@ -48,6 +53,8 @@ pub(crate) struct State {
     pub connections: AtomicUsize,
     /// The latest sample; see `headroom::control`.
     pub headroom: Mutex<Headroom>,
+    pub store: Store,
+    pub agents: Agents,
     rechecks: Serial<PathBuf>,
     started: Instant,
     cache: Cache,
@@ -58,7 +65,7 @@ pub(crate) struct State {
 }
 
 impl State {
-    pub fn new(common: PathBuf, socket: PathBuf, opts: Options) -> Arc<Self> {
+    pub fn new(common: PathBuf, socket: PathBuf, opts: Options, store: Store) -> Arc<Self> {
         let pool = Arc::new(Pool::new(opts.workers, opts.queue, opts.wait));
         Arc::new_cyclic(|me: &std::sync::Weak<Self>| {
             let me = me.clone();
@@ -67,15 +74,24 @@ impl State {
                     state.recheck(root);
                 }
             });
-            Self::with(common, socket, opts, pool, rechecks)
+            Self::with(common, socket, opts, store, pool, rechecks)
         })
     }
 
-    fn with(common: PathBuf, socket: PathBuf, opts: Options, pool: Arc<Pool>, rechecks: Serial<PathBuf>) -> Self {
+    fn with(
+        common: PathBuf,
+        socket: PathBuf,
+        opts: Options,
+        store: Store,
+        pool: Arc<Pool>,
+        rechecks: Serial<PathBuf>,
+    ) -> Self {
         Self {
             common,
             socket,
             opts,
+            store,
+            agents: Agents::default(),
             watcher: Mutex::new(None),
             changes: Mutex::default(),
             subscribers: Subscribers::default(),

@@ -10,39 +10,17 @@ use std::time::Duration;
 use archagent_broker::PoolError;
 use archagent_engine::{Engine, EngineError};
 use archagent_snapshot::SnapshotError;
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::client::{ClientError, locate};
+use crate::options::Options;
 use crate::protocol::*;
+use crate::rpc::{ok, params, rpc_error};
 use crate::state::State;
-use crate::{headroom, watch};
-
-#[derive(Debug, Clone)]
-pub struct Options {
-    /// Stop after this long without requests or subscribers.
-    pub idle: Duration,
-    /// Wait for this long without file changes before a recheck.
-    pub quiescence: Duration,
-    /// Threads that run checks.
-    pub workers: usize,
-    /// Checks that may wait for a worker. A request waits up to `wait` for room, then gets `BUSY`.
-    pub queue: usize,
-    pub wait: Duration,
-}
+use crate::{headroom, sessions, watch};
 
 /// Connections beyond this get `BUSY` and are closed.
 const MAX_CONNECTIONS: usize = 256;
-
-impl Default for Options {
-    fn default() -> Self {
-        let idle = std::env::var("ARCHAGENT_IDLE_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(1800);
-        let workers = thread::available_parallelism().map_or(4, |n| n.get());
-        let quiescence = Duration::from_millis(300);
-        Self { idle: Duration::from_secs(idle), quiescence, workers, queue: workers * 4, wait: Duration::from_secs(30) }
-    }
-}
 
 #[derive(Debug, thiserror::Error)]
 pub enum DaemonError {
@@ -56,6 +34,8 @@ pub enum DaemonError {
     Io(#[from] std::io::Error),
     #[error("watch: {0}")]
     Watch(#[from] notify::Error),
+    #[error(transparent)]
+    Store(#[from] archagent_store::StoreError),
 }
 
 /// Runs the daemon of the repository that contains `dir` until it is stopped or idle.
@@ -75,8 +55,10 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
         _ => {}
     }
+    let store = archagent_store::Store::open(&common.join("archagent").join("store.redb"))?;
     let listener = UnixListener::bind(&socket)?;
-    let state = State::new(common, socket.clone(), opts);
+    let state = State::new(common, socket, opts, store);
+    let socket = state.socket.clone();
     headroom::apply(&state);
     let s = state.clone();
     thread::spawn(move || headroom::control(&s));
@@ -84,6 +66,8 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
     state.rediscover()?.iter().for_each(|r| state.request_recheck(r));
     let s = state.clone();
     thread::spawn(move || idle_stop(&s));
+    let s = state.clone();
+    thread::spawn(move || crate::liveness::reap(&s));
     eprintln!("archagent daemon {} pid {} on {}", crate::build_id(), std::process::id(), socket.display());
 
     for stream in listener.incoming() {
@@ -104,7 +88,8 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
     }
     state.pool.close();
     state.subscribers.close_all();
-    *crate::state::lock(&state.watcher) = None;
+    *crate::lock(&state.watcher) = None;
+    state.store.close();
     let _ = std::fs::remove_file(&socket);
     drop(lock);
     eprintln!("archagent daemon stopped");
@@ -112,18 +97,16 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
 }
 
 fn idle_stop(state: &State) {
-    let tick = (state.opts.idle / 10).clamp(Duration::from_millis(50), Duration::from_secs(30));
+    let tick = (state.opts.idle.min(state.opts.linger) / 10).clamp(Duration::from_millis(50), Duration::from_secs(30));
     while !state.is_stopping() {
         thread::sleep(tick);
-        if state.subscribers.count() == 0 && state.idle() >= state.opts.idle {
-            eprintln!("archagent daemon idle for {:?}", state.opts.idle);
+        // A live agent keeps the daemon; after the last one exits it lingers briefly.
+        let wait = if state.agents.seen() { state.opts.linger.min(state.opts.idle) } else { state.opts.idle };
+        if state.subscribers.count() == 0 && state.agents.live() == 0 && state.idle() >= wait {
+            eprintln!("archagent daemon idle for {wait:?}");
             state.stop();
         }
     }
-}
-
-fn rpc_error(code: i64, e: impl std::fmt::Display) -> RpcError {
-    RpcError { code, message: e.to_string() }
 }
 
 fn reply(out: &mut UnixStream, id: Value, result: Result<Value, RpcError>) -> bool {
@@ -185,14 +168,6 @@ fn connection(state: &Arc<State>, stream: UnixStream) {
     }
 }
 
-fn params<T: DeserializeOwned>(v: Value) -> Result<T, RpcError> {
-    serde_json::from_value(v).map_err(|e| rpc_error(INVALID_PARAMS, e))
-}
-
-fn ok<T: Serialize>(v: T) -> Result<Value, RpcError> {
-    serde_json::to_value(v).map_err(|e| rpc_error(ENGINE_ERROR, e))
-}
-
 fn engine_for(state: &State, dir: &Path) -> Result<Arc<Engine>, RpcError> {
     let engine = state.resolve_root(dir).and_then(|root| state.engine(&root));
     engine.map_err(|e: EngineError| rpc_error(ENGINE_ERROR, e))
@@ -201,7 +176,7 @@ fn engine_for(state: &State, dir: &Path) -> Result<Arc<Engine>, RpcError> {
 /// The dispatcher: control methods answer on the connection thread; checks go to the worker pool.
 fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcError> {
     if matches!(method, "check.run" | "module.list" | "view.show") {
-        let h = *crate::state::lock(&state.headroom);
+        let h = *crate::lock(&state.headroom);
         if h.critical() {
             return Err(rpc_error(BUSY, format!("memory is low ({}% free); try again", h.mem_free_pct.unwrap_or(0))));
         }
@@ -214,6 +189,7 @@ fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcErro
     match method {
         "daemon.status" => ok(state.status()),
         "daemon.stop" => Ok(Value::Null),
+        m if m.starts_with("session.") => sessions::handle(state, m, p),
         "worktree.list" => {
             state.rediscover().map_err(|e| rpc_error(ENGINE_ERROR, e))?;
             ok(state.worktree_states())
