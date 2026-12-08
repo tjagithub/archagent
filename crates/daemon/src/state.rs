@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use archagent_broker::{Pool, PoolError, Serial};
+use archagent_broker::{Headroom, Pool, PoolError, Serial};
 use archagent_core::Compared;
 use archagent_core::delivery::{Extent, Summary};
 use archagent_engine::{Cache, Engine, EngineError};
@@ -46,6 +46,8 @@ pub(crate) struct State {
     pub subscribers: Subscribers,
     pub pool: Arc<Pool>,
     pub connections: AtomicUsize,
+    /// The latest sample; see `headroom::control`.
+    pub headroom: Mutex<Headroom>,
     rechecks: Serial<PathBuf>,
     started: Instant,
     cache: Cache,
@@ -79,6 +81,7 @@ impl State {
             subscribers: Subscribers::default(),
             pool,
             connections: AtomicUsize::new(0),
+            headroom: Mutex::default(),
             rechecks,
             started: Instant::now(),
             cache: Cache::default(),
@@ -254,6 +257,7 @@ impl State {
     }
 
     pub fn status(&self) -> Status {
+        let headroom = *lock(&self.headroom);
         Status {
             pid: std::process::id(),
             build: crate::build_id(),
@@ -264,6 +268,9 @@ impl State {
             subscribers: self.subscribers.count(),
             connections: self.connections.load(Ordering::SeqCst),
             workers: self.pool.workers(),
+            limit: self.pool.limit(),
+            load: headroom.load,
+            mem_free_pct: headroom.mem_free_pct,
             running: self.pool.running(),
             queued: self.pool.queued(),
             queue_capacity: self.pool.capacity(),

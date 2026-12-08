@@ -119,6 +119,7 @@ dependencies = [
  "archagent-core",
  "archagent-engine",
  "archagent-snapshot",
+ "libc",
  "notify",
  "serde",
  "serde_json",

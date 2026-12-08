@@ -50,6 +50,15 @@ A dated log of what was built and learned. Decisions go to `docs/adr/README.md`;
   `Client::ensure` takes `start.lock` before it spawns or replaces a daemon. The CLI no longer runs in-process after
   `StartTimeout`. Checked with a sequential smoke test (two checks, one daemon; a direct `daemon run` refused).
 
+## 2026-12-08: running limit from headroom
+
+- The pool size is now a ceiling. A `Gate` (semaphore with a changeable limit) admits workers; `headroom::control`
+  sets it every 2 s from the load average and free memory. Live: load 5.4 on 10 cores, 46% free, so limit 5.
+- Idle workers hold a permit only for 250 ms (`RECHECK`), so a lowered limit takes effect within that time.
+- Surprise: `Status { a: lock(&m).x, b: lock(&m).y }` deadlocks. The first guard lives to the end of the statement.
+  Copy the value out first. Found with `sample <pid>` on the hung test binary.
+- An old daemon whose status does not parse is now treated as another build and replaced.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

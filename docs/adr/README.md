@@ -42,4 +42,5 @@ Every decision, newest last. Significant decisions have an ADR. Small ones are r
 | 2026-12-08 | When the daemon cannot be reached, `check`, `module` and `view` run in-process with a notice. Daemon errors (for example config) are not retried. | ADR 4 |
 | 2026-12-08 | Rechecks wait for 300 ms of quiescence. The default idle stop is 30 min. | ADR 5, ADR 13 |
 | 2026-12-08 | Pool size: one worker per core, queue 4 × workers, wait 30 s. Outbox 32 events, stall limit 10 s. | ADR 15 |
+| 2026-12-08 | The running limit follows headroom every 2 s; memory steps at 30/20/10% free, refusal under 5% (provisional). | ADR 15 |
 | 2026-12-08 | A start timeout is an error; the CLI falls back to in-process only when the daemon cannot be reached. Replaces the earlier fallback rule. | ADR 4, ADR 15 |

@@ -115,3 +115,46 @@ fn serial_keys_never_overlap_and_requests_merge() {
     assert!((1..=2).contains(&n), "{n} runs");
     assert!(!overlap.load(Ordering::SeqCst));
 }
+
+fn peak(pool: &Arc<Pool>, jobs: usize) -> usize {
+    let (now, max) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+    let handles: Vec<_> = (0..jobs)
+        .map(|_| {
+            let (p, now, max) = (pool.clone(), now.clone(), max.clone());
+            thread::spawn(move || {
+                p.run(move || {
+                    max.fetch_max(now.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+                    thread::sleep(Duration::from_millis(20));
+                    now.fetch_sub(1, Ordering::SeqCst);
+                })
+            })
+        })
+        .collect();
+    handles.into_iter().for_each(|h| h.join().unwrap().unwrap());
+    max.load(Ordering::SeqCst)
+}
+
+#[test]
+fn the_limit_caps_running_jobs_and_can_rise() {
+    let pool = Arc::new(Pool::new(4, 64, Duration::from_secs(5)));
+    pool.set_limit(1);
+    thread::sleep(crate::pool::RECHECK * 2);
+    assert_eq!(peak(&pool, 6), 1);
+    pool.set_limit(9);
+    assert_eq!(pool.limit(), 4);
+    assert!(peak(&pool, 8) > 1);
+}
+
+#[test]
+fn allowed_follows_idle_cores_and_free_memory() {
+    let idle = Headroom { cores: 8, load: 0.5, mem_free_pct: Some(60) };
+    assert_eq!(allowed(8, 0, &idle), 8);
+    let busy = Headroom { load: 6.0, ..idle };
+    assert_eq!(allowed(8, 0, &busy), 2);
+    assert_eq!(allowed(8, 4, &busy), 6, "our own checks leave room for themselves");
+    assert_eq!(allowed(8, 0, &Headroom { load: 30.0, ..idle }), 1);
+    assert_eq!(allowed(8, 0, &Headroom { mem_free_pct: Some(25), ..idle }), 4);
+    assert_eq!(allowed(8, 0, &Headroom { mem_free_pct: Some(8), ..idle }), 1);
+    assert!(Headroom { mem_free_pct: Some(4), ..idle }.critical());
+    assert!(!Headroom { mem_free_pct: None, ..idle }.critical());
+}

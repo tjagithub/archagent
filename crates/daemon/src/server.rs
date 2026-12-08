@@ -17,7 +17,7 @@ use serde_json::Value;
 use crate::client::{ClientError, locate};
 use crate::protocol::*;
 use crate::state::State;
-use crate::watch;
+use crate::{headroom, watch};
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -77,6 +77,9 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
     }
     let listener = UnixListener::bind(&socket)?;
     let state = State::new(common, socket.clone(), opts);
+    headroom::apply(&state);
+    let s = state.clone();
+    thread::spawn(move || headroom::control(&s));
     watch::start(&state)?;
     state.rediscover()?.iter().for_each(|r| state.request_recheck(r));
     let s = state.clone();
@@ -198,6 +201,10 @@ fn engine_for(state: &State, dir: &Path) -> Result<Arc<Engine>, RpcError> {
 /// The dispatcher: control methods answer on the connection thread; checks go to the worker pool.
 fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcError> {
     if matches!(method, "check.run" | "module.list" | "view.show") {
+        let h = *crate::state::lock(&state.headroom);
+        if h.critical() {
+            return Err(rpc_error(BUSY, format!("memory is low ({}% free); try again", h.mem_free_pct.unwrap_or(0))));
+        }
         let (s, m) = (state.clone(), method.to_string());
         return state.pool.run(move || work(&s, &m, p)).map_err(|e| match e {
             PoolError::Busy => rpc_error(BUSY, format!("{e}: {} checks queued", state.pool.queued())),

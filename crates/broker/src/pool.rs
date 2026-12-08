@@ -6,7 +6,11 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use crate::mailbox::{Full, Mailbox, SendError};
+use crate::gate::Gate;
+use crate::mailbox::{Full, Mailbox, Recv, SendError};
+
+/// How long an idle worker holds its permit before it checks the limit again.
+pub(crate) const RECHECK: Duration = Duration::from_millis(250);
 
 pub(crate) type Job = Box<dyn FnOnce() + Send>;
 
@@ -31,11 +35,12 @@ impl fmt::Display for PoolError {
 
 impl std::error::Error for PoolError {}
 
-/// A fixed number of workers behind one bounded queue: the capacity controller.
+/// A fixed number of workers behind one bounded queue. At most `limit` of them run jobs at once.
 pub struct Pool {
     queue: Arc<Mailbox<Job>>,
     workers: usize,
     busy: Arc<AtomicUsize>,
+    gate: Arc<Gate>,
 }
 
 impl Pool {
@@ -45,22 +50,34 @@ impl Pool {
         let queue: Arc<Mailbox<Job>> = Arc::new(Mailbox::new(capacity, full));
         let busy = Arc::new(AtomicUsize::new(0));
         let workers = workers.max(1);
+        let gate = Arc::new(Gate::new(workers));
         for n in 0..workers {
-            let (q, b) = (queue.clone(), busy.clone());
+            let (q, b, g) = (queue.clone(), busy.clone(), gate.clone());
             let spawned = thread::Builder::new().name(format!("archagent-worker-{n}")).spawn(move || {
-                while let Some(job) = q.recv() {
-                    b.fetch_add(1, Ordering::SeqCst);
-                    if catch_unwind(AssertUnwindSafe(job)).is_err() {
-                        eprintln!("archagent: a job panicked");
+                loop {
+                    g.acquire();
+                    let closed = match q.recv_timeout(RECHECK) {
+                        Ok(job) => {
+                            b.fetch_add(1, Ordering::SeqCst);
+                            if catch_unwind(AssertUnwindSafe(job)).is_err() {
+                                eprintln!("archagent: a job panicked");
+                            }
+                            b.fetch_sub(1, Ordering::SeqCst);
+                            false
+                        }
+                        Err(e) => matches!(e, Recv::Closed),
+                    };
+                    g.release();
+                    if closed {
+                        break;
                     }
-                    b.fetch_sub(1, Ordering::SeqCst);
                 }
             });
             if let Err(e) = spawned {
                 eprintln!("archagent: cannot start worker {n}: {e}");
             }
         }
-        Self { queue, workers, busy }
+        Self { queue, workers, busy, gate }
     }
 
     pub fn submit(&self, job: impl FnOnce() + Send + 'static) -> Result<(), PoolError> {
@@ -83,6 +100,15 @@ impl Pool {
 
     pub fn workers(&self) -> usize {
         self.workers
+    }
+
+    /// Workers that may run jobs at once, from 1 to `workers`.
+    pub fn limit(&self) -> usize {
+        self.gate.limit()
+    }
+
+    pub fn set_limit(&self, n: usize) {
+        self.gate.set_limit(n);
     }
 
     /// Jobs waiting for a worker.

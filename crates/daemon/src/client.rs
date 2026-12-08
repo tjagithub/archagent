@@ -20,6 +20,8 @@ const START_TIMEOUT: Duration = Duration::from_secs(5);
 pub enum ClientError {
     #[error("no daemon is running for {0}")]
     NotRunning(PathBuf),
+    #[error("memory is low ({0}% free); not starting the daemon")]
+    LowMemory(u8),
     #[error("the daemon did not start within {0:?}; see {1}")]
     StartTimeout(Duration, PathBuf),
     #[error(transparent)]
@@ -79,6 +81,10 @@ impl Client {
             let _ = old.call::<_, Value>("daemon.stop", &json!({}));
             wait_unlocked(&crate::lock_path(&common))?;
         }
+        let h = crate::headroom::sample();
+        if h.critical() {
+            return Err(ClientError::LowMemory(h.mem_free_pct.unwrap_or(0)));
+        }
         let log = common.join("archagent").join("daemon.log");
         std::fs::create_dir_all(common.join("archagent"))?;
         let out = OpenOptions::new().create(true).append(true).open(&log)?;
@@ -104,7 +110,8 @@ impl Client {
     /// A connection to a running daemon of this build.
     fn current(socket: &Path) -> Result<Option<Self>, ClientError> {
         let Ok(mut client) = Self::connect(socket) else { return Ok(None) };
-        Ok((client.status()?.build == build_id()).then_some(client))
+        // An older build may not parse as this build's status; it is replaced too.
+        Ok(client.status().is_ok_and(|s| s.build == build_id()).then_some(client))
     }
 
     fn send(&mut self, method: &str, params: Value) -> Result<u64, ClientError> {

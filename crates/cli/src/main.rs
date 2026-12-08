@@ -179,7 +179,7 @@ fn call<P: Serialize, T: DeserializeOwned>(
             Ok(v) => return Ok(v),
             Err(ClientError::Rpc { message, .. }) => return Err(anyhow!(message)),
             // A daemon may still be starting; a second engine here would only add load.
-            Err(e @ ClientError::StartTimeout(..)) => return Err(e.into()),
+            Err(e @ (ClientError::StartTimeout(..) | ClientError::LowMemory(_))) => return Err(e.into()),
             Err(e) => eprintln!("archagent: daemon unavailable ({e}); running in-process"),
         }
     }

@@ -117,7 +117,7 @@ pub fn worktrees(list: &[WorktreeState]) -> String {
 pub fn status(s: &DaemonStatus) -> String {
     let mut out = format!(
         "daemon pid {} build {}, up {}s, idle {}s, {} subscribers, {} connections\n\
-         workers {}: {} running, {} queued of {}\nsocket {}\nworktrees:\n",
+         workers {} (limit {} at load {:.1}, {} memory free): {} running, {} queued of {}\nsocket {}\nworktrees:\n",
         s.pid,
         s.build,
         s.uptime_secs,
@@ -125,6 +125,9 @@ pub fn status(s: &DaemonStatus) -> String {
         s.subscribers,
         s.connections,
         s.workers,
+        s.limit,
+        s.load,
+        s.mem_free_pct.map_or("unknown".to_string(), |p| format!("{p}%")),
         s.running,
         s.queued,
         s.queue_capacity,

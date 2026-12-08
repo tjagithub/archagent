@@ -3,6 +3,7 @@
 //! Work goes through bounded mailboxes and a fixed worker pool (ADR 15).
 
 pub mod client;
+mod headroom;
 mod outbox;
 pub mod protocol;
 mod server;

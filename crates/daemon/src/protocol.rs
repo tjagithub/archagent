@@ -102,6 +102,13 @@ pub struct Status {
     pub running: usize,
     pub queued: usize,
     pub queue_capacity: usize,
+    /// Checks that may run at once now, from the machine's load and free memory.
+    #[serde(default)]
+    pub limit: usize,
+    #[serde(default)]
+    pub load: f64,
+    #[serde(default)]
+    pub mem_free_pct: Option<u8>,
     pub worktrees: Vec<WorktreeState>,
 }
 
