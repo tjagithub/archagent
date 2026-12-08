@@ -158,3 +158,54 @@ fn allowed_follows_idle_cores_and_free_memory() {
     assert!(Headroom { mem_free_pct: Some(4), ..idle }.critical());
     assert!(!Headroom { mem_free_pct: None, ..idle }.critical());
 }
+
+fn permit_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("archagent-permits-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+#[test]
+fn permits_are_shared_by_pools_on_one_directory_and_freed_on_drop() {
+    let dir = permit_dir("shared");
+    let (one, two) = (Permits::new(&dir, 2), Permits::new(&dir, 2));
+    let a = one.acquire();
+    let b = two.acquire();
+    assert!(a.slot().is_some() && b.slot().is_some() && a.slot() != b.slot());
+    assert!(one.try_acquire().unwrap().is_none());
+    assert_eq!(two.held(), 2);
+    drop(a);
+    assert!(two.try_acquire().unwrap().is_some());
+    // A pool of another size shares the lower slots.
+    let wide = Permits::new(&dir, 3);
+    assert_eq!(wide.try_acquire().unwrap().and_then(|p| p.slot()).map(|n| n != b.slot().unwrap()), Some(true));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_waiter_gets_the_slot_when_it_is_freed() {
+    let dir = permit_dir("wait");
+    let pool = Permits::new(&dir, 1);
+    let held = pool.acquire();
+    let done = Arc::new(AtomicBool::new(false));
+    let (p, d) = (pool.clone(), done.clone());
+    let waiter = thread::spawn(move || {
+        let permit = p.acquire();
+        d.store(true, Ordering::SeqCst);
+        permit.slot()
+    });
+    thread::sleep(Duration::from_millis(60));
+    assert!(!done.load(Ordering::SeqCst));
+    drop(held);
+    assert_eq!(waiter.join().unwrap(), Some(0));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_unusable_permit_directory_runs_without_a_permit() {
+    let file = permit_dir("file");
+    std::fs::write(&file, "").unwrap();
+    let permit = Permits::new(file.join("permits"), 2).acquire();
+    assert_eq!(permit.slot(), None);
+    let _ = std::fs::remove_file(file);
+}

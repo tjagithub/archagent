@@ -216,7 +216,10 @@ impl State {
 
     /// Checks base → worktree and pushes what changed since the last check. The first check is silent.
     fn recheck(&self, root: &Path) {
-        let result = self.engine(root).and_then(|e| Ok((e.policy.budget(), e.check(&Spec::Base, &Spec::Worktree)?)));
+        let result = self.engine(root).and_then(|e| {
+            let _permit = crate::machine::hold();
+            Ok((e.policy.budget(), e.check(&Spec::Base, &Spec::Worktree)?))
+        });
         let mut map = lock(&self.worktrees);
         let Some(t) = map.get_mut(root) else { return };
         let (budget, report) = match result {
@@ -290,6 +293,8 @@ impl State {
             running: self.pool.running(),
             queued: self.pool.queued(),
             queue_capacity: self.pool.capacity(),
+            permits: crate::machine::permits().slots(),
+            permits_held: crate::machine::permits().held(),
             worktrees: self.worktree_states(),
         }
     }

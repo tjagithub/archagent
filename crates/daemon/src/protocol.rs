@@ -137,6 +137,11 @@ pub struct Status {
     pub load: f64,
     #[serde(default)]
     pub mem_free_pct: Option<u8>,
+    /// Machine-wide check slots, shared by all daemons and `--no-daemon` runs, and how many are held.
+    #[serde(default)]
+    pub permits: usize,
+    #[serde(default)]
+    pub permits_held: usize,
     pub worktrees: Vec<WorktreeState>,
 }
 

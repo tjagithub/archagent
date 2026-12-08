@@ -7,6 +7,7 @@ ADR 15. Work enters the daemon in three ways. Each has a bound and a policy for 
 | Connections | 256 | reply `BUSY`, close |
 | Requests `check.run`, `module.list`, `view.show` | pool: one worker per core, queue of 4 × workers | wait 30 s, then `BUSY` (`-32001`) |
 | Running checks | limit from headroom, 1 to workers | wait in the queue |
+| Checks on the machine | one permit per core, shared by all daemons and `--no-daemon` runs | poll until a permit is free |
 | File events | one pending timestamp per worktree | merge |
 | Rechecks | `Serial`: one running and one waiting per worktree | merge |
 | Events to a subscriber | outbox of 32 | drop the oldest; the next event has `missed` |
@@ -25,6 +26,17 @@ Every 2 s the daemon samples the one-minute load average and free memory (`kern.
 `MemAvailable` on Linux). The limit is the number of cores minus the load of other processes, then capped by memory:
 under 30% free half the workers, under 20% a quarter, under 10% one. `daemon status` shows the limit and the sample.
 Under 5% free, checks get `BUSY` and a client does not start a daemon. A lowered limit never stops a running check.
+
+## Machine permits
+
+Each repository has its own daemon, so the pool alone does not bound the machine. Every check (`check.run`, a
+recheck, `--no-daemon`) first takes a permit: an OS lock on one of the files `slot-0` … `slot-<cores-1>` in a
+per-user directory (`~/Library/Caches/archagent/permits` on macOS, `$XDG_CACHE_HOME` or `~/.cache` elsewhere;
+`ARCHAGENT_PERMITS_DIR` and `ARCHAGENT_PERMITS` override). The kernel frees the lock when the holder exits, so
+a killed check leaks nothing. Waiters poll every 2 ms, backing off to 25 ms, with jitter. When the directory
+cannot be used, the check runs without a permit: the pool is a courtesy, not a dependency. Processes with
+different slot counts share the lower slots, so the largest count wins and nothing deadlocks. The design follows
+jdx's mbx. `daemon status` shows the permits held. `module.list` and `view.show` take none.
 
 ## Start and lifetime
 

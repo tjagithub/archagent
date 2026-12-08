@@ -163,6 +163,15 @@ Read `Nukesor/pueue@main` (0abe603, clone in lib-docs). Ideas worth taking, none
 - The commit split: the archunit tests alone failed on 6 daemon cycles that the sessions work removed, so
   archunit went into that commit. `jouet commit` counted it as passing only because `main` fails the same way.
 
+## 2026-12-08: machine-wide permits
+
+- One daemon per repository meant N repositories could run N × cores checks. Checks now take a permit from
+  `broker::Permits`: `File::try_lock` on `slot-<n>` files in a per-user cache directory (std only, Rust 1.89+).
+- From mbx: lease files freed by the kernel, polling with backoff (mbx measured that watching did not pay), and a
+  failure degrades to no permit. I left out mbx's registrar lock; each try is one non-blocking lock per slot.
+- The permit is taken after the engine opens, around the check alone, so a waiting check holds no snapshot work.
+- `held()` probes each slot with `try_lock`, so it briefly takes free slots; fine for `daemon status`.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

@@ -117,7 +117,8 @@ pub fn worktrees(list: &[WorktreeState]) -> String {
 pub fn status(s: &DaemonStatus) -> String {
     let mut out = format!(
         "daemon pid {} build {}, up {}s, idle {}s, {} subscribers, {} connections\n\
-         workers {} (limit {} at load {:.1}, {} memory free): {} running, {} queued of {}\nsocket {}\nworktrees:\n",
+         workers {} (limit {} at load {:.1}, {} memory free): {} running, {} queued of {}\n\
+         machine permits: {} of {} held\nsocket {}\nworktrees:\n",
         s.pid,
         s.build,
         s.uptime_secs,
@@ -131,6 +132,8 @@ pub fn status(s: &DaemonStatus) -> String {
         s.running,
         s.queued,
         s.queue_capacity,
+        s.permits_held,
+        s.permits,
         s.socket.display()
     );
     s.worktrees.iter().for_each(|w| worktree_line(&mut out, w));

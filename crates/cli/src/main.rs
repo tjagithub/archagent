@@ -109,6 +109,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 page: args.page,
             };
             let out: CheckOutput = call(&dir, no_daemon, "check.run", &params, |e| {
+                let _permit = archagent_daemon::machine::hold();
                 Ok(e.run(&params.range, params.extent, params.budget, params.page)?)
             })?;
             print(json, &out, |o| render::check(o, &args.range))?;

@@ -6,6 +6,7 @@ pub mod agent;
 pub mod client;
 mod headroom;
 mod liveness;
+pub mod machine;
 mod options;
 mod outbox;
 pub mod protocol;

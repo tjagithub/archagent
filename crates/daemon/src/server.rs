@@ -202,7 +202,9 @@ fn work(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
     match method {
         "check.run" => {
             let p: CheckParams = params(p)?;
-            let out = engine_for(state, &p.dir)?.run(&p.range, p.extent, p.budget, p.page);
+            let engine = engine_for(state, &p.dir)?;
+            let _permit = crate::machine::hold();
+            let out = engine.run(&p.range, p.extent, p.budget, p.page);
             ok(out.map_err(|e| rpc_error(ENGINE_ERROR, e))?)
         }
         "module.list" => ok(engine_for(state, &params::<DirParams>(p)?.dir)?.modules()),
