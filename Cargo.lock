@@ -97,6 +97,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "archagent-broker"
+version = "0.1.0"
+
+[[package]]
 name = "archagent-core"
 version = "0.1.0"
 dependencies = [
@@ -111,6 +115,7 @@ dependencies = [
 name = "archagent-daemon"
 version = "0.1.0"
 dependencies = [
+ "archagent-broker",
  "archagent-core",
  "archagent-engine",
  "archagent-snapshot",

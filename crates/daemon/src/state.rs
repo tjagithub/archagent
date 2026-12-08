@@ -2,21 +2,23 @@
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use archagent_broker::{Pool, PoolError, Serial};
 use archagent_core::Compared;
 use archagent_core::delivery::{Extent, Summary};
 use archagent_engine::{Cache, Engine, EngineError};
 use archagent_snapshot::{Repo, SnapshotError, Spec, Worktree};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
-use crate::protocol::{Event, Message, Status, WorktreeState};
+use crate::outbox::Subscribers;
+use crate::protocol::{Event, Status, WorktreeState};
 use crate::server::Options;
+use crate::watch::Changes;
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -35,43 +37,55 @@ struct Tracked {
     error: Option<String>,
 }
 
-struct Subscriber {
-    id: u64,
-    stream: UnixStream,
-    root: Option<PathBuf>,
-    budget: Option<usize>,
-}
-
 pub(crate) struct State {
     pub common: PathBuf,
     pub socket: PathBuf,
     pub opts: Options,
     pub watcher: Mutex<Option<RecommendedWatcher>>,
+    pub changes: Mutex<Changes>,
+    pub subscribers: Subscribers,
+    pub pool: Arc<Pool>,
+    pub connections: AtomicUsize,
+    rechecks: Serial<PathBuf>,
     started: Instant,
     cache: Cache,
     last_activity: Mutex<Instant>,
     stopping: AtomicBool,
     worktrees: Mutex<BTreeMap<PathBuf, Tracked>>,
     watched: Mutex<BTreeSet<PathBuf>>,
-    subscribers: Mutex<Vec<Subscriber>>,
-    next_subscriber: AtomicU64,
 }
 
 impl State {
-    pub fn new(common: PathBuf, socket: PathBuf, opts: Options) -> Self {
+    pub fn new(common: PathBuf, socket: PathBuf, opts: Options) -> Arc<Self> {
+        let pool = Arc::new(Pool::new(opts.workers, opts.queue, opts.wait));
+        Arc::new_cyclic(|me: &std::sync::Weak<Self>| {
+            let me = me.clone();
+            let rechecks = Serial::new(pool.clone(), move |root: &PathBuf| {
+                if let Some(state) = me.upgrade() {
+                    state.recheck(root);
+                }
+            });
+            Self::with(common, socket, opts, pool, rechecks)
+        })
+    }
+
+    fn with(common: PathBuf, socket: PathBuf, opts: Options, pool: Arc<Pool>, rechecks: Serial<PathBuf>) -> Self {
         Self {
             common,
             socket,
             opts,
             watcher: Mutex::new(None),
+            changes: Mutex::default(),
+            subscribers: Subscribers::default(),
+            pool,
+            connections: AtomicUsize::new(0),
+            rechecks,
             started: Instant::now(),
             cache: Cache::default(),
             last_activity: Mutex::new(Instant::now()),
             stopping: AtomicBool::new(false),
             worktrees: Mutex::new(BTreeMap::new()),
             watched: Mutex::new(BTreeSet::new()),
-            subscribers: Mutex::new(Vec::new()),
-            next_subscriber: AtomicU64::new(1),
         }
     }
 
@@ -174,8 +188,15 @@ impl State {
         }
     }
 
-    /// Checks base → worktree and, when `notify`, pushes what changed since the last check.
-    pub fn recheck(&self, root: &Path, notify: bool) {
+    /// Queues a recheck on the worktree's actor; requests merge while one is queued or running.
+    pub fn request_recheck(&self, root: &Path) {
+        if let Err(e @ PoolError::Busy) = self.rechecks.request(root.to_path_buf()) {
+            eprintln!("archagent: recheck of {}: {e}", root.display());
+        }
+    }
+
+    /// Checks base → worktree and pushes what changed since the last check. The first check is silent.
+    fn recheck(&self, root: &Path) {
         let result = self.engine(root).and_then(|e| Ok((e.policy.budget(), e.check(&Spec::Base, &Spec::Worktree)?)));
         let mut map = lock(&self.worktrees);
         let Some(t) = map.get_mut(root) else { return };
@@ -190,6 +211,7 @@ impl State {
         let sel = report.select(Extent::Change, 0, 1);
         let now: BTreeMap<String, Compared> =
             sel.groups.into_iter().flat_map(|g| g.findings).map(|c| (c.finding.key.clone(), c)).collect();
+        let notify = t.last.is_some();
         let prev = t.last.take().map(|l| l.findings).unwrap_or_default();
         let mut appeared: Vec<Compared> =
             now.iter().filter(|(k, _)| !prev.contains_key(*k)).map(|(_, c)| c.clone()).collect();
@@ -204,42 +226,17 @@ impl State {
             let rank = |c: &Compared| (Reverse(c.finding.level), c.finding.path.clone(), c.finding.line);
             rank(a).cmp(&rank(b))
         });
-        let event =
-            Event { worktree: root.into(), branch, appeared, cleared, more: 0, summary: sel.summary, fails: sel.fails };
-        self.broadcast(event, budget);
-    }
-
-    fn broadcast(&self, event: Event, default_budget: usize) {
-        lock(&self.subscribers).retain_mut(|s| {
-            if s.root.as_ref().is_some_and(|r| *r != event.worktree) {
-                return true;
-            }
-            let budget = s.budget.unwrap_or(default_budget);
-            let take = if budget == 0 { event.appeared.len() } else { budget.min(event.appeared.len()) };
-            let mut e = event.clone();
-            e.more = e.appeared.len() - take;
-            e.appeared.truncate(take);
-            let Ok(params) = serde_json::to_value(&e) else { return true };
-            let msg = Message { jsonrpc: "2.0".into(), id: None, method: "event".into(), params };
-            let Ok(mut line) = serde_json::to_string(&msg) else { return true };
-            line.push('\n');
-            s.stream.write_all(line.as_bytes()).is_ok()
-        });
-    }
-
-    pub fn subscribe(&self, stream: UnixStream, root: Option<PathBuf>, budget: Option<usize>) -> u64 {
-        let id = self.next_subscriber.fetch_add(1, Ordering::SeqCst);
-        let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
-        lock(&self.subscribers).push(Subscriber { id, stream, root, budget });
-        id
-    }
-
-    pub fn unsubscribe(&self, id: u64) {
-        lock(&self.subscribers).retain(|s| s.id != id);
-    }
-
-    pub fn subscriber_count(&self) -> usize {
-        lock(&self.subscribers).len()
+        let event = Event {
+            worktree: root.into(),
+            branch,
+            appeared,
+            cleared,
+            more: 0,
+            missed: 0,
+            summary: sel.summary,
+            fails: sel.fails,
+        };
+        self.subscribers.broadcast(&event, budget);
     }
 
     pub fn worktree_states(&self) -> Vec<WorktreeState> {
@@ -264,7 +261,12 @@ impl State {
             socket: self.socket.clone(),
             uptime_secs: self.started.elapsed().as_secs(),
             idle_secs: self.idle().as_secs(),
-            subscribers: self.subscriber_count(),
+            subscribers: self.subscribers.count(),
+            connections: self.connections.load(Ordering::SeqCst),
+            workers: self.pool.workers(),
+            running: self.pool.running(),
+            queued: self.pool.queued(),
+            queue_capacity: self.pool.capacity(),
             worktrees: self.worktree_states(),
         }
     }

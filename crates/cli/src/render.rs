@@ -116,12 +116,18 @@ pub fn worktrees(list: &[WorktreeState]) -> String {
 
 pub fn status(s: &DaemonStatus) -> String {
     let mut out = format!(
-        "daemon pid {} build {}, up {}s, idle {}s, {} subscribers\nsocket {}\nworktrees:\n",
+        "daemon pid {} build {}, up {}s, idle {}s, {} subscribers, {} connections\n\
+         workers {}: {} running, {} queued of {}\nsocket {}\nworktrees:\n",
         s.pid,
         s.build,
         s.uptime_secs,
         s.idle_secs,
         s.subscribers,
+        s.connections,
+        s.workers,
+        s.running,
+        s.queued,
+        s.queue_capacity,
         s.socket.display()
     );
     s.worktrees.iter().for_each(|w| worktree_line(&mut out, w));
@@ -138,6 +144,9 @@ pub fn event(e: &Event) -> String {
     }
     if e.more > 0 {
         let _ = writeln!(out, "+ {} more: archagent check run", e.more);
+    }
+    if e.missed > 0 {
+        let _ = writeln!(out, "! {} earlier events dropped (slow reader): archagent check run", e.missed);
     }
     for c in &e.cleared {
         let _ = writeln!(out, "- {} {}:{} cleared", c.finding.module, c.finding.path, c.finding.line);

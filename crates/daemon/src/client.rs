@@ -66,12 +66,18 @@ impl Client {
     /// Connects to the daemon of `dir`. Starts `exe daemon run` first when none runs or it is another build.
     pub fn ensure(dir: &Path, exe: &Path) -> Result<Self, ClientError> {
         let (socket, common) = locate(dir)?;
-        if let Ok(mut client) = Self::connect(&socket) {
-            if client.status()?.build == build_id() {
-                return Ok(client);
-            }
-            let _ = client.call::<_, Value>("daemon.stop", &json!({}));
-            wait_gone(&socket);
+        if let Some(client) = Self::current(&socket)? {
+            return Ok(client);
+        }
+        // One client starts the daemon; the others wait here and then find it running.
+        let start = crate::open_lock(&crate::start_lock_path(&common))?;
+        start.lock()?;
+        if let Some(client) = Self::current(&socket)? {
+            return Ok(client);
+        }
+        if let Ok(mut old) = Self::connect(&socket) {
+            let _ = old.call::<_, Value>("daemon.stop", &json!({}));
+            wait_unlocked(&crate::lock_path(&common))?;
         }
         let log = common.join("archagent").join("daemon.log");
         std::fs::create_dir_all(common.join("archagent"))?;
@@ -93,6 +99,12 @@ impl Client {
             std::thread::sleep(Duration::from_millis(50));
         }
         Err(ClientError::StartTimeout(START_TIMEOUT, log))
+    }
+
+    /// A connection to a running daemon of this build.
+    fn current(socket: &Path) -> Result<Option<Self>, ClientError> {
+        let Ok(mut client) = Self::connect(socket) else { return Ok(None) };
+        Ok((client.status()?.build == build_id()).then_some(client))
     }
 
     fn send(&mut self, method: &str, params: Value) -> Result<u64, ClientError> {
@@ -154,9 +166,15 @@ impl Client {
     }
 }
 
-fn wait_gone(socket: &Path) {
+/// Waits until the old daemon has released its lifetime lock.
+fn wait_unlocked(lock: &Path) -> Result<(), ClientError> {
+    let file = crate::open_lock(lock)?;
     let start = Instant::now();
-    while socket.exists() && start.elapsed() < START_TIMEOUT {
+    while file.try_lock().is_err() {
+        if start.elapsed() >= START_TIMEOUT {
+            return Err(ClientError::StartTimeout(START_TIMEOUT, lock.into()));
+        }
         std::thread::sleep(Duration::from_millis(50));
     }
+    Ok(())
 }

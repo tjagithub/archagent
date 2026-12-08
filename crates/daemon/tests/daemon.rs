@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use archagent_core::delivery::Extent;
 use archagent_daemon::protocol::{CheckParams, Event, WatchParams, WorktreeState};
-use archagent_daemon::{Client, Options, build_id, serve, socket_path};
+use archagent_daemon::{Client, DaemonError, Options, build_id, serve, socket_path};
 use archagent_engine::CheckOutput;
 use serde_json::{Value, json};
 
@@ -65,12 +65,13 @@ fn serves_checks_pushes_events_and_tracks_worktrees() {
     git(d, &["commit", "-q", "-m", "base"]);
 
     let dir = d.to_path_buf();
-    let opts = Options { idle: Duration::from_secs(120), quiescence: Duration::from_millis(150) };
+    let opts = Options { idle: Duration::from_secs(120), quiescence: Duration::from_millis(150), ..Options::default() };
     let server = thread::spawn(move || serve(&dir, opts));
     let mut client = wait_for("the socket", || Client::for_dir(d).ok());
 
     let status = client.status().unwrap();
     assert_eq!((status.build, status.worktrees.len()), (build_id(), 1));
+    assert!(status.workers > 0 && status.queue_capacity >= status.workers);
     let params = CheckParams { dir: d.into(), range: vec![], extent: Extent::Change, budget: None, page: 1 };
     let out: CheckOutput = client.call("check.run", &params).unwrap();
     assert!(!out.selection.fails);
@@ -98,6 +99,30 @@ fn serves_checks_pushes_events_and_tracks_worktrees() {
     assert!(list.iter().any(|w| w.branch.as_deref() == Some("other")));
 
     let socket = socket_path(&std::fs::canonicalize(d.join(".git")).unwrap());
+    let _: Value = client.call("daemon.stop", &json!({})).unwrap();
+    server.join().unwrap().unwrap();
+    assert!(!socket.exists());
+}
+
+#[test]
+fn one_daemon_per_repository_and_a_stale_socket_is_replaced() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    git(d, &["init", "-q", "-b", "main"]);
+    put(d, "archagent.toml", CONFIG);
+    git(d, &["add", "archagent.toml"]);
+    git(d, &["commit", "-q", "-m", "base"]);
+    let socket = socket_path(&std::fs::canonicalize(d.join(".git")).unwrap());
+    std::fs::create_dir_all(socket.parent().unwrap()).unwrap();
+    drop(std::os::unix::net::UnixListener::bind(&socket).unwrap());
+
+    let (dir, opts) = (d.to_path_buf(), Options { idle: Duration::from_secs(120), ..Options::default() });
+    let server = thread::spawn(move || serve(&dir, opts));
+    let mut client = wait_for("the socket", || Client::for_dir(d).ok());
+    let second = serve(d, Options::default());
+    assert!(matches!(second, Err(DaemonError::AlreadyRunning(_))), "{second:?}");
+    assert!(client.status().is_ok(), "the second daemon left the first one's socket alone");
+
     let _: Value = client.call("daemon.stop", &json!({})).unwrap();
     server.join().unwrap().unwrap();
     assert!(!socket.exists());

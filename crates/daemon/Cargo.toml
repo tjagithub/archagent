@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+archagent-broker = { version = "0.1.0", path = "../broker" }
 archagent-core = { version = "0.1.0", path = "../core" }
 archagent-engine = { version = "0.1.0", path = "../engine" }
 archagent-snapshot = { version = "0.1.0", path = "../snapshot" }

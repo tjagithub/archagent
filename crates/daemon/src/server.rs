@@ -1,10 +1,13 @@
+use std::fs::TryLockError;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::Duration;
 
+use archagent_broker::PoolError;
 use archagent_engine::{Engine, EngineError};
 use archagent_snapshot::SnapshotError;
 use serde::Serialize;
@@ -22,12 +25,22 @@ pub struct Options {
     pub idle: Duration,
     /// Wait for this long without file changes before a recheck.
     pub quiescence: Duration,
+    /// Threads that run checks.
+    pub workers: usize,
+    /// Checks that may wait for a worker. A request waits up to `wait` for room, then gets `BUSY`.
+    pub queue: usize,
+    pub wait: Duration,
 }
+
+/// Connections beyond this get `BUSY` and are closed.
+const MAX_CONNECTIONS: usize = 256;
 
 impl Default for Options {
     fn default() -> Self {
         let idle = std::env::var("ARCHAGENT_IDLE_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(1800);
-        Self { idle: Duration::from_secs(idle), quiescence: Duration::from_millis(300) }
+        let workers = thread::available_parallelism().map_or(4, |n| n.get());
+        let quiescence = Duration::from_millis(300);
+        Self { idle: Duration::from_secs(idle), quiescence, workers, queue: workers * 4, wait: Duration::from_secs(30) }
     }
 }
 
@@ -51,18 +64,21 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
     if let Some(parent) = socket.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    if socket.exists() {
-        if UnixStream::connect(&socket).is_ok() {
-            return Err(DaemonError::AlreadyRunning(socket));
-        }
-        std::fs::remove_file(&socket)?;
+    let lock = crate::open_lock(&crate::lock_path(&common))?;
+    match lock.try_lock() {
+        Ok(()) => {}
+        Err(TryLockError::WouldBlock) => return Err(DaemonError::AlreadyRunning(socket)),
+        Err(TryLockError::Error(e)) => return Err(e.into()),
+    }
+    // The lock holder owns the socket, so one left behind is stale.
+    match std::fs::remove_file(&socket) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+        _ => {}
     }
     let listener = UnixListener::bind(&socket)?;
-    let state = Arc::new(State::new(common, socket.clone(), opts));
+    let state = State::new(common, socket.clone(), opts);
     watch::start(&state)?;
-    let roots = state.rediscover()?;
-    let s = state.clone();
-    thread::spawn(move || roots.iter().for_each(|r| s.recheck(r, false)));
+    state.rediscover()?.iter().for_each(|r| state.request_recheck(r));
     let s = state.clone();
     thread::spawn(move || idle_stop(&s));
     eprintln!("archagent daemon {} pid {} on {}", crate::build_id(), std::process::id(), socket.display());
@@ -71,12 +87,23 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
         if state.is_stopping() {
             break;
         }
-        if let Ok(stream) = stream {
-            let s = state.clone();
-            thread::spawn(move || connection(&s, stream));
+        let Ok(mut stream) = stream else { continue };
+        if state.connections.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+            state.connections.fetch_sub(1, Ordering::SeqCst);
+            reply(&mut stream, Value::Null, Err(rpc_error(BUSY, "too many connections")));
+            continue;
         }
+        let s = state.clone();
+        thread::spawn(move || {
+            connection(&s, stream);
+            s.connections.fetch_sub(1, Ordering::SeqCst);
+        });
     }
+    state.pool.close();
+    state.subscribers.close_all();
+    *crate::state::lock(&state.watcher) = None;
     let _ = std::fs::remove_file(&socket);
+    drop(lock);
     eprintln!("archagent daemon stopped");
     Ok(())
 }
@@ -85,7 +112,7 @@ fn idle_stop(state: &State) {
     let tick = (state.opts.idle / 10).clamp(Duration::from_millis(50), Duration::from_secs(30));
     while !state.is_stopping() {
         thread::sleep(tick);
-        if state.subscriber_count() == 0 && state.idle() >= state.opts.idle {
+        if state.subscribers.count() == 0 && state.idle() >= state.opts.idle {
             eprintln!("archagent daemon idle for {:?}", state.opts.idle);
             state.stop();
         }
@@ -107,7 +134,7 @@ fn reply(out: &mut UnixStream, id: Value, result: Result<Value, RpcError>) -> bo
     out.write_all(line.as_bytes()).is_ok()
 }
 
-fn connection(state: &State, stream: UnixStream) {
+fn connection(state: &Arc<State>, stream: UnixStream) {
     let Ok(read) = stream.try_clone() else { return };
     let mut out = stream;
     let mut subscription = None;
@@ -138,7 +165,7 @@ fn connection(state: &State, stream: UnixStream) {
                 break;
             }
             if let (Ok((p, root)), Ok(stream)) = (result, out.try_clone()) {
-                subscription = Some(state.subscribe(stream, root, p.budget));
+                subscription = Some(state.subscribers.add(stream, root, p.budget));
             }
             continue;
         }
@@ -151,7 +178,7 @@ fn connection(state: &State, stream: UnixStream) {
         }
     }
     if let Some(id) = subscription {
-        state.unsubscribe(id);
+        state.subscribers.remove(id);
     }
 }
 
@@ -168,7 +195,15 @@ fn engine_for(state: &State, dir: &Path) -> Result<Arc<Engine>, RpcError> {
     engine.map_err(|e: EngineError| rpc_error(ENGINE_ERROR, e))
 }
 
-fn dispatch(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
+/// The dispatcher: control methods answer on the connection thread; checks go to the worker pool.
+fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcError> {
+    if matches!(method, "check.run" | "module.list" | "view.show") {
+        let (s, m) = (state.clone(), method.to_string());
+        return state.pool.run(move || work(&s, &m, p)).map_err(|e| match e {
+            PoolError::Busy => rpc_error(BUSY, format!("{e}: {} checks queued", state.pool.queued())),
+            _ => rpc_error(ENGINE_ERROR, e),
+        })?;
+    }
     match method {
         "daemon.status" => ok(state.status()),
         "daemon.stop" => Ok(Value::Null),
@@ -176,6 +211,12 @@ fn dispatch(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
             state.rediscover().map_err(|e| rpc_error(ENGINE_ERROR, e))?;
             ok(state.worktree_states())
         }
+        _ => Err(rpc_error(METHOD_NOT_FOUND, format!("unknown method {method}"))),
+    }
+}
+
+fn work(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
+    match method {
         "check.run" => {
             let p: CheckParams = params(p)?;
             let out = engine_for(state, &p.dir)?.run(&p.range, p.extent, p.budget, p.page);

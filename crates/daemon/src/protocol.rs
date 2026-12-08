@@ -11,6 +11,8 @@ pub const PARSE_ERROR: i64 = -32700;
 pub const METHOD_NOT_FOUND: i64 = -32601;
 pub const INVALID_PARAMS: i64 = -32602;
 pub const ENGINE_ERROR: i64 = -32000;
+/// The work queue stayed full, or there are too many connections. Retry later.
+pub const BUSY: i64 = -32001;
 
 /// A request, or a notification when `id` is absent.
 #[derive(Debug, Serialize, Deserialize)]
@@ -94,6 +96,12 @@ pub struct Status {
     pub uptime_secs: u64,
     pub idle_secs: u64,
     pub subscribers: usize,
+    pub connections: usize,
+    pub workers: usize,
+    /// Checks running and waiting, and the most that may wait.
+    pub running: usize,
+    pub queued: usize,
+    pub queue_capacity: usize,
     pub worktrees: Vec<WorktreeState>,
 }
 
@@ -110,6 +118,9 @@ pub struct Event {
     pub cleared: Vec<Compared>,
     /// Appeared findings left out by the budget.
     pub more: usize,
+    /// Earlier events dropped because this subscriber read too slowly.
+    #[serde(default)]
+    pub missed: u64,
     pub summary: Summary,
     pub fails: bool,
 }

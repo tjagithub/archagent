@@ -1,12 +1,15 @@
 //! One daemon per repository: JSON-RPC 2.0 over a Unix socket, one JSON message per line.
 //! It watches every worktree and pushes finding changes to subscribers (ADR 4, ADR 5).
+//! Work goes through bounded mailboxes and a fixed worker pool (ADR 15).
 
 pub mod client;
+mod outbox;
 pub mod protocol;
 mod server;
 mod state;
 mod watch;
 
+use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -26,6 +29,23 @@ pub fn socket_path(common_dir: &Path) -> PathBuf {
         h = (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3);
     }
     std::env::temp_dir().join(format!("archagent-{h:016x}.sock"))
+}
+
+/// Locked by the running daemon for its whole life. Only the holder may create or remove the socket.
+pub fn lock_path(common_dir: &Path) -> PathBuf {
+    common_dir.join("archagent").join("daemon.lock")
+}
+
+/// Locked by the one client that starts or replaces the daemon.
+fn start_lock_path(common_dir: &Path) -> PathBuf {
+    common_dir.join("archagent").join("start.lock")
+}
+
+fn open_lock(path: &Path) -> std::io::Result<File> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    OpenOptions::new().create(true).truncate(false).write(true).open(path)
 }
 
 /// Version plus the binary's modification time, so a rebuilt client replaces an old daemon.

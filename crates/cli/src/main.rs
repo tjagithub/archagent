@@ -166,7 +166,7 @@ fn connect(dir: &Path) -> Result<Client, ClientError> {
     Client::ensure(dir, &std::env::current_exe()?)
 }
 
-/// Calls the daemon; runs `local` when the daemon is off or unreachable.
+/// Calls the daemon; runs `local` when the daemon is off or cannot be reached, but not after a start timeout.
 fn call<P: Serialize, T: DeserializeOwned>(
     dir: &Path,
     no_daemon: bool,
@@ -178,6 +178,8 @@ fn call<P: Serialize, T: DeserializeOwned>(
         match connect(dir).and_then(|mut c| c.call(method, params)) {
             Ok(v) => return Ok(v),
             Err(ClientError::Rpc { message, .. }) => return Err(anyhow!(message)),
+            // A daemon may still be starting; a second engine here would only add load.
+            Err(e @ ClientError::StartTimeout(..)) => return Err(e.into()),
             Err(e) => eprintln!("archagent: daemon unavailable ({e}); running in-process"),
         }
     }
