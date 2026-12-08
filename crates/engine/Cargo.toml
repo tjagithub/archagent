@@ -1,0 +1,16 @@
+[package]
+name = "archagent-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+archagent-core = { version = "0.1.0", path = "../core" }
+archagent-lang-ts = { version = "0.1.0", path = "../lang-ts" }
+archagent-rules = { version = "0.1.0", path = "../rules" }
+archagent-snapshot = { version = "0.1.0", path = "../snapshot" }
+thiserror = "2.0.21"
+
+[dev-dependencies]
+tempfile = "3.27.0"

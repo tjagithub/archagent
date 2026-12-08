@@ -30,3 +30,8 @@ Every decision, newest last. Significant decisions have an ADR. Small ones are r
 | 2026-12-08 | First target languages are TS and Rust. | ADR 3 |
 | 2026-12-08 | C4 diagrams use Mermaid, not Structurizr DSL, for now. | ADR 1 |
 | 2026-12-08 | The project glossary is SKOS (`docs/arc42/glossary.ttl`); the markdown glossary is generated. | ADR 10 |
+| 2026-12-08 | Milestone 1 runs the engine in-process, without the daemon. | ADR 4 |
+| 2026-12-08 | Milestone 1 reads snapshots through the git CLI; gix replaces it later. | ADR 6 |
+| 2026-12-08 | Import resolution is relative only, against the snapshot's files (`.js` → `.ts`, `/index`). | ADR 8 |
+| 2026-12-08 | Overlap candidates are blocked by normalized name (or value), then scored on every axis. | ADR 8 |
+| 2026-12-08 | All snapshots of one comparison use the current `archagent.toml`, so a policy change does not show as a code change. | ADR 6 |

@@ -1,0 +1,15 @@
+[package]
+name = "archagent-lang-ts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cccc-core = "1.10.2"
+cccc-es = "1.10.2"
+oxc_allocator = "0.160"
+oxc_ast = "0.160"
+oxc_parser = "0.160"
+oxc_span = "0.160"
+serde = { version = "1.0.229", features = ["derive"] }
