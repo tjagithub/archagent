@@ -1,7 +1,8 @@
-//! Rules over the facts of one snapshot: layers, complexity and overlap signatures.
+//! Rules over the facts of one snapshot: layers, import cycles, complexity and overlap signatures.
 
 pub mod axes;
 mod complexity;
+mod cycles;
 mod graph;
 mod layers;
 mod rust_paths;
@@ -60,6 +61,7 @@ pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, Conf
     let mut eval = Evaluation::default();
     eval.findings.extend(complexity::check(analysis, policy));
     eval.findings.extend(layers::check(&graph, policy)?);
+    eval.findings.extend(cycles::check(&graph, policy));
     let (findings, notices) = signatures::check(analysis, &graph, policy);
     eval.findings.extend(findings);
     eval.notices.extend(notices);
@@ -71,6 +73,7 @@ pub fn modules(policy: &Policy) -> Vec<ModuleInfo> {
     let root = |name: &str| policy.effective(name, "", Level::Warn).level;
     let mut out = vec![
         ModuleInfo { name: "complexity".into(), level: root("complexity"), requires: vec![], inactive: None },
+        ModuleInfo { name: "cycles".into(), level: root("cycles"), requires: vec![], inactive: None },
         ModuleInfo {
             name: "layers".into(),
             level: root("layers"),

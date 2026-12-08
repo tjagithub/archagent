@@ -27,6 +27,14 @@ paths = ["src/domain/**"]
 complexity = { level = "enforce", max_cognitive = 10 }
 ```
 
+Built-in rules (default `warn`):
+
+- `layers`: `[[layer]]` blocks with `may_import` and `deny_packages`.
+- `cycles`: one finding per group of files that import each other. It shows the shortest loop and counts the
+  group's files, so a growing group is worse. A Rust module that uses its parent or crate root is no cycle edge.
+  Files where `cycles` is `off` leave the graph.
+- `complexity`: cognitive complexity per function against `max_cognitive` (15).
+
 - Levels merge through the view tree (see Views).
 - Modules declare dependencies. A module whose dependency is off is turned off, with one notice.
 - Packaging: built-in crates behind Cargo features, then external processes over JSON-RPC, later WASM components.

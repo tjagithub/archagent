@@ -47,7 +47,7 @@ crates/
   lang-rust/  syn extraction, cccc-rs complexity, crate names from Cargo manifests
   vocab/      SKOS loading, identifier matching
   vectors/    axis trait, signatures, quality vector, footprints
-  rules/      layers, boundaries, complexity
+  rules/      layers, boundaries, import cycles, complexity
   lint/       external linter adapters
   daemon/     watcher, worktrees, sessions, delivery, socket server, lifetime lock
   broker/     bounded mailboxes, worker pool, per-key serial actors (std only)

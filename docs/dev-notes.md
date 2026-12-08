@@ -151,6 +151,18 @@ Read `Nukesor/pueue@main` (0abe603, clone in lib-docs). Ideas worth taking, none
 - archunit found a cycle I added (`graph` <-> `rust_paths` over `Target`); archagent has no cycle rule yet.
   `Target` moved to the crate root.
 
+## 2026-12-08: cycle rule
+
+- `cycles` in `rules`: Tarjan without recursion, then a breadth-first search for the shortest loop through the
+  group's first path. The workspace has no cycles. A probe edge `rust_paths` -> `graph` failed `check run`.
+- Parent edges: `graph.rs` uses `crate::Target` and `lib.rs` calls `graph`; that is normal Rust, so a module
+  that uses an ancestor (crate root, `mod.rs`, `a.rs` for `a/`) adds no cycle edge.
+- Adapter bug found by the test: `use child::Y` beside `mod child;` resolved to a package `child`. Use paths
+  that start with a local module now get `self::`, as code paths did.
+- The self-check flagged my first Tarjan loop (cognitive 22); it is now a small struct with methods.
+- The commit split: the archunit tests alone failed on 6 daemon cycles that the sessions work removed, so
+  archunit went into that commit. `jouet commit` counted it as passing only because `main` fails the same way.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

@@ -3,6 +3,7 @@
 
 [modules]
 layers = { level = "enforce" }
+cycles = { level = "enforce" }
 
 [[view]]
 name = "tests"

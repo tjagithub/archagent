@@ -19,6 +19,7 @@ pub(crate) fn facts(file: &syn::File, src: &str) -> FileFacts {
         seen: BTreeSet::new(),
     };
     c.items(&file.items);
+    c.local_uses();
     c.visit_file(file);
     c.facts
 }
@@ -107,6 +108,19 @@ impl Collector<'_> {
             UseTree::Glob(_) => self.import(prefix.clone(), at),
             UseTree::Group(g) => g.items.iter().for_each(|t| self.use_tree(t, prefix.clone(), at)),
         }
+    }
+
+    /// `use child::X` names a module declared here: spell it `self::child::X`, as paths in code are.
+    fn local_uses(&mut self) {
+        let mods = &self.mods;
+        let local = |s: &mut String| {
+            if s.split("::").next().is_some_and(|f| mods.contains(f)) {
+                *s = format!("self::{s}");
+            }
+        };
+        self.facts.imports.iter_mut().for_each(|i| local(&mut i.specifier));
+        self.aliases.values_mut().for_each(local);
+        self.seen = self.facts.imports.iter().map(|i| i.specifier.clone()).collect();
     }
 
     /// A path of two or more segments that leaves this file, spelled from `crate`, `self`, `super` or a crate name.

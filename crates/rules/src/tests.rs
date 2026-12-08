@@ -161,3 +161,47 @@ fn rust_names_differ_by_case() {
     let eval = evaluate(&a, &policy("")).unwrap();
     assert!(eval.findings.iter().all(|f| !f.module.starts_with("signature:")), "{:#?}", eval.findings);
 }
+
+#[test]
+fn import_cycle_reports_its_shortest_loop() {
+    let a = analysis(&[
+        ("src/a.ts", "import './b';\n"),
+        ("src/b.ts", "import './c';\nimport './d';\n"),
+        ("src/c.ts", "import './a';\n"),
+        ("src/d.ts", "import './b';\n"),
+        ("src/e.ts", "import './a';\n"),
+    ]);
+    let eval = evaluate(&a, &policy("")).unwrap();
+    let f: Vec<_> = eval.findings.iter().filter(|f| f.module == "cycles").collect();
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert_eq!((f[0].key.as_str(), f[0].line), ("cycles:src/a.ts", 1));
+    assert!(
+        f[0].message.starts_with("Import cycle: src/a.ts → src/b.ts → src/c.ts → src/a.ts (4 files"),
+        "{}",
+        f[0].message
+    );
+    assert_eq!(f[0].metric.as_ref().unwrap().value, 4.0);
+    assert_eq!(f[0].related.len(), 2);
+    assert_eq!(f[0].related[1].note.as_deref(), Some("imports src/a.ts"));
+}
+
+#[test]
+fn rust_modules_may_use_their_parents_and_off_files_break_cycles() {
+    let a = analysis(&[
+        ("Cargo.toml", "[package]\nname = \"app\"\n"),
+        ("src/lib.rs", "pub mod a;\npub mod b;\npub mod m;\npub use a::f;\npub struct T;\n"),
+        ("src/a.rs", "pub fn f(_: crate::T) { crate::b::g() }\n"),
+        ("src/b.rs", "pub fn g() { crate::a::f(crate::T) }\n"),
+        ("src/m/mod.rs", "mod child;\npub use child::Y;\npub struct Z;\n"),
+        ("src/m/child.rs", "pub struct Y(super::Z);\n"),
+    ]);
+    let keys = |toml: &str| -> Vec<String> {
+        let eval = evaluate(&a, &policy(toml)).unwrap();
+        eval.findings.into_iter().filter(|f| f.module == "cycles").map(|f| f.key).collect()
+    };
+    let g = Graph::build(&a);
+    assert!(g.imports_file("src/a.rs", "src/b.rs") && g.imports_file("src/b.rs", "src/a.rs"), "{:#?}", g.imports);
+    assert!(g.imports_file("src/m/mod.rs", "src/m/child.rs"), "{:#?}", g.imports);
+    assert_eq!(keys(""), ["cycles:src/a.rs"]);
+    assert!(keys("[[view]]\nname = \"b\"\npaths = [\"src/b.rs\"]\ncycles = \"off\"\n").is_empty());
+}

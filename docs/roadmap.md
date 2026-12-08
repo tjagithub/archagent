@@ -31,6 +31,7 @@
 - Fact types moved to `core::facts`; the engine picks the adapter by file name.
 - Rust paths resolve to module files through `crate`, `self`, `super` and workspace crate names.
 - `archagent.toml` at the root checks archagent itself: crate layers, and a protocol that does not know the daemon.
+- `cycles` rule: strongly connected file groups, shortest loop as evidence, group size as the metric. Enforced here.
 
 ## Milestone 3: sessions and views
 
@@ -47,7 +48,6 @@
 - Imports resolve only relative specifiers. tsconfig `paths` and package `exports` come later.
 - Rust paths: `#[path]` attributes, macro bodies and paths inside inline modules are not followed; a path
   through a `pub use` re-export resolves to the re-exporting file.
-- No cycle rule yet; archunit checks cycles for this workspace.
 - The blob-ID cache never evicts entries.
 - Recursive watches are cheap with FSEvents. With inotify they cost one watch per directory, including ignored ones.
 - Staged changes and new commits do not trigger a recheck; only worktree files do.
