@@ -8,7 +8,9 @@ publish.workspace = true
 [dependencies]
 anyhow = "1.0.105"
 archagent-core = { version = "0.1.0", path = "../core" }
+archagent-daemon = { version = "0.1.0", path = "../daemon" }
 archagent-engine = { version = "0.1.0", path = "../engine" }
 archagent-snapshot = { version = "0.1.0", path = "../snapshot" }
 clap = { version = "4.6.10", features = ["derive"] }
+serde = "1.0.229"
 serde_json = "1.0.157"

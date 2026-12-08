@@ -12,7 +12,7 @@ use std::sync::Arc;
 use archagent_core::config::ConfigError;
 use archagent_core::{Finding, Level, Policy};
 use archagent_lang_ts::FileFacts;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub use graph::{Graph, Target, resolve};
 
@@ -23,7 +23,7 @@ pub struct Analysis {
 }
 
 /// Something the user should know about the configuration, sent once.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Notice {
     pub module: String,
     pub message: String,
@@ -35,7 +35,7 @@ pub struct Evaluation {
     pub notices: Vec<Notice>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModuleInfo {
     pub name: String,
     /// Level at the repository root, before views.

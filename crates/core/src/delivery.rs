@@ -1,12 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::finding::{Compared, Status};
 use crate::level::Level;
 
 /// How much of a view an agent sees.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Extent {
     /// Findings the change introduced or made worse.
@@ -19,7 +19,7 @@ pub enum Extent {
 }
 
 /// Findings of one module and status, delivered as one item.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Group {
     pub module: String,
     pub level: Level,
@@ -27,7 +27,7 @@ pub struct Group {
     pub findings: Vec<Compared>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Summary {
     pub new: usize,
     pub worsened: usize,
@@ -36,7 +36,7 @@ pub struct Summary {
     pub resolved: usize,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Selection {
     pub groups: Vec<Group>,
     /// Groups left after this page.

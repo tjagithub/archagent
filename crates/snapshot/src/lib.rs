@@ -3,12 +3,14 @@
 
 mod git;
 mod range;
+mod worktrees;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub use range::{Spec, parse_range};
+pub use worktrees::Worktree;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SnapshotError {
@@ -62,6 +64,17 @@ impl Repo {
             .map_err(|_| SnapshotError::NotARepo(dir.display().to_string()))?;
         let root = PathBuf::from(String::from_utf8_lossy(&out).trim());
         Ok(Self { root, target: target.into() })
+    }
+
+    /// The git common dir, shared by every worktree of the repository.
+    pub fn common_dir(&self) -> Result<PathBuf> {
+        let out = git::run(&self.root, &["rev-parse", "--path-format=absolute", "--git-common-dir"])?;
+        Ok(PathBuf::from(String::from_utf8_lossy(&out).trim()))
+    }
+
+    pub fn worktrees(&self) -> Result<Vec<Worktree>> {
+        let out = git::run(&self.root, &["worktree", "list", "--porcelain", "-z"])?;
+        Ok(worktrees::parse(&String::from_utf8_lossy(&out)))
     }
 
     /// Loads the files of `spec` whose paths pass `keep`.

@@ -1,0 +1,162 @@
+use std::fs::OpenOptions;
+use std::io::{self, BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use archagent_snapshot::{Repo, SnapshotError};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+use crate::protocol::{Event, Message, Response, Status, WatchParams};
+use crate::{build_id, socket_path};
+
+const START_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Debug, thiserror::Error)]
+pub enum ClientError {
+    #[error("no daemon is running for {0}")]
+    NotRunning(PathBuf),
+    #[error("the daemon did not start within {0:?}; see {1}")]
+    StartTimeout(Duration, PathBuf),
+    #[error(transparent)]
+    Repo(#[from] SnapshotError),
+    #[error("daemon connection: {0}")]
+    Io(#[from] io::Error),
+    #[error("daemon protocol: {0}")]
+    Protocol(String),
+    /// The daemon answered with an error. Running in-process gives the same error.
+    #[error("{message}")]
+    Rpc { code: i64, message: String },
+}
+
+impl From<serde_json::Error> for ClientError {
+    fn from(e: serde_json::Error) -> Self {
+        ClientError::Protocol(e.to_string())
+    }
+}
+
+pub struct Client {
+    reader: BufReader<UnixStream>,
+    writer: UnixStream,
+    next_id: u64,
+}
+
+/// The socket of the repository that contains `dir`.
+pub fn locate(dir: &Path) -> Result<(PathBuf, PathBuf), ClientError> {
+    let repo = Repo::discover(dir, "main")?;
+    let common = std::fs::canonicalize(repo.common_dir()?).map_err(SnapshotError::from)?;
+    Ok((socket_path(&common), common))
+}
+
+impl Client {
+    pub fn connect(socket: &Path) -> Result<Self, ClientError> {
+        let writer = UnixStream::connect(socket).map_err(|_| ClientError::NotRunning(socket.into()))?;
+        Ok(Self { reader: BufReader::new(writer.try_clone()?), writer, next_id: 1 })
+    }
+
+    /// Connects to the daemon of `dir`, if one runs.
+    pub fn for_dir(dir: &Path) -> Result<Self, ClientError> {
+        Self::connect(&locate(dir)?.0)
+    }
+
+    /// Connects to the daemon of `dir`. Starts `exe daemon run` first when none runs or it is another build.
+    pub fn ensure(dir: &Path, exe: &Path) -> Result<Self, ClientError> {
+        let (socket, common) = locate(dir)?;
+        if let Ok(mut client) = Self::connect(&socket) {
+            if client.status()?.build == build_id() {
+                return Ok(client);
+            }
+            let _ = client.call::<_, Value>("daemon.stop", &json!({}));
+            wait_gone(&socket);
+        }
+        let log = common.join("archagent").join("daemon.log");
+        std::fs::create_dir_all(common.join("archagent"))?;
+        let out = OpenOptions::new().create(true).append(true).open(&log)?;
+        let root = Repo::discover(dir, "main")?.root;
+        Command::new(exe)
+            .args(["daemon", "run", "-C"])
+            .arg(&root)
+            .stdin(Stdio::null())
+            .stdout(out.try_clone()?)
+            .stderr(out)
+            .process_group(0)
+            .spawn()?;
+        let start = Instant::now();
+        while start.elapsed() < START_TIMEOUT {
+            if let Ok(client) = Self::connect(&socket) {
+                return Ok(client);
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        Err(ClientError::StartTimeout(START_TIMEOUT, log))
+    }
+
+    fn send(&mut self, method: &str, params: Value) -> Result<u64, ClientError> {
+        let id = self.next_id;
+        self.next_id += 1;
+        let msg = Message { jsonrpc: "2.0".into(), id: Some(id.into()), method: method.into(), params };
+        let mut line = serde_json::to_string(&msg)?;
+        line.push('\n');
+        self.writer.write_all(line.as_bytes())?;
+        Ok(id)
+    }
+
+    fn read_line(&mut self) -> Result<String, ClientError> {
+        let mut line = String::new();
+        if self.reader.read_line(&mut line)? == 0 {
+            return Err(ClientError::Protocol("the daemon closed the connection".into()));
+        }
+        Ok(line)
+    }
+
+    fn response(&mut self, id: u64) -> Result<Value, ClientError> {
+        loop {
+            let line = self.read_line()?;
+            let Ok(resp) = serde_json::from_str::<Response>(&line) else { continue };
+            if resp.id != id {
+                continue;
+            }
+            if let Some(e) = resp.error {
+                return Err(ClientError::Rpc { code: e.code, message: e.message });
+            }
+            return Ok(resp.result.unwrap_or(Value::Null));
+        }
+    }
+
+    pub fn call<P: Serialize, T: DeserializeOwned>(&mut self, method: &str, params: &P) -> Result<T, ClientError> {
+        let id = self.send(method, serde_json::to_value(params)?)?;
+        Ok(serde_json::from_value(self.response(id)?)?)
+    }
+
+    pub fn status(&mut self) -> Result<Status, ClientError> {
+        self.call("daemon.status", &json!({}))
+    }
+
+    /// Streams events until `on` returns false or the daemon goes away.
+    pub fn watch(mut self, params: &WatchParams, mut on: impl FnMut(Event) -> bool) -> Result<(), ClientError> {
+        let id = self.send("events.watch", serde_json::to_value(params)?)?;
+        self.response(id)?;
+        loop {
+            let line = match self.read_line() {
+                Ok(line) => line,
+                Err(ClientError::Protocol(_)) => return Ok(()),
+                Err(e) => return Err(e),
+            };
+            let Ok(msg) = serde_json::from_str::<Message>(&line) else { continue };
+            if msg.method == "event" && !on(serde_json::from_value(msg.params)?) {
+                return Ok(());
+            }
+        }
+    }
+}
+
+fn wait_gone(socket: &Path) {
+    let start = Instant::now();
+    while socket.exists() && start.elapsed() < START_TIMEOUT {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}

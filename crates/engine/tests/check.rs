@@ -58,7 +58,7 @@ fn foobar_overlap_and_layer_violation_in_the_worktree() {
     put(d, "src/domain/file2.ts", "import { FOOBAR as X } from './file1';\nexport const FOOBAR = 1;\n");
     put(d, "src/domain/order.ts", "import { db } from '../infra/db';\nexport const order = db;\n");
 
-    let mut engine = Engine::open(d).unwrap();
+    let engine = Engine::open(d).unwrap();
     let report = engine.check(&Spec::Base, &Spec::Worktree).unwrap();
     let sel = report.select(Extent::Change, 3, 1);
     assert!(sel.fails, "the layer rule is at enforce");
@@ -79,7 +79,7 @@ fn staged_and_commit_ranges() {
     let tmp = repo();
     let d = tmp.path();
     put(d, "src/domain/order.ts", "import { db } from '../infra/db';\n");
-    let mut engine = Engine::open(d).unwrap();
+    let engine = Engine::open(d).unwrap();
 
     let (a, b) = parse_range(&["staged".into()]).unwrap();
     let staged = engine.check(&a, &b).unwrap();

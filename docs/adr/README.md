@@ -35,3 +35,8 @@ Every decision, newest last. Significant decisions have an ADR. Small ones are r
 | 2026-12-08 | Import resolution is relative only, against the snapshot's files (`.js` → `.ts`, `/index`). | ADR 8 |
 | 2026-12-08 | Overlap candidates are blocked by normalized name (or value), then scored on every axis. | ADR 8 |
 | 2026-12-08 | All snapshots of one comparison use the current `archagent.toml`, so a policy change does not show as a code change. | ADR 6 |
+| 2026-12-08 | The daemon uses std threads and newline-delimited JSON-RPC, no async runtime. | ADR 4 |
+| 2026-12-08 | A socket path of 100 bytes or more moves to `$TMPDIR/archagent-<hash>.sock`. | ADR 4 |
+| 2026-12-08 | The build ID is the version plus the binary's mtime. A client of another build restarts the daemon. | ADR 4 |
+| 2026-12-08 | When the daemon cannot be reached, `check`, `module` and `view` run in-process with a notice. Daemon errors (for example config) are not retried. | ADR 4 |
+| 2026-12-08 | Rechecks wait for 300 ms of quiescence. The default idle stop is 30 min. | ADR 5, ADR 13 |

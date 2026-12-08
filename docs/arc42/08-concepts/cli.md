@@ -23,5 +23,10 @@ Grammar: `archagent <noun> <verb> [--param]`.
 | `commit` | `report <sha>`, `simulate <sha> --onto <ref>` |
 | `lsp`, `mcp` | `serve` |
 
+Every command goes through the repository daemon and starts it when needed. `--no-daemon` or
+`ARCHAGENT_NO_DAEMON=1` runs the engine in-process.
+
+Exit codes: 0 ok, 1 an enforced finding is new or worse, 2 usage or configuration error, 3 no daemon (`daemon status`).
+
 Snapshot names and ranges follow `git diff`: `base`, `head`, `staged`, `worktree`, any ref,
 `A..B`, `A...B` and `<sha>^!`. See [snapshots.md](snapshots.md).

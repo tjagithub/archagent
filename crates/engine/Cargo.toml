@@ -10,7 +10,9 @@ archagent-core = { version = "0.1.0", path = "../core" }
 archagent-lang-ts = { version = "0.1.0", path = "../lang-ts" }
 archagent-rules = { version = "0.1.0", path = "../rules" }
 archagent-snapshot = { version = "0.1.0", path = "../snapshot" }
+serde = { version = "1.0.229", features = ["derive"] }
 thiserror = "2.0.21"
+toml = "1.2.3"
 
 [dev-dependencies]
 tempfile = "3.27.0"

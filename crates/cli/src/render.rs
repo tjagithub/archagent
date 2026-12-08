@@ -1,9 +1,9 @@
 use std::fmt::Write;
 
-use archagent_core::delivery::Selection;
+use archagent_core::delivery::Summary;
 use archagent_core::{Compared, Status};
-use archagent_engine::{ModuleInfo, Report};
-use serde_json::Value;
+use archagent_daemon::protocol::{Event, Status as DaemonStatus, WorktreeState};
+use archagent_engine::{CheckOutput, ModuleInfo, ViewRow};
 
 fn number(v: f64) -> String {
     if v.fract() == 0.0 { format!("{v:.0}") } else { format!("{v:.1}") }
@@ -32,7 +32,8 @@ fn finding(out: &mut String, c: &Compared) {
     }
 }
 
-pub fn check(report: &Report, sel: &Selection, range: &[String]) -> String {
+pub fn check(report: &CheckOutput, range: &[String]) -> String {
+    let sel = &report.selection;
     let mut out = format!("archagent check: {} → {}\n", report.original, report.changed);
     for g in &sel.groups {
         let _ = writeln!(out, "\n{} {} {} ({})", g.level.as_str(), g.module, g.status.as_str(), g.findings.len());
@@ -76,18 +77,70 @@ pub fn modules(modules: &[ModuleInfo]) -> String {
     out
 }
 
-pub fn view(path: &str, rows: &[Value]) -> String {
+pub fn view(path: &str, rows: &[ViewRow]) -> String {
     let mut out = format!("{path}\n");
     for r in rows {
-        let views: Vec<&str> = r["views"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-        let _ = write!(out, "  {:<8} {}", r["level"].as_str().unwrap_or("?"), r["module"].as_str().unwrap_or("?"));
-        if !views.is_empty() {
-            let _ = write!(out, "  from {}", views.join(" > "));
+        let _ = write!(out, "  {:<8} {}", r.level.as_str(), r.module);
+        if !r.views.is_empty() {
+            let _ = write!(out, "  from {}", r.views.join(" > "));
         }
-        if let Some(p) = r["params"].as_object().filter(|p| !p.is_empty()) {
-            let _ = write!(out, "  {}", Value::Object(p.clone()));
+        if !r.params.is_empty() {
+            let params: Vec<String> = r.params.iter().map(|(k, v)| format!("{k}={v}")).collect();
+            let _ = write!(out, "  {}", params.join(" "));
         }
         out.push('\n');
+    }
+    out
+}
+
+fn summary(s: &Summary) -> String {
+    format!("{} new, {} worsened, {} resolved", s.new, s.worsened, s.resolved)
+}
+
+fn worktree_line(out: &mut String, w: &WorktreeState) {
+    let branch = w.branch.as_deref().unwrap_or("detached");
+    let _ = write!(out, "  {} ({branch})", w.root.display());
+    match (&w.error, &w.summary) {
+        (Some(e), _) => drop(write!(out, "  error: {e}")),
+        (None, Some(s)) => drop(write!(out, "  {}{}", summary(s), if w.fails { "  FAIL" } else { "" })),
+        (None, None) => out.push_str("  not checked yet"),
+    }
+    out.push('\n');
+}
+
+pub fn worktrees(list: &[WorktreeState]) -> String {
+    let mut out = String::new();
+    list.iter().for_each(|w| worktree_line(&mut out, w));
+    out
+}
+
+pub fn status(s: &DaemonStatus) -> String {
+    let mut out = format!(
+        "daemon pid {} build {}, up {}s, idle {}s, {} subscribers\nsocket {}\nworktrees:\n",
+        s.pid,
+        s.build,
+        s.uptime_secs,
+        s.idle_secs,
+        s.subscribers,
+        s.socket.display()
+    );
+    s.worktrees.iter().for_each(|w| worktree_line(&mut out, w));
+    out
+}
+
+pub fn event(e: &Event) -> String {
+    let branch = e.branch.as_deref().unwrap_or("detached");
+    let fail = if e.fails { "  FAIL" } else { "" };
+    let mut out = format!("{} ({branch}): {}{fail}\n", e.worktree.display(), summary(&e.summary));
+    for c in &e.appeared {
+        let _ = writeln!(out, "+ {} {}", c.finding.level.as_str(), c.finding.module);
+        finding(&mut out, c);
+    }
+    if e.more > 0 {
+        let _ = writeln!(out, "+ {} more: archagent check run", e.more);
+    }
+    for c in &e.cleared {
+        let _ = writeln!(out, "- {} {}:{} cleared", c.finding.module, c.finding.path, c.finding.line);
     }
     out
 }

@@ -1,0 +1,115 @@
+//! Messages between clients and the daemon.
+
+use std::path::PathBuf;
+
+use archagent_core::Compared;
+use archagent_core::delivery::{Extent, Summary};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+pub const PARSE_ERROR: i64 = -32700;
+pub const METHOD_NOT_FOUND: i64 = -32601;
+pub const INVALID_PARAMS: i64 = -32602;
+pub const ENGINE_ERROR: i64 = -32000;
+
+/// A request, or a notification when `id` is absent.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Message {
+    pub jsonrpc: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<Value>,
+    pub method: String,
+    #[serde(default)]
+    pub params: Value,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Response {
+    pub jsonrpc: String,
+    pub id: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub result: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<RpcError>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RpcError {
+    pub code: i64,
+    pub message: String,
+}
+
+fn first_page() -> usize {
+    1
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct CheckParams {
+    pub dir: PathBuf,
+    #[serde(default)]
+    pub range: Vec<String>,
+    #[serde(default)]
+    pub extent: Extent,
+    pub budget: Option<usize>,
+    #[serde(default = "first_page")]
+    pub page: usize,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DirParams {
+    pub dir: PathBuf,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ViewParams {
+    pub dir: PathBuf,
+    pub path: String,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct WatchParams {
+    /// Only events of the worktree that contains this directory.
+    pub dir: Option<PathBuf>,
+    /// Findings per event. Default: the config budget.
+    pub budget: Option<usize>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WorktreeState {
+    pub root: PathBuf,
+    pub branch: Option<String>,
+    pub head: Option<String>,
+    /// Base → worktree, change extent. Absent until the first check ends.
+    pub summary: Option<Summary>,
+    pub fails: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Status {
+    pub pid: u32,
+    pub build: String,
+    pub common_dir: PathBuf,
+    pub socket: PathBuf,
+    pub uptime_secs: u64,
+    pub idle_secs: u64,
+    pub subscribers: usize,
+    pub worktrees: Vec<WorktreeState>,
+}
+
+/// Pushed as method `event` when the findings of a worktree change.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Event {
+    pub worktree: PathBuf,
+    pub branch: Option<String>,
+    /// New or worse findings that were not there at the previous check, most severe first.
+    #[serde(default)]
+    pub appeared: Vec<Compared>,
+    /// Findings of the previous check that are gone.
+    #[serde(default)]
+    pub cleared: Vec<Compared>,
+    /// Appeared findings left out by the budget.
+    pub more: usize,
+    pub summary: Summary,
+    pub fails: bool,
+}

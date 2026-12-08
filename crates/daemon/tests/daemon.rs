@@ -1,0 +1,112 @@
+//! The daemon over a temporary git repository: requests, pushed events, worktrees, stop.
+
+use std::path::Path;
+use std::process::Command;
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use archagent_core::delivery::Extent;
+use archagent_daemon::protocol::{CheckParams, Event, WatchParams, WorktreeState};
+use archagent_daemon::{Client, Options, build_id, serve, socket_path};
+use archagent_engine::CheckOutput;
+use serde_json::{Value, json};
+
+fn git(dir: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .current_dir(dir)
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+fn put(dir: &Path, path: &str, text: &str) {
+    let p = dir.join(path);
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(p, text).unwrap();
+}
+
+fn wait_for<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(15) {
+        if let Some(v) = f() {
+            return v;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    panic!("timed out waiting for {what}");
+}
+
+const CONFIG: &str = r#"
+[modules]
+layers = "enforce"
+
+[[layer]]
+name = "domain"
+paths = ["src/domain/**"]
+
+[[layer]]
+name = "infra"
+paths = ["src/infra/**"]
+may_import = ["domain"]
+"#;
+
+#[test]
+fn serves_checks_pushes_events_and_tracks_worktrees() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    git(d, &["init", "-q", "-b", "main"]);
+    put(d, "archagent.toml", CONFIG);
+    put(d, "src/domain/order.ts", "export const order = 1;\n");
+    put(d, "src/infra/db.ts", "import { order } from '../domain/order';\nexport const db = order;\n");
+    git(d, &["add", "archagent.toml", "src"]);
+    git(d, &["commit", "-q", "-m", "base"]);
+
+    let dir = d.to_path_buf();
+    let opts = Options { idle: Duration::from_secs(120), quiescence: Duration::from_millis(150) };
+    let server = thread::spawn(move || serve(&dir, opts));
+    let mut client = wait_for("the socket", || Client::for_dir(d).ok());
+
+    let status = client.status().unwrap();
+    assert_eq!((status.build, status.worktrees.len()), (build_id(), 1));
+    let params = CheckParams { dir: d.into(), range: vec![], extent: Extent::Change, budget: None, page: 1 };
+    let out: CheckOutput = client.call("check.run", &params).unwrap();
+    assert!(!out.selection.fails);
+
+    let (tx, rx) = mpsc::channel::<Event>();
+    let watcher = Client::for_dir(d).unwrap();
+    thread::spawn(move || watcher.watch(&WatchParams::default(), |e| tx.send(e).is_ok()));
+    wait_for("the first check", || client.status().ok()?.worktrees[0].summary.clone());
+    wait_for("the subscriber", || (client.status().ok()?.subscribers == 1).then_some(()));
+
+    put(d, "src/domain/leak.ts", "import { db } from '../infra/db';\n");
+    let event = rx.recv_timeout(Duration::from_secs(15)).expect("an event for the violation");
+    assert!(event.fails);
+    assert_eq!(event.appeared[0].finding.key, "layers:src/domain/leak.ts:src/infra/db.ts");
+
+    std::fs::remove_file(d.join("src/domain/leak.ts")).unwrap();
+    let event = rx.recv_timeout(Duration::from_secs(15)).expect("an event for the fix");
+    assert_eq!((event.appeared.len(), event.cleared.len(), event.fails), (0, 1, false));
+
+    let other = tempfile::tempdir().unwrap();
+    let wt = other.path().join("wt");
+    git(d, &["worktree", "add", "-q", wt.to_str().unwrap(), "-b", "other"]);
+    let list: Vec<WorktreeState> = client.call("worktree.list", &json!({})).unwrap();
+    assert_eq!(list.len(), 2);
+    assert!(list.iter().any(|w| w.branch.as_deref() == Some("other")));
+
+    let socket = socket_path(&std::fs::canonicalize(d.join(".git")).unwrap());
+    let _: Value = client.call("daemon.stop", &json!({})).unwrap();
+    server.join().unwrap().unwrap();
+    assert!(!socket.exists());
+}
+
+#[test]
+fn long_socket_paths_move_to_the_temp_dir() {
+    let deep = Path::new("/x").join("y".repeat(120));
+    let p = socket_path(&deep);
+    assert!(p.starts_with(std::env::temp_dir()), "{}", p.display());
+    assert_eq!(socket_path(Path::new("/r/.git")), Path::new("/r/.git/archagent/daemon.sock"));
+}
