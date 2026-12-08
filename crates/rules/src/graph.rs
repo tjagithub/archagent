@@ -1,15 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::Analysis;
+use crate::rust_paths::{self, Crates};
+use crate::{Analysis, Target};
 
 const RESOLVE_EXTS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Target {
-    File(String),
-    Package(String),
-    Unresolved,
-}
 
 /// Import edges between files of one snapshot.
 #[derive(Debug, Default)]
@@ -22,14 +16,25 @@ pub struct Graph {
 impl Graph {
     pub fn build(analysis: &Analysis) -> Self {
         let files: BTreeSet<&str> = analysis.files.keys().map(String::as_str).collect();
+        let crates = Crates::new(analysis);
         let mut g = Graph::default();
         for (path, facts) in &analysis.files {
-            let edges: Vec<(Target, u32)> =
-                facts.imports.iter().map(|i| (resolve(path, &i.specifier, &files), i.line)).collect();
-            for (t, _) in &edges {
-                if let Target::File(t) = t {
-                    g.file_edges.insert((path.clone(), t.clone()));
+            let rust = path.ends_with(".rs");
+            let mut edges: Vec<(Target, u32)> = Vec::new();
+            for i in &facts.imports {
+                let t = if rust {
+                    rust_paths::resolve(path, &i.specifier, &files, &crates)
+                } else {
+                    resolve(path, &i.specifier, &files)
+                };
+                // One edge per target: Rust names a module in many paths. An item of this file is no edge.
+                if matches!(&t, Target::File(f) if f == path) || edges.iter().any(|(e, _)| *e == t) {
+                    continue;
                 }
+                if let Target::File(f) = &t {
+                    g.file_edges.insert((path.clone(), f.clone()));
+                }
+                edges.push((t, i.line));
             }
             g.imports.insert(path.clone(), edges);
         }

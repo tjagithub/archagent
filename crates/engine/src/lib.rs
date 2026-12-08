@@ -6,14 +6,25 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use archagent_core::config::ConfigError;
 use archagent_core::delivery::{self, Extent, Selection};
+use archagent_core::facts::FileFacts;
 use archagent_core::finding::compare;
 use archagent_core::{Compared, Config, Level, Policy};
-use archagent_lang_ts::{FileFacts, analyze};
 use archagent_rules::{Analysis, evaluate};
 use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, parse_range};
 use serde::{Deserialize, Serialize};
 
-pub use archagent_lang_ts::is_source;
+/// Files some language adapter reads: TypeScript and JavaScript, Rust, and Cargo manifests.
+pub fn is_source(path: &str) -> bool {
+    archagent_lang_ts::is_source(path) || archagent_lang_rust::is_source(path)
+}
+
+fn analyze(path: &str, src: &str) -> FileFacts {
+    if archagent_lang_rust::is_source(path) {
+        archagent_lang_rust::analyze(path, src)
+    } else {
+        archagent_lang_ts::analyze(path, src)
+    }
+}
 pub use archagent_rules::{ModuleInfo, Notice};
 
 #[derive(Debug, thiserror::Error)]

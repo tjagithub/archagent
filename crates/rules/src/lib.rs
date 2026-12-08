@@ -4,17 +4,26 @@ pub mod axes;
 mod complexity;
 mod graph;
 mod layers;
+mod rust_paths;
 mod signatures;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use archagent_core::config::ConfigError;
+use archagent_core::facts::FileFacts;
 use archagent_core::{Finding, Level, Policy};
-use archagent_lang_ts::FileFacts;
 use serde::{Deserialize, Serialize};
 
-pub use graph::{Graph, Target, resolve};
+pub use graph::{Graph, resolve};
+
+/// Where an import leads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    File(String),
+    Package(String),
+    Unresolved,
+}
 
 /// Facts per path for one snapshot.
 #[derive(Debug, Clone, Default)]

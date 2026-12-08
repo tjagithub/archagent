@@ -1,0 +1,53 @@
+//! What a language adapter reports about one file. The rules read only these facts.
+
+use serde::Serialize;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DefKind {
+    Const,
+    Variable,
+    Function,
+    Class,
+    Interface,
+    Type,
+    Enum,
+    Struct,
+    Trait,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Def {
+    pub name: String,
+    pub kind: DefKind,
+    pub line: u32,
+    pub exported: bool,
+    /// Initializer source with whitespace collapsed, for constants and variables.
+    pub value: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Import {
+    pub specifier: String,
+    pub line: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct FnMetric {
+    pub name: String,
+    pub kind: String,
+    pub line: u32,
+    pub cognitive: u32,
+    pub cyclomatic: u32,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct FileFacts {
+    pub imports: Vec<Import>,
+    pub defs: Vec<Def>,
+    pub functions: Vec<FnMetric>,
+    pub parse_errors: Vec<String>,
+    /// For a Cargo manifest: the library crate name it declares, as code spells it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
+}

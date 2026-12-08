@@ -3,7 +3,8 @@ use archagent_core::view::compile_glob;
 use archagent_core::{Finding, Level, Policy};
 use globset::GlobMatcher;
 
-use crate::graph::{Graph, Target};
+use crate::Target;
+use crate::graph::Graph;
 
 const MODULE: &str = "layers";
 

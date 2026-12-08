@@ -1,0 +1,57 @@
+# archagent's rules for its own workspace. Layers follow the crate graph; within the daemon, the
+# protocol stays free of the server and client. Tests may use any crate they list as a dev-dependency.
+
+[modules]
+layers = { level = "enforce" }
+
+[[view]]
+name = "tests"
+paths = ["crates/*/src/tests.rs", "crates/*/tests/**"]
+layers = "off"
+
+[[layer]]
+name = "core"
+paths = ["crates/core/**"]
+
+[[layer]]
+name = "store"
+paths = ["crates/store/**"]
+
+[[layer]]
+name = "broker"
+paths = ["crates/broker/**"]
+
+[[layer]]
+name = "lang"
+paths = ["crates/lang-ts/**", "crates/lang-rust/**"]
+may_import = ["core"]
+
+[[layer]]
+name = "rules"
+paths = ["crates/rules/**"]
+may_import = ["core"]
+
+[[layer]]
+name = "snapshot"
+paths = ["crates/snapshot/**"]
+may_import = ["core"]
+
+[[layer]]
+name = "engine"
+paths = ["crates/engine/**"]
+may_import = ["core", "lang", "rules", "snapshot"]
+
+[[layer]]
+name = "protocol"
+paths = ["crates/daemon/src/protocol.rs"]
+may_import = ["core", "store"]
+
+[[layer]]
+name = "daemon"
+paths = ["crates/daemon/**"]
+may_import = ["protocol", "core", "store", "broker", "engine", "snapshot"]
+
+[[layer]]
+name = "cli"
+paths = ["crates/cli/**"]
+may_import = ["protocol", "daemon", "core", "engine", "snapshot"]

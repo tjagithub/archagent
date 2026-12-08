@@ -1,9 +1,16 @@
 use std::sync::Arc;
 
 use archagent_core::{Config, Level, Policy};
-use archagent_lang_ts::analyze;
 
 use super::*;
+
+fn analyze(path: &str, src: &str) -> archagent_core::facts::FileFacts {
+    if archagent_lang_rust::is_source(path) {
+        archagent_lang_rust::analyze(path, src)
+    } else {
+        archagent_lang_ts::analyze(path, src)
+    }
+}
 
 fn analysis(files: &[(&str, &str)]) -> Analysis {
     Analysis { files: files.iter().map(|(p, s)| (p.to_string(), Arc::new(analyze(p, s)))).collect() }
@@ -103,4 +110,54 @@ differ = ["layer"]
     assert!(eval.notices[0].message.contains("concept, layer"));
     let info = modules(&p).into_iter().find(|m| m.name == "signature:broken-boundary").unwrap();
     assert!(info.inactive.is_some());
+}
+
+#[test]
+fn rust_paths_resolve_across_modules_and_crates() {
+    let toml = r#"
+[[layer]]
+name = "core"
+paths = ["crates/core/**"]
+deny_packages = ["tokio"]
+
+[[layer]]
+name = "app"
+paths = ["crates/app/**"]
+may_import = ["core"]
+"#;
+    let a = analysis(&[
+        ("Cargo.toml", "[workspace]\nmembers = [\"crates/*\"]\n"),
+        ("crates/core/Cargo.toml", "[package]\nname = \"my-core\"\n"),
+        ("crates/core/src/lib.rs", "pub mod model;\nmod store;\n"),
+        ("crates/core/src/model.rs", "use super::store::Db;\npub fn f() { my_app::run(); tokio::spawn(); }\n"),
+        ("crates/core/src/store/mod.rs", "pub struct Db;\nuse crate::model::f;\n"),
+        ("crates/app/Cargo.toml", "[package]\nname = \"my-app\"\n"),
+        ("crates/app/src/lib.rs", "use my_core::model::f;\npub fn run() { f() }\n"),
+        ("crates/app/tests/it.rs", "use my_app::run;\nmod common;\nfn t() { common::x(); }\n"),
+        ("crates/app/tests/common.rs", "pub fn x() {}\n"),
+    ]);
+    let g = Graph::build(&a);
+    assert!(g.imports_file("crates/core/src/model.rs", "crates/core/src/store/mod.rs"));
+    assert!(g.imports_file("crates/core/src/store/mod.rs", "crates/core/src/model.rs"));
+    assert!(g.imports_file("crates/app/src/lib.rs", "crates/core/src/model.rs"));
+    assert!(g.imports_file("crates/app/tests/it.rs", "crates/app/src/lib.rs"));
+    assert!(g.imports_file("crates/app/tests/it.rs", "crates/app/tests/common.rs"));
+    let eval = evaluate(&a, &policy(toml)).unwrap();
+    let mut keys: Vec<_> = eval.findings.iter().filter(|f| f.module == "layers").map(|f| f.key.as_str()).collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        ["layers:crates/core/src/model.rs:crates/app/src/lib.rs", "layers:crates/core/src/model.rs:package:tokio"]
+    );
+}
+
+#[test]
+fn rust_names_differ_by_case() {
+    let a = analysis(&[
+        ("src/lib.rs", "pub mod a;\npub mod b;\n"),
+        ("src/a.rs", "pub struct Summary;\n"),
+        ("src/b.rs", "use crate::a::Summary;\npub fn summary() -> Summary { Summary }\n"),
+    ]);
+    let eval = evaluate(&a, &policy("")).unwrap();
+    assert!(eval.findings.iter().all(|f| !f.module.starts_with("signature:")), "{:#?}", eval.findings);
 }

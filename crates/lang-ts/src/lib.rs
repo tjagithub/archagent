@@ -3,6 +3,7 @@
 
 use std::path::Path;
 
+use archagent_core::facts::{Def, DefKind, FileFacts, FnMetric, Import};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     BindingPattern, Declaration, ExportDefaultDeclarationKind, Expression, ModuleDeclaration, Statement,
@@ -10,58 +11,12 @@ use oxc_ast::ast::{
 };
 use oxc_parser::Parser;
 use oxc_span::{GetSpan, SourceType, Span};
-use serde::Serialize;
 
 pub const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
 pub fn is_source(path: &str) -> bool {
     !path.ends_with(".d.ts")
         && Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| EXTENSIONS.contains(&e))
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum DefKind {
-    Const,
-    Variable,
-    Function,
-    Class,
-    Interface,
-    Type,
-    Enum,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Def {
-    pub name: String,
-    pub kind: DefKind,
-    pub line: u32,
-    pub exported: bool,
-    /// Initializer source with whitespace collapsed, for constants and variables.
-    pub value: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Import {
-    pub specifier: String,
-    pub line: u32,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct FnMetric {
-    pub name: String,
-    pub kind: String,
-    pub line: u32,
-    pub cognitive: u32,
-    pub cyclomatic: u32,
-}
-
-#[derive(Debug, Clone, Default, Serialize)]
-pub struct FileFacts {
-    pub imports: Vec<Import>,
-    pub defs: Vec<Def>,
-    pub functions: Vec<FnMetric>,
-    pub parse_errors: Vec<String>,
 }
 
 struct Lines(Vec<u32>);

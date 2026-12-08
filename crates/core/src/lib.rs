@@ -2,6 +2,7 @@
 
 pub mod config;
 pub mod delivery;
+pub mod facts;
 pub mod finding;
 pub mod level;
 pub mod view;

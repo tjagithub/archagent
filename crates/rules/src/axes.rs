@@ -1,6 +1,6 @@
 //! Position axes. Each axis scores how similar two definitions are on one dimension.
 
-use archagent_lang_ts::{Def, DefKind};
+use archagent_core::facts::{Def, DefKind};
 
 use crate::graph::Graph;
 
@@ -38,6 +38,10 @@ impl Axis for Name {
         "name"
     }
     fn similarity(&self, a: DefRef, b: DefRef, _: &Graph) -> Option<f32> {
+        // Rust spells a type and a function apart by case (`Summary`, `summary`), so its names compare exactly.
+        if a.path.ends_with(".rs") || b.path.ends_with(".rs") {
+            return Some(score(a.def.name == b.def.name));
+        }
         Some(score(normalize_name(&a.def.name) == normalize_name(&b.def.name)))
     }
 }
@@ -60,8 +64,8 @@ fn kind_family(k: DefKind) -> &'static str {
     match k {
         DefKind::Const | DefKind::Variable => "binding",
         DefKind::Function => "function",
-        DefKind::Class => "class",
-        DefKind::Interface | DefKind::Type => "type",
+        DefKind::Class | DefKind::Struct => "class",
+        DefKind::Interface | DefKind::Trait | DefKind::Type => "type",
         DefKind::Enum => "enum",
     }
 }

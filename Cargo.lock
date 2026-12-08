@@ -134,6 +134,7 @@ name = "archagent-engine"
 version = "0.1.0"
 dependencies = [
  "archagent-core",
+ "archagent-lang-rust",
  "archagent-lang-ts",
  "archagent-rules",
  "archagent-snapshot",
@@ -144,16 +145,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "archagent-lang-rust"
+version = "0.1.0"
+dependencies = [
+ "archagent-core",
+ "cccc-core",
+ "cccc-rs",
+ "proc-macro2",
+ "syn 3.0.10",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
 name = "archagent-lang-ts"
 version = "0.1.0"
 dependencies = [
+ "archagent-core",
  "cccc-core",
  "cccc-es",
  "oxc_allocator",
  "oxc_ast",
  "oxc_parser",
  "oxc_span",
- "serde",
 ]
 
 [[package]]
@@ -161,6 +174,7 @@ name = "archagent-rules"
 version = "0.1.0"
 dependencies = [
  "archagent-core",
+ "archagent-lang-rust",
  "archagent-lang-ts",
  "globset",
  "serde",
@@ -328,6 +342,17 @@ dependencies = [
  "oxc_parser",
  "oxc_span",
  "oxc_syntax",
+]
+
+[[package]]
+name = "cccc-rs"
+version = "1.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "71e11761ac1799f06f149f2d12ceff46efc83e6c80bdff75222d65eae2dab654"
+dependencies = [
+ "cccc-core",
+ "proc-macro2",
+ "syn 3.0.10",
 ]
 
 [[package]]

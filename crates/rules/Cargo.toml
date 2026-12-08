@@ -7,6 +7,9 @@ publish.workspace = true
 
 [dependencies]
 archagent-core = { version = "0.1.0", path = "../core" }
-archagent-lang-ts = { version = "0.1.0", path = "../lang-ts" }
 globset = "0.4.22"
 serde = { version = "1.0.229", features = ["derive"] }
+
+[dev-dependencies]
+archagent-lang-rust = { version = "0.1.0", path = "../lang-rust" }
+archagent-lang-ts = { version = "0.1.0", path = "../lang-ts" }
