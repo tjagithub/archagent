@@ -25,12 +25,19 @@
 - Crate `broker`, worker pool, per-root `Serial` rechecks, subscriber outboxes, `BUSY`, `missed` (ADR 15).
 - Daemon lifetime lock and client start lock; no in-process fallback after a start timeout.
 
+## Milestone 2c: Rust adapter (done)
+
+- `lang-rust`: syn facts (items, `use` trees, qualified paths), cccc-rs complexity, crate names from Cargo manifests.
+- Fact types moved to `core::facts`; the engine picks the adapter by file name.
+- Rust paths resolve to module files through `crate`, `self`, `super` and workspace crate names.
+- `archagent.toml` at the root checks archagent itself: crate layers, and a protocol that does not know the daemon.
+
 ## Milestone 3: sessions and views
 
-1. `session register|list|tree`, client identity and parent sessions.
+1. Done: `session register|end|list|tree`, client keys and parent sessions, in a redb store.
 2. Runtime views: `view open|close|tree`, roll-up of closed views.
 3. `findings next|ack|defer` and claims on graph scope.
-4. Durable outbox: SQLite, sequence numbers, `events watch --since`.
+4. Durable outbox: redb, sequence numbers, `events watch --since`.
 5. Notifications named as documented (`findings.changed`, `view.closed`); the code still sends `event`.
 6. gix instead of the git CLI (ADR 6).
 
@@ -38,7 +45,9 @@
 
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
 - Imports resolve only relative specifiers. tsconfig `paths` and package `exports` come later.
-- No Rust extractor yet.
+- Rust paths: `#[path]` attributes, macro bodies and paths inside inline modules are not followed; a path
+  through a `pub use` re-export resolves to the re-exporting file.
+- No cycle rule yet; archunit checks cycles for this workspace.
 - The blob-ID cache never evicts entries.
 - Recursive watches are cheap with FSEvents. With inotify they cost one watch per directory, including ignored ones.
 - Staged changes and new commits do not trigger a recheck; only worktree files do.

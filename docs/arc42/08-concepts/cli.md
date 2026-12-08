@@ -8,7 +8,7 @@ Grammar: `archagent <noun> <verb> [--param]`.
 | `check` | `run [<range>] [--view] [--extent change\|touched\|global] [--no-daemon]` |
 | `findings` | `list [--view] [--extent]`, `next`, `ack`, `defer` |
 | `events` | `watch [--view]` |
-| `session` | `register`, `list`, `tree` |
+| `session` | `register [--parent] [--client] [--label]`, `end [<id>]`, `list [--all]`, `tree [--all]` |
 | `claim` | `acquire`, `release`, `list` |
 | `worktree` | `list`, `status`, `conflicts` |
 | `merge` | `order` |

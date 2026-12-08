@@ -13,6 +13,7 @@ Keep `docs/dev-notes.md` current as you work: add a dated entry per milestone or
 - Test: `jouet test --cmd -- cargo test --manifest-path Cargo.toml --workspace`
 - Lint: `jouet test --cmd -- cargo clippy --manifest-path Cargo.toml --workspace --all-targets -- -D warnings`
 - Format: `cargo fmt --manifest-path Cargo.toml --all` (`rustfmt.toml`: 120 columns, `use_small_heuristics = "Max"`)
+- Self-check: `target/debug/archagent -C . --no-daemon check run` (rules in `archagent.toml`; exit 1 on an enforced finding).
 - Binary: `target/debug/archagent`. Smoke tests use a `mktemp -d` git repo; stop any daemon they start (`archagent -C <dir> daemon stop`).
 
 ## Conventions
@@ -21,3 +22,4 @@ Keep `docs/dev-notes.md` current as you work: add a dated entry per milestone or
 - Unit tests in `src/tests.rs` (`#[cfg(test)] mod tests;`); end-to-end tests in `crates/*/tests/` with `tempfile`.
 - Serde: a `Vec` field with `skip_serializing_if` also needs `default`, or it does not deserialize.
 - Files stay under 300 lines; split by responsibility.
+- Architecture rules for this workspace: `crates/cli/tests/architecture.rs` (archunit). Keep it passing.

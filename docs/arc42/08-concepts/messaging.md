@@ -36,4 +36,4 @@ Under 5% free, checks get `BUSY` and a client does not start a daemon. A lowered
 
 ## Planned
 
-- Durable outbox in SQLite with sequence numbers; `events watch --since <seq>` replays missed events.
+- Durable outbox in redb with sequence numbers; `events watch --since <seq>` replays missed events.

@@ -59,6 +59,98 @@ A dated log of what was built and learned. Decisions go to `docs/adr/README.md`;
   Copy the value out first. Found with `sample <pid>` on the hung test binary.
 - An old daemon whose status does not parse is now treated as another build and replaced.
 
+## 2026-12-08: archunit for our own architecture
+
+- Added `archunit = "0.0.4"` as a dev-dependency of the CLI crate (0.0.6 is out; 0.0.4 was asked for).
+  `crates/cli/tests/architecture.rs` checks the whole workspace; paths are relative to the workspace root.
+- The cycle rule found real cycles in the daemon: `state` imported `server::Options` and `watch::Changes`,
+  and `outbox`/`watch`/`headroom` imported `state::lock`. Fixed: `Options` in `options.rs`, `Changes` in
+  `state.rs`, `lock` in `lib.rs`.
+- Crate roots are excepted: `lib.rs` calls its modules while they use its types, which archunit counts as a cycle.
+- Gotcha: archunit globs have no `{a,b}` alternation; chain `.except(...)` instead. A target pattern that
+  matches nothing passes silently (only subjects have the empty check).
+- Cross-crate edges need no rule: Cargo already rejects imports of crates that are not dependencies.
+
+## 2026-12-08: milestone 3, sessions
+
+- New crate `store` (redb): `<common>/archagent/store.redb`. Only the daemon opens it; redb locks the file.
+- First built on rusqlite with bundled SQLite, then replaced the same day after review: the data is key-value, and
+  SQLite meant a C library (ADR 3). redb also has one writer, but reads never wait for it, so the daemon's
+  `Mutex<Store>` went away. Sessions are JSON values keyed by ID; a `clients` table maps client keys to IDs.
+- Nested IDs make "descendants of 1" the keys starting `1.`, so `end` needs no recursive query.
+- Surprise: redb's file lock is held per `Database`, and threads keep `Arc<State>` after `serve` returns, so a
+  second daemon in the same process could not open the store. `serve` now calls `Store::close()` on stop.
+- `session.register|end|list` in the daemon (`daemon/src/sessions.rs`); `archagent session register|end|list|tree`.
+  `ARCHAGENT_SESSION` is the default parent and the default ID to end.
+- Helpers `rpc_error`, `params` and `ok` moved to `daemon/src/rpc.rs`, so new method modules do not import the
+  server (the archunit cycle rule would catch that).
+- `cli/src/main.rs` was at 290 lines; the clap grammar moved to `cli/src/args.rs`.
+- Doc mismatch fixed: the deployment view called the store a cache that can be deleted. Sessions are not a cache.
+- `last_seen` changes only on register so far. Requests will carry a session ID once views and acks need it.
+- Smoke test: register, a subagent through `ARCHAGENT_SESSION`, a client key, tree, end; one daemon, stopped after.
+
+## 2026-12-08: what pueue's daemon teaches
+
+Read `Nukesor/pueue@main` (0abe603, clone in lib-docs). Ideas worth taking, none adopted yet:
+- `add` saves and returns the task ID at once; the client waits separately (`pueue wait` polls).
+- On restore, states that cannot survive a crash are repaired: Running becomes Done(Killed), and groups with
+  queued tasks start paused, so nothing runs by surprise.
+- Timestamps live inside the status variants (`Stashed { enqueue_at }`); a tick moves due tasks to Queued.
+- Groups have their own `parallel_tasks` slots; the next task is by priority, then ID.
+- Not to copy: one `Mutex` over all state, a 300 ms polling loop, and saving the whole state under that lock.
+
+## 2026-12-08: what jouet already does (Rust, 0.0.5, source in the cargo registry)
+
+- Session identity from the environment: `JOUET_SESSION_ID`, else `CLAUDE_CODE_SESSION_ID` or `CODEX_THREAD_ID`.
+  Liveness from `CLAUDE_PID` plus the process start time, so a reused PID does not count. Both are set in our shells.
+- `jouet claim` (`jouet-git` `claim.rs`): advisory path claims, one JSON file per session and pattern under
+  `<state>/claims/<sha of git common dir>/`. Standing: live, expired, worktree gone, session gone. No daemon.
+- `jouet job` (`jouet-wait` `job.rs`): detached process, a JSON file, and an exit-status file written by `sh`.
+- `jouet wait`: first check at once, interval x1.5 per unchanged check up to 15 s, reset on change, last check
+  at the deadline.
+- Overlap with our plans: claims and sessions. Our claims are on graph scope, jouet's on paths.
+
+## 2026-12-08: other jdx tools worth borrowing from
+
+- pitchfork: a supervisor that ties a daemon's lifetime to the client PIDs using it, with a stop delay. It needs
+  the daemon in the foreground.
+- usage: `clap_usage` (v5) exports a spec from a clap `Command`; `usage` then makes completions, docs, man
+  pages and `usage mcp` for agents. `spec_with_report` says whether the export lost anything.
+- mr-boxington (mbx): no daemon; a machine-wide permit pool in the cache dir, released by the kernel when a
+  process dies, plus in-flight dedup. Layered TOML config that rejects unknown keys. Byte-budget GC.
+- tak: results as JSON lines in `refs/notes/tak`, merged with `cat_sort_uniq`; no database. Gates only on a
+  deterministic signal; `--accept BENCH` or a `Tak-Accept:` trailer accepts an intended regression.
+
+## 2026-12-08: milestone 3, agent identity and liveness
+
+- `archagent_daemon::agent`: the caller's identity from the harness environment, and process start times
+  (`/proc/<pid>/stat` on Linux, one batched `ps -o pid=,stat=,lstart=` elsewhere; zombies count as gone).
+- The CLI registers the agent on each call that connects; the store answers an unchanged register with a read
+  and rewrites `last_seen` at most once a minute, so this costs one redb read per call.
+- The daemon's `liveness::reap` thread ends sessions of exited processes (`end_reason: process_exited`);
+  the idle stop waits while any agent is live, then uses `linger` (60 s).
+- Surprise: the archunit cycle check caught `liveness` <-> `state` at once. The `Agents` counter moved to
+  `agent.rs`.
+- Smoke test: with this shell's `CLAUDE_PID`, `module list` and `worktree list` gave one session
+  `claude:<id>` with the PID and start time; the second call reused it.
+
+## 2026-12-08: Rust adapter, and archagent checks itself
+
+- Done first, before the permit pool: the user noted that a tool meant to scope checks cannot check its own
+  Rust code. I had also run the full suite after each edit; now affected crates while editing, all at commit.
+- syn 3 matches cccc-rs. Facts: items, `use` trees (aliases kept), and two-segment paths such as
+  `crate::lock` or `helpers::x`. Upper-case first segments (`Self::`, `Summary::new`) are types in scope.
+- Resolution walks `a.rs` / `a/mod.rs` from the crate root. Tests, examples, benches and `src/bin` files are
+  their own roots. Workspace crate names come from each `Cargo.toml`, now a snapshot "source" file.
+- The graph keeps one edge per target per file; Rust names one module in many paths.
+- First run on the repo: 16 findings, 2.2 s cold without the daemon. 11 were `shadowing` between a type and a
+  function (`Summary` / `summary`): normal in Rust. The name axis now compares Rust names exactly.
+  2 were layer findings in `rules/src/tests.rs` (dev-dependencies): a `tests` view turns layers off there.
+- Left: 3 complexity warnings (`server.rs` `connection` 22, `signatures.rs` `check` 22, `layers.rs` `check` 18).
+- Probe: a `crate::server` reference added to `protocol.rs` failed `check run` with exit 1, as it should.
+- archunit found a cycle I added (`graph` <-> `rust_paths` over `Target`); archagent has no cycle rule yet.
+  `Target` moved to the crate root.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

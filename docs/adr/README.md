@@ -43,4 +43,11 @@ Every decision, newest last. Significant decisions have an ADR. Small ones are r
 | 2026-12-08 | Rechecks wait for 300 ms of quiescence. The default idle stop is 30 min. | ADR 5, ADR 13 |
 | 2026-12-08 | Pool size: one worker per core, queue 4 × workers, wait 30 s. Outbox 32 events, stall limit 10 s. | ADR 15 |
 | 2026-12-08 | The running limit follows headroom every 2 s; memory steps at 30/20/10% free, refusal under 5% (provisional). | ADR 15 |
+| 2026-12-08 | archagent's own architecture rules run as `archunit` 0.0.4 tests in `crates/cli/tests/architecture.rs`: files under 300 lines, a std-only broker, a protocol that does not know the server, and no cycles among modules (crate roots excepted). | ADR 2 |
+| 2026-12-08 | Durable daemon state is redb, not SQLite: pure Rust (ADR 3), and readers never wait for the one writer (MVCC). The data is key-value, not relational. redb locks the file, so only the daemon opens it. Values are JSON, so fields can be added without migrations. | ADR 3, ADR 7 |
+| 2026-12-08 | Session IDs nest (`1`, `1.1`); a client key makes `register` idempotent; ending a session ends its subagents. | ADR 7 |
+| 2026-12-08 | Agents register from their harness environment; a session ends when its process exits (PID plus start time, after jouet); the daemon lives while an agent does, then lingers 60 s (after pitchfork). | ADR 7 |
+| 2026-12-08 | The Rust adapter parses with syn 3, as cccc-rs does, not tree-sitter (C, against ADR 3) or ra_ap_syntax (tolerant, but a large API that changes weekly). syn stops at the first syntax error; the file then reports a parse error and no facts. | ADR 3 |
+| 2026-12-08 | Rust names compare exactly in the name axis: Rust spells types and functions apart by case (`Summary`, `summary`). TS names still compare without case and separators. | ADR 9 |
+| 2026-12-08 | archagent checks itself with the root `archagent.toml` (layers enforced, tests exempt by a view). archunit stays for file size, the std-only broker, and cycles. | ADR 2 |
 | 2026-12-08 | A start timeout is an error; the CLI falls back to in-process only when the daemon cannot be reached. Replaces the earlier fallback rule. | ADR 4, ADR 15 |

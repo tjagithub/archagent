@@ -2,4 +2,18 @@
 
 - A session registers with an ID, an optional parent ID (subagents) and a worktree.
 - Attribution order: worktree, then the client or LSP identity, then claims.
+- IDs are short and nested: top-level sessions count up (`1`, `2`); a subagent extends its parent (`1.1`, `1.1.1`).
+- `session register` prints the ID. Export it as `ARCHAGENT_SESSION`; a later `register` uses it as the parent,
+  and `session end` as the default ID.
+- `--client <key>` takes a stable key from the agent, such as its own session ID. Registering the same key again
+  returns the same session and reopens it, so a hook can register on every start.
+- Ending a session ends its open subagent sessions first.
+- Agents register themselves: any CLI call that connects to the daemon registers the caller when the harness
+  says who it is (`CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, or `CODEX_THREAD_ID` and the nearest `codex`
+  process). The client key is `<harness>:<id>`; the call is skipped when `ARCHAGENT_SESSION` is set.
+- A session with a PID records the process start time. The daemon checks every 15 s and ends the sessions of
+  exited processes with the reason `process_exited`; a reused PID does not count, since its start time differs.
+- A subagent shares its parent's process, so `register --parent` takes the PID but not the client key.
+- Sessions live in `<common>/archagent/store.redb` and survive daemon restarts. They need the daemon:
+  `--no-daemon` refuses `session` commands.
 - Claims reserve graph scope: a bounded context, a module or a SKOS concept. archagent owns claims.

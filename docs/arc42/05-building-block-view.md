@@ -15,7 +15,7 @@ C4Container
     Container(lsp, "LSP adapter", "Rust, tower-lsp-server", "Diagnostics, hover, code actions")
     Container(mcp, "MCP adapter", "Rust, rmcp", "Graph and vocabulary queries")
     Container(daemon, "Daemon", "Rust", "Watcher, index, rules, views, delivery")
-    ContainerDb(store, "Store", "SQLite", "Blob cache, graph, baseline, findings")
+    ContainerDb(store, "Store", "redb", "Blob cache, graph, baseline, findings")
   }
   Rel(agent, cli, "Runs", "shell")
   Rel(agent, mcp, "Calls tools", "MCP stdio")
@@ -34,23 +34,24 @@ flowchart LR
   cli & lsp & mcp --> client --> protocol
   daemon --> protocol & core & graph & vectors & rules & vocab & lint & broker
   rules & vectors --> graph & vocab
-  graph --> lang-ts & lang-rs
+  graph --> lang-ts & lang-rust
   graph & vectors & rules & vocab & lint --> core
 ```
 
 ```
 crates/
-  core/       config, modules and levels, findings, baseline
+  core/       config, modules and levels, findings, baseline, the facts every language adapter reports
   protocol/   JSON-RPC message types
-  graph/      nodes, edges, SQLite store, blob cache
+  graph/      nodes, edges, redb store, blob cache
   lang-ts/    oxc extraction and resolution
-  lang-rs/    syn and cargo metadata
+  lang-rust/  syn extraction, cccc-rs complexity, crate names from Cargo manifests
   vocab/      SKOS loading, identifier matching
   vectors/    axis trait, signatures, quality vector, footprints
   rules/      layers, boundaries, complexity
   lint/       external linter adapters
   daemon/     watcher, worktrees, sessions, delivery, socket server, lifetime lock
   broker/     bounded mailboxes, worker pool, per-key serial actors (std only)
+  store/      redb state that outlives the daemon: sessions (next: events, runtime views, acks)
   client/     connect or start the daemon
   cli/  lsp/  mcp/
 ```
