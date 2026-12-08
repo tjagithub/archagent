@@ -1,0 +1,101 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix aa: <urn:archagent:vocab:> .
+
+aa:scheme a skos:ConceptScheme ;
+  skos:prefLabel "archagent"@en .
+
+aa:View a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "View"@en ;
+  skos:altLabel "span"@en ;
+  skos:hiddenLabel "scope"@en ;
+  skos:definition "A nested window over the code, like a tracing span, with a base, paths, extent, levels and a budget."@en .
+
+aa:Extent a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Extent"@en ;
+  skos:definition "How much of a view an agent sees: change, touched or global."@en .
+
+aa:Snapshot a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Snapshot"@en ;
+  skos:altLabel "tree"@en ;
+  skos:definition "A set of blob IDs: base, head, staged, worktree or any commit."@en .
+
+aa:Comparison a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Comparison"@en ;
+  skos:altLabel "diff"@en ;
+  skos:definition "Two snapshots compared with git diff grammar."@en .
+
+aa:Finding a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Finding"@en ;
+  skos:altLabel "diagnostic"@en ;
+  skos:hiddenLabel "issue"@en, "violation"@en ;
+  skos:definition "One result of a rule, axis or signature, with a status and original → changed values."@en .
+
+aa:Axis a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Axis"@en ;
+  skos:altLabel "dimension"@en ;
+  skos:definition "One dimension of a vector, with a feature extractor and a similarity score."@en .
+
+aa:Signature a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Signature"@en ;
+  skos:altLabel "overlap pattern"@en ;
+  skos:definition "A named pattern of axes that are the same and axes that differ."@en .
+
+aa:PositionVector a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Position vector"@en ;
+  skos:definition "The place of a definition on the axes, used to find overlap."@en .
+
+aa:QualityVector a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Quality vector"@en ;
+  skos:altLabel "radar"@en ;
+  skos:definition "The radar of quality axes for a node, each 0 to 1, higher is better."@en .
+
+aa:Footprint a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Footprint"@en ;
+  skos:definition "The weighted set of nodes and concepts a session has edited or claimed."@en .
+
+aa:Archetype a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Archetype"@en ;
+  skos:altLabel "anti-pattern"@en ;
+  skos:definition "A reference quality vector for an anti-pattern, for example a god module."@en .
+
+aa:Session a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Session"@en ;
+  skos:altLabel "agent session"@en ;
+  skos:definition "One agent or subagent registered with the daemon, bound to a worktree."@en .
+
+aa:Claim a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Claim"@en ;
+  skos:altLabel "lock"@en ;
+  skos:definition "A reservation of graph scope (context, module or concept) by a session."@en .
+
+aa:Module a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Module"@en ;
+  skos:altLabel "plugin"@en ;
+  skos:definition "A part of archagent that a view can turn off: axis, signature, rule, extractor or surface."@en .
+
+aa:Level a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Level"@en ;
+  skos:altLabel "mode"@en ;
+  skos:hiddenLabel "severity"@en ;
+  skos:definition "How a module runs in a view: off, observe, warn or enforce."@en .
+
+aa:Baseline a skos:Concept ;
+  skos:inScheme aa:scheme ;
+  skos:prefLabel "Baseline"@en ;
+  skos:altLabel "ratchet"@en ;
+  skos:definition "Recorded findings and vectors that only new or worse results are judged against."@en .

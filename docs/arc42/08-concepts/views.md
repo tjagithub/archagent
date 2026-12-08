@@ -1,0 +1,67 @@
+# Views
+
+A view is a nested window over the code, like a tracing span. It has a parent, it opens and closes,
+and it inherits settings from its parent. Views replace separate path-scope and feedback-scope settings.
+
+**Attributes:** `base` (a git ref), `paths`, `extent`, module levels, delivery budget, optional claim.
+
+**Extent:**
+
+| Extent | Contents |
+|---|---|
+| `change` (default) | findings the change introduced or made worse, against `base` |
+| `touched` | `change`, plus pre-existing findings in touched code |
+| `global` | every finding inside the view's paths |
+
+**Tree:**
+
+```
+repo (global, from committed config)
+├─ [[view]] legacy/**      levels lowered, observe only
+├─ [[view]] src/domain/**  levels raised
+└─ worktree feat-invoice   base = merge-base with main
+   └─ session 7            extent = change
+      └─ subagent 7.2      paths = src/billing/**
+```
+
+- **Static views** come from `[[view]]` blocks in committed config. They set levels by path.
+- **Runtime views** open with a session or task (`view open`) and close when it ends.
+- Settings merge from the root to the innermost view. The innermost view wins.
+- A runtime view can raise a level. Only a static view in committed config can lower one.
+- A finding belongs to the innermost view that contains its node.
+- Closing a view sends a summary to its parent, like a span end event: counts by signature and vector change.
+- The global view is always available with `--extent global` or `view show repo`. It is never pushed.
+
+**Comparison (original → changed):**
+
+Every view holds two snapshots of its nodes. Comparison is part of every result, not a separate report.
+
+- The two sides are snapshots ([snapshots.md](snapshots.md)). The defaults are `base` → `worktree`.
+- Each finding has a status: `new`, `worsened`, `improved`, `resolved` or `unchanged`.
+- Each finding shows the values before and after, for example `cognitive 8 → 14 (budget 10)`.
+- Quality vectors compare axis by axis. `vector show --compare` draws both radar polygons on top of each other.
+- Position vectors compare a new definition with the original definitions it overlaps.
+- `improved` and `resolved` are reported too. On merge they tighten the baseline (the ratchet).
+
+```
+view feat-invoice  base main@3f2c1a  →  worktree (2 uncommitted)
+axis          original  changed
+complexity      0.82  →  0.71   worsened
+cohesion        0.64  →  0.70   improved
+vocabulary      0.90  →  0.90
+findings: 2 new · 1 worsened · 1 resolved
+```
+
+**What `change` contains:**
+1. Findings on nodes that the change added or modified, against `base`.
+2. Findings on other nodes that the change made worse (found through the graph, for example a caller that now breaks a rule).
+
+**How it is delivered:**
+- **Budget:** at most N items per message (default 3). The rest is a count and a cursor: `findings next`.
+- **Ranking:** severity, then distance from the current edit, then recency.
+- **Grouping:** many instances of one signature become one item with one fix and a count.
+- **Deduplication:** a finding is sent once. It is sent again only if it changes or regresses.
+- **Quiescence:** findings are sent when an edit burst settles, not on every keystroke.
+- **Order:** hard errors first. Heading and archetype warnings wait until no errors are open.
+- **States:** new → delivered → acknowledged or deferred → resolved, or regressed.
+- **Subagents** get findings for their own view. The parent gets the summary when the child view closes.

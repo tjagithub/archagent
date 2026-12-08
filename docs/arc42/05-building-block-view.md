@@ -1,0 +1,58 @@
+# 5. Building block view
+
+## Containers (C4 level 2)
+
+All containers ship in one binary. Clients are thin. The daemon holds the state.
+
+```mermaid
+C4Container
+  title archagent: containers
+  System_Ext(agent, "Coding agent")
+  System_Ext(editor, "Editor")
+  System_Ext(git, "Git repository")
+  System_Boundary(b, "archagent binary") {
+    Container(cli, "CLI", "Rust, clap", "archagent noun verb commands")
+    Container(lsp, "LSP adapter", "Rust, tower-lsp-server", "Diagnostics, hover, code actions")
+    Container(mcp, "MCP adapter", "Rust, rmcp", "Graph and vocabulary queries")
+    Container(daemon, "Daemon", "Rust", "Watcher, index, rules, views, delivery")
+    ContainerDb(store, "Store", "SQLite", "Blob cache, graph, baseline, findings")
+  }
+  Rel(agent, cli, "Runs", "shell")
+  Rel(agent, mcp, "Calls tools", "MCP stdio")
+  Rel(editor, lsp, "Opens", "LSP stdio")
+  Rel(cli, daemon, "Requests, events", "JSON-RPC, Unix socket")
+  Rel(lsp, daemon, "Requests, events", "JSON-RPC, Unix socket")
+  Rel(mcp, daemon, "Requests", "JSON-RPC, Unix socket")
+  Rel(daemon, store, "Reads, writes")
+  Rel(daemon, git, "Reads trees, index; watches files", "gix, notify")
+```
+
+## Components (C4 level 3): crates
+
+```mermaid
+flowchart LR
+  cli & lsp & mcp --> client --> protocol
+  daemon --> protocol & core & graph & vectors & rules & vocab & lint
+  rules & vectors --> graph & vocab
+  graph --> lang-ts & lang-rs
+  graph & vectors & rules & vocab & lint --> core
+```
+
+```
+crates/
+  core/       config, modules and levels, findings, baseline
+  protocol/   JSON-RPC message types
+  graph/      nodes, edges, SQLite store, blob cache
+  lang-ts/    oxc extraction and resolution
+  lang-rs/    syn and cargo metadata
+  vocab/      SKOS loading, identifier matching
+  vectors/    axis trait, signatures, quality vector, footprints
+  rules/      layers, boundaries, complexity
+  lint/       external linter adapters
+  daemon/     watcher, worktrees, sessions, delivery, socket server
+  client/     connect or start the daemon
+  cli/  lsp/  mcp/
+```
+
+Protocol: JSON-RPC 2.0. Requests (`check`, `graph.query`, `term.resolve`, `place.suggest`) and notifications
+(`findings.changed`, `vector.heading`, `view.closed`).

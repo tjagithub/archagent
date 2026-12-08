@@ -1,0 +1,27 @@
+# CLI
+
+Grammar: `archagent <noun> <verb> [--param]`.
+
+| Noun | Verbs |
+|---|---|
+| `daemon` | `start`, `stop`, `status` |
+| `check` | `run [<range>] [--view] [--extent change\|touched\|global] [--no-daemon]` |
+| `findings` | `list [--view] [--extent]`, `next`, `ack`, `defer` |
+| `events` | `watch [--view]` |
+| `session` | `register`, `list`, `tree` |
+| `claim` | `acquire`, `release`, `list` |
+| `worktree` | `list`, `status`, `conflicts` |
+| `merge` | `order` |
+| `vector` | `show <path\|view> [--compare]`, `compare <a> [<b>]`, `bisect <a>..<b>` |
+| `graph` | `query`, `impact` |
+| `term` | `resolve` |
+| `place` | `suggest` |
+| `baseline` | `show`, `update` |
+| `module` | `list`, `enable`, `disable`, `explain` |
+| `view` | `open`, `close`, `show <name\|path>`, `tree` |
+| `snapshot` | `list`, `compare <a> [<b>]` |
+| `commit` | `report <sha>`, `simulate <sha> --onto <ref>` |
+| `lsp`, `mcp` | `serve` |
+
+Snapshot names and ranges follow `git diff`: `base`, `head`, `staged`, `worktree`, any ref,
+`A..B`, `A...B` and `<sha>^!`. See [snapshots.md](snapshots.md).
