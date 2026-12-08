@@ -20,12 +20,19 @@
 - The first client starts the daemon; it stops after 30 min idle (`ARCHAGENT_IDLE_SECS`). A client of another build restarts it.
 - CLI: `daemon start|stop|status`, `worktree list`, `events watch [--all] [--budget]`, `--no-daemon` / `ARCHAGENT_NO_DAEMON=1`. When the daemon cannot be reached, `check`, `module` and `view` run in-process.
 
+## Milestone 2b: bounded load (done)
+
+- Crate `broker`, worker pool, per-root `Serial` rechecks, subscriber outboxes, `BUSY`, `missed` (ADR 15).
+- Daemon lifetime lock and client start lock; no in-process fallback after a start timeout.
+
 ## Milestone 3: sessions and views
 
 1. `session register|list|tree`, client identity and parent sessions.
 2. Runtime views: `view open|close|tree`, roll-up of closed views.
 3. `findings next|ack|defer` and claims on graph scope.
-4. gix instead of the git CLI (ADR 6).
+4. Durable outbox: SQLite, sequence numbers, `events watch --since`.
+5. Notifications named as documented (`findings.changed`, `view.closed`); the code still sends `event`.
+6. gix instead of the git CLI (ADR 6).
 
 ## Known gaps
 

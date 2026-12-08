@@ -9,4 +9,5 @@
 | [vectors.md](vectors.md) | position, quality and footprint vectors, signatures, archetypes |
 | [vocabulary.md](vocabulary.md) | SKOS vocabulary and naming checks |
 | [modules.md](modules.md) | modules, levels, packaging |
+| [messaging.md](messaging.md) | bounded mailboxes, worker pool, outboxes, start locks |
 | [cli.md](cli.md) | `archagent <noun> <verb>` reference |

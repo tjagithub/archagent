@@ -20,6 +20,7 @@ Every decision, newest last. Significant decisions have an ADR. Small ones are r
 | [0012](0012-views-as-nested-spans.md) | 2026-12-08 | accepted | In the context of path levels, feedback scope and subagent roll-ups, facing two meanings of "scope", we decided for nested views that behave like tracing spans, and neglected separate path-scope and feedback-scope settings, to achieve one concept with inheritance and roll-up, accepting a merge rule that must stay simple. |
 | [0013](0013-default-extent-is-base-plus-change-with-budgeted-delivery.md) | 2026-12-08 | accepted | In the context of pushing findings to agents, facing thousands of findings that overwhelm an agent, we decided for the change extent with a budget of 3 ranked, grouped items, and neglected pushing every finding, to achieve piecemeal fixes, accepting that pre-existing debt is visible only on request. |
 | [0014](0014-cli-grammar-is-noun-verb.md) | 2026-12-08 | accepted | In the context of a CLI with many areas, facing a flat command list, we decided for noun verb grammar, and neglected flat subcommands, to achieve discoverable commands that map to protocol groups, accepting longer commands. |
+| [0015](0015-bounded-mailboxes-and-a-worker-pool-not-a-broker.md) | 2026-12-08 | accepted | In the context of one daemon that serves many agents, facing bursts of checks, file events and slow subscribers that can exhaust threads, memory or the host, we decided for bounded mailboxes, a dispatcher and a fixed worker pool inside the daemon, with lock files for daemon start, and neglected an external message broker, to achieve load that stays bounded where it enters, accepting `BUSY` replies and dropped events that clients must handle. |
 
 ## Small decisions
 
@@ -40,3 +41,5 @@ Every decision, newest last. Significant decisions have an ADR. Small ones are r
 | 2026-12-08 | The build ID is the version plus the binary's mtime. A client of another build restarts the daemon. | ADR 4 |
 | 2026-12-08 | When the daemon cannot be reached, `check`, `module` and `view` run in-process with a notice. Daemon errors (for example config) are not retried. | ADR 4 |
 | 2026-12-08 | Rechecks wait for 300 ms of quiescence. The default idle stop is 30 min. | ADR 5, ADR 13 |
+| 2026-12-08 | Pool size: one worker per core, queue 4 × workers, wait 30 s. Outbox 32 events, stall limit 10 s. | ADR 15 |
+| 2026-12-08 | A start timeout is an error; the CLI falls back to in-process only when the daemon cannot be reached. Replaces the earlier fallback rule. | ADR 4, ADR 15 |

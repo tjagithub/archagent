@@ -32,7 +32,7 @@ C4Container
 ```mermaid
 flowchart LR
   cli & lsp & mcp --> client --> protocol
-  daemon --> protocol & core & graph & vectors & rules & vocab & lint
+  daemon --> protocol & core & graph & vectors & rules & vocab & lint & broker
   rules & vectors --> graph & vocab
   graph --> lang-ts & lang-rs
   graph & vectors & rules & vocab & lint --> core
@@ -49,7 +49,8 @@ crates/
   vectors/    axis trait, signatures, quality vector, footprints
   rules/      layers, boundaries, complexity
   lint/       external linter adapters
-  daemon/     watcher, worktrees, sessions, delivery, socket server
+  daemon/     watcher, worktrees, sessions, delivery, socket server, lifetime lock
+  broker/     bounded mailboxes, worker pool, per-key serial actors (std only)
   client/     connect or start the daemon
   cli/  lsp/  mcp/
 ```
