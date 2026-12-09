@@ -174,7 +174,7 @@ fn import_cycle_reports_its_shortest_loop() {
     let eval = evaluate(&a, &policy("")).unwrap();
     let f: Vec<_> = eval.findings.iter().filter(|f| f.module == "cycles").collect();
     assert_eq!(f.len(), 1, "{f:#?}");
-    assert_eq!((f[0].key.as_str(), f[0].line), ("cycles:src/a.ts", 1));
+    assert_eq!((f[0].key.as_str(), f[0].line), ("cycles:src", 1));
     assert!(
         f[0].message.starts_with("Import cycle: src/a.ts → src/b.ts → src/c.ts → src/a.ts (4 files"),
         "{}",
@@ -202,7 +202,7 @@ fn rust_modules_may_use_their_parents_and_off_files_break_cycles() {
     let g = Graph::build(&a);
     assert!(g.imports_file("src/a.rs", "src/b.rs") && g.imports_file("src/b.rs", "src/a.rs"), "{:#?}", g.imports);
     assert!(g.imports_file("src/m/mod.rs", "src/m/child.rs"), "{:#?}", g.imports);
-    assert_eq!(keys(""), ["cycles:src/a.rs"]);
+    assert_eq!(keys(""), ["cycles:src"]);
     assert!(keys("[[view]]\nname = \"b\"\npaths = [\"src/b.rs\"]\ncycles = \"off\"\n").is_empty());
 }
 
@@ -245,4 +245,24 @@ import '@w/util/src/missing';
     assert_eq!(y, [Target::Package("left-pad".into()), Target::Package("@w/util".into())]);
     let eval = evaluate(&a, &policy("")).unwrap();
     assert!(eval.findings.iter().any(|f| f.module == "cycles"), "{:#?}", eval.findings);
+}
+
+#[test]
+fn a_cycle_keeps_its_key_when_an_earlier_file_joins() {
+    let cycles = |files: &[(&str, &str)]| -> Vec<String> {
+        let eval = evaluate(&analysis(files), &policy("")).unwrap();
+        eval.findings.into_iter().filter(|f| f.module == "cycles").map(|f| f.key).collect()
+    };
+    let small = [("src/m/b.ts", "import './c';\n"), ("src/m/c.ts", "import './b';\n")];
+    let grown =
+        [("src/m/a.ts", "import './b';\n"), ("src/m/b.ts", "import './c';\n"), ("src/m/c.ts", "import './a';\n")];
+    assert_eq!(cycles(&small), ["cycles:src/m"]);
+    assert_eq!(cycles(&grown), ["cycles:src/m"]);
+    let two = [
+        ("x/a.ts", "import './b';\n"),
+        ("x/b.ts", "import './a';\n"),
+        ("x/c.ts", "import './d';\n"),
+        ("x/d.ts", "import './c';\n"),
+    ];
+    assert_eq!(cycles(&two), ["cycles:x:x/a.ts", "cycles:x:x/c.ts"]);
 }

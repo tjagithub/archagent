@@ -132,14 +132,33 @@ fn shortest_cycle<'a>(adj: &Adjacency<'a>, group: &BTreeSet<&'a str>, start: &'a
     vec![]
 }
 
+/// The deepest directory holding every member, `.` at the root. It stays when a cycle gains or loses a file there.
+fn common_dir(members: &BTreeSet<&str>) -> String {
+    let dir = |p: &str| p.rsplit_once('/').map_or(String::new(), |(d, _)| d.to_string());
+    let (first, last) = (dir(members.first().unwrap()), dir(members.last().unwrap()));
+    let shared = first.split('/').zip(last.split('/')).take_while(|(a, b)| a == b).map(|(a, _)| a);
+    let joined = shared.collect::<Vec<_>>().join("/");
+    if joined.is_empty() { ".".into() } else { joined }
+}
+
+/// Keyed by common directory, so a growing cycle reads as worsened; the first file breaks a tie between groups.
+fn keys(groups: &[BTreeSet<&str>]) -> Vec<String> {
+    let dirs: Vec<String> = groups.iter().map(common_dir).collect();
+    let shared = |d: &String| dirs.iter().filter(|x| *x == d).count() > 1;
+    let key = |(d, g): (&String, &BTreeSet<&str>)| {
+        if shared(d) { format!("{MODULE}:{d}:{}", g.first().unwrap()) } else { format!("{MODULE}:{d}") }
+    };
+    dirs.iter().zip(groups).map(key).collect()
+}
+
 pub fn check(graph: &Graph, policy: &Policy) -> Vec<Finding> {
     let live = |p: &str| policy.effective(MODULE, p, Level::Warn).level != Level::Off;
     let adj = adjacency(graph, live);
+    let groups: Vec<BTreeSet<&str>> = components(&adj).into_iter().map(|g| g.into_iter().collect()).collect();
     let mut out = Vec::new();
-    for group in components(&adj) {
-        let members: BTreeSet<&str> = group.into_iter().collect();
+    for (members, key) in groups.iter().zip(keys(&groups)) {
         let anchor = *members.first().unwrap();
-        let cycle = shortest_cycle(&adj, &members, anchor);
+        let cycle = shortest_cycle(&adj, members, anchor);
         let Some(&(_, line)) = cycle.first() else { continue };
         let chain = cycle.iter().map(|(f, _)| *f).chain([anchor]).collect::<Vec<_>>().join(" → ");
         let mut message = format!("Import cycle: {chain}");
@@ -155,7 +174,7 @@ pub fn check(graph: &Graph, policy: &Policy) -> Vec<Finding> {
         let eff = policy.effective(MODULE, anchor, Level::Warn);
         out.push(Finding {
             module: MODULE.into(),
-            key: format!("{MODULE}:{anchor}"),
+            key,
             path: anchor.into(),
             line,
             symbol: None,

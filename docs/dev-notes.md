@@ -294,6 +294,14 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
   zod core, v3, mini and locales). No new cycles. The archunit test caught a graph ↔ packages cycle in the first
   cut, so the specifier helpers moved to `rules/src/specifier.rs`.
 
+## 2026-12-09: stable cycle keys
+
+- A cycle's key is now `cycles:<common directory of its members>`; when two cycles share one, the first file is
+  appended. The finding's path is still the first file.
+- zod: the cycles are `cycles:packages/zod/src/v4` (79 files) and `cycles:packages/zod/src/v3` (8). Adding
+  `core/aa.ts` to the v4 cycle now reads as worsened, 79 → 80; before it was 1 resolved and 1 new.
+- Keys changed format, so cycles accepted under the old key show once as new.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

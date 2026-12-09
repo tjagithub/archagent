@@ -55,7 +55,7 @@
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
 - Bare imports of workspace packages resolve through `package.json` `exports` (or `source`/`module`/`main`).
   tsconfig `paths` and `baseUrl` are not read yet; nor are `imports` (`#x`) subpaths.
-- A cycle's key is its first file, so a growing cycle reads as resolved plus new, not worsened.
+- A cycle is keyed by its members' common directory. A cycle that spreads into a parent directory gets a new key.
 - `shadowing` flags the TS `type X` plus `const X` pair and names that differ only in case.
 - A warm daemon check is barely faster than a cold one on a 500-file repository.
 - Rust paths: `#[path]` attributes, macro bodies and paths inside inline modules are not followed; a path
