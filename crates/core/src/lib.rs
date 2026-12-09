@@ -11,6 +11,7 @@ pub mod runtime;
 #[cfg(test)]
 mod tests;
 pub mod view;
+mod wire;
 
 pub use config::Config;
 pub use finding::{Compared, Finding, Status};

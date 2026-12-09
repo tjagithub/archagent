@@ -18,8 +18,8 @@ pub enum Extent {
     Global,
 }
 
-/// Findings of one module and status, delivered as one item.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Findings of one module and status, delivered as one item. Its JSON form is in `wire.rs`.
+#[derive(Debug, Clone)]
 pub struct Group {
     pub module: String,
     pub level: Level,

@@ -84,3 +84,33 @@ fn a_claim_scope_is_a_layer_or_a_glob() {
     assert!(files("src/app/**").unwrap().is_empty());
     assert_eq!(files("layer:app").unwrap_err(), "no layer app in archagent.toml");
 }
+
+#[test]
+fn a_group_round_trips_through_its_lean_json() {
+    use crate::delivery::Group;
+    use crate::finding::{Compared, Location, Metric, Status};
+    let item = |path: &str, level, fix: &str| {
+        let mut f = finding("layers", path, level);
+        (f.symbol, f.message, f.fix) = (Some("f".into()), "m".into(), Some(fix.into()));
+        f.metric = Some(Metric { name: "n".into(), value: 2.0, budget: 1.0 });
+        f.related = vec![Location { path: "r.ts".into(), line: 2, note: Some("why".into()) }];
+        f.views = vec!["v".into()];
+        Compared { status: Status::Worsened, finding: f, before: Some(1.0), accepted: vec!["t".into()] }
+    };
+    let group = |findings| Group { module: "layers".into(), level: Level::Enforce, status: Status::Worsened, findings };
+    let mut same = group(vec![item("a.ts", Level::Enforce, "x"), item("b.ts", Level::Warn, "x")]);
+    (same.findings[0].before, same.findings[1].before) = (Some(2.0), None);
+    let json = serde_json::to_value(&same).unwrap();
+    assert_eq!(json["fix"], "x");
+    let items = json["findings"].as_array().unwrap();
+    assert!(items.iter().all(|i| ["module", "fix", "finding", "status"].iter().all(|k| i.get(*k).is_none())));
+    assert_eq!((items[0].get("before"), &items[1]["before"]), (None, &serde_json::Value::Null));
+    assert_eq!((items[0].get("level"), &items[1]["level"]), (None, &serde_json::json!("warn")));
+    let back: Group = serde_json::from_value(json).unwrap();
+    assert_eq!(back.findings, same.findings);
+
+    let differ = group(vec![item("a.ts", Level::Enforce, "x"), item("b.ts", Level::Enforce, "y")]);
+    let json = serde_json::to_value(&differ).unwrap();
+    assert!(json.get("fix").is_none() && json["findings"][1]["fix"] == "y");
+    assert_eq!(serde_json::from_value::<Group>(json).unwrap().findings, differ.findings);
+}

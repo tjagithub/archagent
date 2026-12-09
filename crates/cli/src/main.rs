@@ -103,7 +103,9 @@ fn call<P: Serialize, T: DeserializeOwned>(
 
 fn print<T: Serialize>(json: bool, value: &T, text: impl FnOnce(&T) -> String) -> anyhow::Result<()> {
     if json {
-        println!("{}", serde_json::to_string_pretty(value)?);
+        let pretty = std::io::IsTerminal::is_terminal(&std::io::stdout());
+        let out = if pretty { serde_json::to_string_pretty(value)? } else { serde_json::to_string(value)? };
+        println!("{out}");
     } else {
         print!("{}", text(value));
     }

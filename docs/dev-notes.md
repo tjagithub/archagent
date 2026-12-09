@@ -274,6 +274,15 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - lang-ts drops a thread's parse arena when one file grew it past 1 MB, so no pool worker keeps a big arena.
 - `pgrep -f 'archagent daemon run'` misses a daemon started as `archagent -C <dir> daemon run`; anchor on the path.
 
+## 2026-12-09: lean check JSON
+
+- `--json` prints compact JSON unless stdout is a terminal. A delivered group now serializes each item flat
+  (no `finding` wrapper) and leaves out what the group already says: module, status, and level and fix when every
+  item matches. `before` is left out when it equals the metric value; an explicit `null` means no earlier value.
+  The custom serde is in `core/src/wire.rs` and round-trips, so the daemon protocol uses the same form.
+- zod, `--extent global` (522 findings): 477 KB pretty, 309 KB compact, 216 KB lean. Daemon and `--no-daemon`
+  output are byte-equal.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
