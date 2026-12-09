@@ -205,3 +205,44 @@ fn rust_modules_may_use_their_parents_and_off_files_break_cycles() {
     assert_eq!(keys(""), ["cycles:src/a.rs"]);
     assert!(keys("[[view]]\nname = \"b\"\npaths = [\"src/b.rs\"]\ncycles = \"off\"\n").is_empty());
 }
+
+#[test]
+fn workspace_packages_resolve_through_their_exports() {
+    let a = analysis(&[
+        (
+            "packages/core/package.json",
+            r#"{"name": "@w/core", "exports": {".": {"source": "./src/index.ts", "import": "./dist/index.js"}, "./sub/*": "./src/sub/*.js"}}"#,
+        ),
+        (
+            "packages/core/src/index.ts",
+            "import { u } from '@w/util';
+",
+        ),
+        (
+            "packages/core/src/sub/x.ts",
+            "export const x = 1;
+",
+        ),
+        ("packages/util/package.json", r#"{"name": "@w/util", "main": "./lib.js"}"#),
+        (
+            "packages/util/lib.ts",
+            "import { x } from '@w/core/sub/x';
+import '@w/core';
+",
+        ),
+        (
+            "packages/util/src/y.ts",
+            "import 'left-pad';
+import '@w/util/src/missing';
+",
+        ),
+    ]);
+    let g = Graph::build(&a);
+    assert!(g.imports_file("packages/core/src/index.ts", "packages/util/lib.ts"), "{:#?}", g.imports);
+    assert!(g.imports_file("packages/util/lib.ts", "packages/core/src/sub/x.ts"), "{:#?}", g.imports);
+    assert!(g.imports_file("packages/util/lib.ts", "packages/core/src/index.ts"), "{:#?}", g.imports);
+    let y: Vec<_> = g.imports["packages/util/src/y.ts"].iter().map(|(t, _)| t.clone()).collect();
+    assert_eq!(y, [Target::Package("left-pad".into()), Target::Package("@w/util".into())]);
+    let eval = evaluate(&a, &policy("")).unwrap();
+    assert!(eval.findings.iter().any(|f| f.module == "cycles"), "{:#?}", eval.findings);
+}

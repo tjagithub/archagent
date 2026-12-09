@@ -283,6 +283,17 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - zod, `--extent global` (522 findings): 477 KB pretty, 309 KB compact, 216 KB lean. Daemon and `--no-daemon`
   output are byte-equal.
 
+## 2026-12-09: workspace package imports
+
+- `package.json` is now a lang-ts source: it gives the package name and each export subpath with its targets in
+  condition order (serde_json `preserve_order`). A bare import that names a workspace package tries those targets
+  (with `*` patterns and the `.js` → `.ts` twin), then `<dir>/<subpath>`. Unmatched names stay packages.
+- Taking the first target that exists in the snapshot picks source over build output without knowing conditions:
+  zod's `@zod/source` leads to `src/…`, and `import`/`require` lead to untracked `dist` files.
+- zod, same config: layer findings 4 → 25. The new ones are real under that config (bench and resolution import
+  zod core, v3, mini and locales). No new cycles. The archunit test caught a graph ↔ packages cycle in the first
+  cut, so the specifier helpers moved to `rules/src/specifier.rs`.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

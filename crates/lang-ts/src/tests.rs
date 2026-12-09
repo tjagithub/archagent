@@ -57,3 +57,20 @@ fn source_filter() {
     assert!(!is_source("a/b.d.ts"));
     assert!(!is_source("a/b.rs"));
 }
+
+#[test]
+fn package_manifests_give_name_and_exports_in_condition_order() {
+    let f = analyze(
+        "p/package.json",
+        r#"{"name": "z", "exports": {"./package.json": "./package.json", "./v4": {"types": "./v4.d.ts", "import": ["./v4.js"]}}}"#,
+    );
+    assert_eq!(f.package.as_deref(), Some("z"));
+    assert_eq!(f.exports[1], ("./v4".to_string(), vec!["./v4.d.ts".to_string(), "./v4.js".to_string()]));
+    assert_eq!(
+        analyze("package.json", r#"{"exports": "./i.js"}"#).exports,
+        [(".".to_string(), vec!["./i.js".to_string()])]
+    );
+    assert_eq!(analyze("package.json", r#"{"module": "m.js", "main": "c.js"}"#).exports[0].1, ["m.js", "c.js"]);
+    assert_eq!(analyze("package.json", "{").parse_errors.len(), 1);
+    assert!(is_source("package.json") && is_source("a/package.json") && !is_source("a/package.json5"));
+}

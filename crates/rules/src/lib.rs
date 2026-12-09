@@ -5,8 +5,10 @@ mod complexity;
 mod cycles;
 mod graph;
 mod layers;
+mod packages;
 mod rust_paths;
 mod signatures;
+mod specifier;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

@@ -53,8 +53,8 @@
 ## Known gaps
 
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
-- Imports resolve only relative specifiers. tsconfig `paths` and package `exports` come later.
-  On zod this hid about 280 imports between workspace packages (dev notes, 2026-12-09).
+- Bare imports of workspace packages resolve through `package.json` `exports` (or `source`/`module`/`main`).
+  tsconfig `paths` and `baseUrl` are not read yet; nor are `imports` (`#x`) subpaths.
 - A cycle's key is its first file, so a growing cycle reads as resolved plus new, not worsened.
 - `shadowing` flags the TS `type X` plus `const X` pair and names that differ only in case.
 - A warm daemon check is barely faster than a cold one on a 500-file repository.

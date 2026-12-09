@@ -50,4 +50,7 @@ pub struct FileFacts {
     /// For a Cargo manifest: the library crate name it declares, as code spells it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub package: Option<String>,
+    /// For a `package.json`: each export subpath (`.`, `./mini`, `./*`) with its targets in condition order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub exports: Vec<(String, Vec<String>)>,
 }

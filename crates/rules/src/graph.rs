@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::packages::Packages;
 use crate::rust_paths::{self, Crates};
+use crate::specifier::{package_name, probe};
 use crate::{Analysis, Target};
-
-const RESOLVE_EXTS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
 /// Import edges between files of one snapshot.
 #[derive(Debug, Default)]
@@ -17,6 +17,7 @@ impl Graph {
     pub fn build(analysis: &Analysis) -> Self {
         let files: BTreeSet<&str> = analysis.files.keys().map(String::as_str).collect();
         let crates = Crates::new(analysis);
+        let packages = Packages::new(analysis);
         let mut g = Graph::default();
         for (path, facts) in &analysis.files {
             let rust = path.ends_with(".rs");
@@ -25,7 +26,7 @@ impl Graph {
                 let t = if rust {
                     rust_paths::resolve(path, &i.specifier, &files, &crates)
                 } else {
-                    resolve(path, &i.specifier, &files)
+                    resolve_ts(path, &i.specifier, &files, &packages)
                 };
                 // One edge per target: Rust names a module in many paths. An item of this file is no edge.
                 if matches!(&t, Target::File(f) if f == path) || edges.iter().any(|(e, _)| *e == t) {
@@ -46,26 +47,11 @@ impl Graph {
     }
 }
 
-fn normalize(path: &str) -> Option<String> {
-    let mut parts: Vec<&str> = Vec::new();
-    for seg in path.split('/') {
-        match seg {
-            "" | "." => {}
-            ".." => {
-                parts.pop()?;
-            }
-            s => parts.push(s),
-        }
-    }
-    Some(parts.join("/"))
-}
-
-fn package_name(spec: &str) -> String {
-    let mut segs = spec.split('/');
-    match (segs.next(), segs.next()) {
-        (Some(scope), Some(name)) if scope.starts_with('@') => format!("{scope}/{name}"),
-        (Some(first), _) => first.to_string(),
-        _ => spec.to_string(),
+/// A relative specifier, or a bare one that names a workspace package; other bare ones stay packages.
+fn resolve_ts(importer: &str, spec: &str, files: &BTreeSet<&str>, packages: &Packages) -> Target {
+    match resolve(importer, spec, files) {
+        Target::Package(p) => packages.resolve(spec, files).unwrap_or(Target::Package(p)),
+        t => t,
     }
 }
 
@@ -75,14 +61,5 @@ pub fn resolve(importer: &str, spec: &str, files: &BTreeSet<&str>) -> Target {
         return if spec.starts_with('/') { Target::Unresolved } else { Target::Package(package_name(spec)) };
     }
     let dir = importer.rsplit_once('/').map_or("", |(d, _)| d);
-    let Some(base) = normalize(&format!("{dir}/{spec}")) else { return Target::Unresolved };
-    let mut candidates = vec![base.clone()];
-    for (js, ts) in [(".js", ".ts"), (".jsx", ".tsx"), (".mjs", ".mts"), (".cjs", ".cts")] {
-        if let Some(stem) = base.strip_suffix(js) {
-            candidates.push(format!("{stem}{ts}"));
-        }
-    }
-    candidates.extend(RESOLVE_EXTS.iter().map(|e| format!("{base}.{e}")));
-    candidates.extend(RESOLVE_EXTS.iter().map(|e| format!("{base}/index.{e}")));
-    candidates.into_iter().find(|c| files.contains(c.as_str())).map_or(Target::Unresolved, Target::File)
+    probe(&format!("{dir}/{spec}"), files).map_or(Target::Unresolved, Target::File)
 }
