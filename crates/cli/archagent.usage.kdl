@@ -1,0 +1,92 @@
+// @generated from the clap definitions; UPDATE_USAGE=1 cargo test -p archagent rewrites it
+name archagent
+bin archagent
+version "0.1.0"
+about "Keeps code on its architecture"
+usage "Usage: archagent [OPTIONS] <COMMAND>"
+flag -C help="Run as if started in this directory" global=#true {
+    arg <DIR>
+}
+flag --json help="Print JSON instead of text" global=#true
+flag --no-daemon help="Run the engine in this process; never start or use the daemon. Also ARCHAGENT_NO_DAEMON=1" global=#true
+cmd daemon subcommand_required=#true help="Start, stop or inspect the repository daemon" {
+    cmd start help="Start the daemon in the background, if it does not run" effect=write
+    cmd stop help="Stop the daemon" effect=write
+    cmd status help="Show the daemon and its worktrees. Exit 3 when no daemon runs" effect=read
+    cmd run hide=#true help="Run the daemon in the foreground"
+}
+cmd check subcommand_required=#true help="Check a change against the architecture" {
+    cmd run help="Compare two snapshots. RANGE uses git diff grammar: none, `staged`, A, A B, A..B, A...B, X^!" effect=read {
+        flag --extent default=change {
+            arg <EXTENT> {
+                choices change touched global
+            }
+        }
+        flag --budget help="Groups per page. 0 shows all. Default: [delivery] budget in archagent.toml" {
+            arg <BUDGET>
+        }
+        flag --page default="1" {
+            arg <PAGE>
+        }
+        flag --accept help="Accept one new or worse finding by its key (repeatable). It is shown as accepted and does not fail" var=#true {
+            arg <KEY>
+        }
+        arg "[RANGE]…" required=#false var=#true
+    }
+}
+cmd events subcommand_required=#true help="Stream finding changes as files change" {
+    cmd watch help="Print an event each time the findings of this worktree change" effect=read {
+        flag --all help="Events of every worktree, not only this one"
+        flag --budget help="Findings per event. 0 shows all" {
+            arg <BUDGET>
+        }
+    }
+}
+cmd module subcommand_required=#true help="Inspect the modules and their levels" {
+    cmd list help="List modules, their root levels and the axes they need" effect=read
+}
+cmd view subcommand_required=#true help="Inspect the views that apply to a path" {
+    cmd show help="Show the effective level of every module at a path" effect=read {
+        arg <PATH>
+    }
+}
+cmd session subcommand_required=#true help="Register agent sessions and show their tree" {
+    cmd register help="Register a session for this worktree and print its ID. Export it as ARCHAGENT_SESSION" effect=write {
+        flag --parent help="The parent session, for a subagent. Default: ARCHAGENT_SESSION" env=ARCHAGENT_SESSION {
+            arg <PARENT>
+        }
+        flag --client help="A stable key from the agent, such as its own session ID. Registering it again returns the same session" {
+            arg <CLIENT>
+        }
+        flag --label {
+            arg <LABEL>
+        }
+    }
+    cmd end help="End a session and its subagent sessions" effect=write {
+        arg <ID> help="Default: ARCHAGENT_SESSION" env=ARCHAGENT_SESSION
+    }
+    cmd list help="List open sessions" effect=read {
+        flag --all help="Ended sessions too"
+    }
+    cmd tree help="Show sessions as a tree of agents and subagents" effect=read {
+        flag --all
+    }
+}
+cmd worktree subcommand_required=#true help="Inspect the worktrees the daemon watches" {
+    cmd list help="List worktrees with their last base → worktree summary" effect=read
+}
+cmd baseline subcommand_required=#true help="Record findings per commit in git notes (refs/notes/archagent) and share them" {
+    cmd record help="Evaluate a commit and record its findings in its note. Checks against that commit then reuse them" effect=write {
+        arg "[REV]" required=#false default=HEAD
+    }
+    cmd show help="Show the findings recorded on a commit" effect=read {
+        arg "[REV]" required=#false default=HEAD
+    }
+    cmd push help="Push the notes without force; a rejected push fetches, merges and retries" effect=write {
+        arg "[REMOTE]" required=#false default=origin
+    }
+    cmd fetch help="Fetch the remote's notes and merge them into the local ones" effect=write {
+        arg "[REMOTE]" required=#false default=origin
+    }
+}
+cmd usage help="Print the usage spec (usage.jdx.dev) for completions, docs and agents" effect=read

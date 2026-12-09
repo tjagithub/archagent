@@ -4,6 +4,8 @@
 mod args;
 mod baseline;
 mod render;
+#[cfg(test)]
+mod tests;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -22,6 +24,9 @@ use clap::Parser;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
+
+/// Generated from the clap definitions by the unit tests (`UPDATE_USAGE=1` rewrites it).
+const USAGE_SPEC: &str = include_str!("../archagent.usage.kdl");
 
 /// Exit codes: 0 ok, 1 the check fails, 2 usage or configuration error, 3 no daemon (`daemon status`).
 fn main() -> ExitCode {
@@ -141,6 +146,10 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Noun::Daemon { verb } => daemon(&dir, verb, json),
         Noun::Session { verb } => session(&dir, verb, json),
         Noun::Baseline { verb } => baseline::baseline(&dir, verb, json),
+        Noun::Usage => {
+            print!("{USAGE_SPEC}");
+            Ok(ExitCode::SUCCESS)
+        }
         Noun::Worktree { verb: WorktreeVerb::List } => {
             let list: Vec<WorktreeState> = connect(&dir)?.call("worktree.list", &json!({}))?;
             print(json, &list, |l| render::worktrees(l))?;

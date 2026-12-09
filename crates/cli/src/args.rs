@@ -63,6 +63,8 @@ pub(crate) enum Noun {
         #[command(subcommand)]
         verb: BaselineVerb,
     },
+    /// Print the usage spec (usage.jdx.dev) for completions, docs and agents.
+    Usage,
 }
 
 #[derive(Subcommand)]

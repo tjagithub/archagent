@@ -22,9 +22,15 @@ Grammar: `archagent <noun> <verb> [--param]`.
 | `snapshot` | `list`, `compare <a> [<b>]` |
 | `commit` | `report <sha>`, `simulate <sha> --onto <ref>` |
 | `lsp`, `mcp` | `serve` |
+| `usage` | (none): prints the usage spec |
 
 Every command goes through the repository daemon and starts it when needed. `--no-daemon` or
 `ARCHAGENT_NO_DAEMON=1` runs the engine in-process.
+
+`archagent usage` prints a [usage](https://usage.jdx.dev) spec (KDL) with an `effect` (`read` or `write`) on
+every command, so agents can tell inspection from change. Completions: `usage generate completion zsh archagent
+-f <(archagent usage)`. The spec is `crates/cli/archagent.usage.kdl`; a unit test keeps it equal to the clap
+definitions, and `UPDATE_USAGE=1 cargo test -p archagent` rewrites it.
 
 Exit codes: 0 ok, 1 an enforced finding is new or worse, 2 usage or configuration error, 3 no daemon (`daemon status`).
 

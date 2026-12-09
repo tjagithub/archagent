@@ -183,6 +183,15 @@ Read `Nukesor/pueue@main` (0abe603, clone in lib-docs). Ideas worth taking, none
 - `git log --format=%(trailers:key=...,valueonly)` reads trailers without a parser of our own.
 - `check` keeps evaluating both sides with the worktree policy; the recorded set is only a cache of the base side.
 
+## 2026-12-09: usage spec
+
+- `clap_usage` 5.0.0 is a 10-line wrapper over `usage-lib`. Even without default features `usage-lib` needs
+  `xx` (duct, nix, rand, windows crates): 46 new crates. So it is a dev-dependency, and the binary embeds the
+  committed spec; the test fails when the spec is stale.
+- `usage-lib`'s clap conversion drops `env`, so `session end <ID>` looked required. The test copies `env` over.
+- The test also needs an `effect` for every visible leaf command, so a new verb must say whether it writes.
+- The REPL shell capture trims the final newline; compare outputs with `cmp`, not string equality.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
