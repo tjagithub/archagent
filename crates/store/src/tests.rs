@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use archagent_core::inbox::{Mark, Marked};
 use archagent_core::runtime::{Rollup, ViewSettings};
 
-use crate::{EndReason, NewSession, NewView, Store, StoreError};
+use crate::{EndReason, KEEP_EVENTS, NewSession, NewView, Store, StoreError};
 
 fn new(parent: Option<&str>, client: Option<&str>) -> NewSession {
     NewSession {
@@ -134,4 +134,22 @@ fn marks_are_kept_per_recipient() {
     assert!(v1["k1"].at > 0, "the store stamps the time");
     assert_eq!(s.marks("view:v10").unwrap()["k1"].mark, Mark::Deferred);
     assert!(s.marks("session:1").unwrap().is_empty());
+}
+
+#[test]
+fn events_count_up_survive_a_reopen_and_keep_the_newest() {
+    let dir = std::env::temp_dir().join(format!("archagent-store-events-{}", std::process::id()));
+    let path = dir.join("store.redb");
+    let s = Store::open(&path).unwrap();
+    assert_eq!((s.append_event(b"a").unwrap(), s.append_event(b"b").unwrap()), (1, 2));
+    s.close();
+    let s = Store::open(&path).unwrap();
+    assert_eq!(s.events_after(1).unwrap(), [(2, b"b".to_vec())]);
+    for _ in 2..KEEP_EVENTS + 3 {
+        s.append_event(b"x").unwrap();
+    }
+    let kept = s.events_after(0).unwrap();
+    assert_eq!((kept.len() as u64, kept[0].0), (KEEP_EVENTS, 4));
+    s.close();
+    std::fs::remove_dir_all(dir).unwrap();
 }

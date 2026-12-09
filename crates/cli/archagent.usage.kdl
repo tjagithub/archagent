@@ -101,6 +101,9 @@ cmd events subcommand_required=#true help="Stream finding changes as files chang
         flag --budget help="Findings per event. 0 shows all" {
             arg <BUDGET>
         }
+        flag --since help="First replay the logged events after this sequence number (the `#N` of an event)" {
+            arg <SINCE>
+        }
     }
 }
 cmd module subcommand_required=#true help="Inspect the modules and their levels" {

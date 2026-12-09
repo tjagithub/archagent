@@ -125,6 +125,9 @@ pub(crate) enum EventsVerb {
         /// Findings per event. 0 shows all.
         #[arg(long)]
         budget: Option<usize>,
+        /// First replay the logged events after this sequence number (the `#N` of an event).
+        #[arg(long)]
+        since: Option<u64>,
     },
 }
 

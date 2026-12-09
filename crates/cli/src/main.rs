@@ -184,8 +184,8 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             print(json, &list, |l| render::worktrees(l))?;
             Ok(ExitCode::SUCCESS)
         }
-        Noun::Events { verb: EventsVerb::Watch { all, budget } } => {
-            let params = WatchParams { dir: (!all).then(|| dir.clone()), budget };
+        Noun::Events { verb: EventsVerb::Watch { all, budget, since } } => {
+            let params = WatchParams { dir: (!all).then(|| dir.clone()), budget, since };
             let mut stdout = std::io::stdout();
             connect(&dir)?.watch(&params, |event| {
                 let text = if json {

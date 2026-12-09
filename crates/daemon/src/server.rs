@@ -172,7 +172,8 @@ fn subscribe(state: &State, out: &mut UnixStream, msg: Message, subscription: &m
         return false;
     }
     if let (Ok((p, root)), Ok(stream)) = (result, out.try_clone()) {
-        *subscription = Some(state.subscribers.add(stream, root, p.budget));
+        let filter = crate::outbox::Filter { root, budget: p.budget };
+        *subscription = Some(state.subscribers.add(stream, filter, p.since, &state.store));
     }
     true
 }

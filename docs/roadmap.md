@@ -46,7 +46,7 @@
 2. Done: runtime views, `view open|close|tree` and `check run --view`, with roll-ups of closed views.
 3. Done: `findings next|ack|defer`, once per view or session; claims on layers and path globs.
    Open: claims on contexts and concepts once the config has them; overlap through imports; `check` warnings on claims.
-4. Durable outbox: redb, sequence numbers, `events watch --since`.
+4. Done: an event log in redb, `seq` on each event, `events watch --since N` replays, then goes on live.
 5. Notifications named as documented (`findings.changed`, `view.closed`); the code still sends `event`.
 6. gix instead of the git CLI (ADR 6).
 

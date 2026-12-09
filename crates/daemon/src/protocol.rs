@@ -180,6 +180,9 @@ pub struct WatchParams {
     pub dir: Option<PathBuf>,
     /// Findings per event. Default: the config budget.
     pub budget: Option<usize>,
+    /// First replay the logged events after this sequence number, then go on live.
+    #[serde(default)]
+    pub since: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -226,6 +229,9 @@ pub struct Status {
 /// Pushed as method `event` when the findings of a worktree change.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Event {
+    /// Its number in the daemon's event log, for `events watch --since`; 0 when it could not be logged.
+    #[serde(default)]
+    pub seq: u64,
     pub worktree: PathBuf,
     pub branch: Option<String>,
     /// New or worse findings that were not there at the previous check, most severe first.
@@ -236,7 +242,7 @@ pub struct Event {
     pub cleared: Vec<Compared>,
     /// Appeared findings left out by the budget.
     pub more: usize,
-    /// Earlier events dropped because this subscriber read too slowly.
+    /// Earlier events this subscriber did not get: it read too slowly, or they left the log before a replay.
     #[serde(default)]
     pub missed: u64,
     pub summary: Summary,

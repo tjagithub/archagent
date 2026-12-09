@@ -100,6 +100,15 @@ fn serves_checks_pushes_events_and_tracks_worktrees() {
     let event = rx.recv_timeout(Duration::from_secs(15)).expect("an event for the fix");
     assert_eq!((event.appeared.len(), event.cleared.len(), event.fails), (0, 1, false));
 
+    let (tx, rx) = mpsc::channel::<Event>();
+    let late = Client::for_dir(d).unwrap();
+    let since = WatchParams { since: Some(event.seq - 2), ..WatchParams::default() };
+    thread::spawn(move || late.watch(&since, |e| tx.send(e).is_ok()));
+    let replayed: Vec<_> =
+        (0..2).map(|_| rx.recv_timeout(Duration::from_secs(15)).expect("a replayed event")).collect();
+    let seqs: Vec<_> = replayed.iter().map(|e| (e.seq, e.fails, e.missed)).collect();
+    assert_eq!(seqs, [(event.seq - 1, true, 0), (event.seq, false, 0)]);
+
     let other = tempfile::tempdir().unwrap();
     let wt = other.path().join("wt");
     git(d, &["worktree", "add", "-q", wt.to_str().unwrap(), "-b", "other"]);

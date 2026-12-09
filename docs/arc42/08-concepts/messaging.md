@@ -11,6 +11,7 @@ ADR 15. Work enters the daemon in three ways. Each has a bound and a policy for 
 | File events | one pending timestamp per worktree | merge |
 | Rechecks | `Serial`: one running and one waiting per worktree | merge |
 | Events to a subscriber | outbox of 32 | drop the oldest; the next event has `missed` |
+| Event log | the newest 1024 events in redb | trim the oldest; a replay past them has `missed` |
 
 ```mermaid
 flowchart LR
@@ -46,6 +47,11 @@ jdx's mbx. `daemon status` shows the permits held. `module.list` and `view.show`
   one client starts the daemon and the others connect to it.
 - A client that times out while it starts the daemon reports an error. It does not run the engine in-process.
 
-## Planned
+## Event log
 
-- Durable outbox in redb with sequence numbers; `events watch --since <seq>` replays missed events.
+Each event is logged in the store (`events` table) before it is queued, and carries its sequence number as `seq`
+(`#N` in text output). The numbers survive daemon restarts. `events watch --since N` replays the logged events
+after N for its worktree (or all, with `--all`), then goes on live. Logging and queueing, and replay and
+subscribing, hold the same lock, so a watcher gets no event twice and none is lost between replay and live.
+A logged event holds at most the config budget of findings; the rest count in `more`. When the log no longer
+holds the events after N, the first replayed event counts the gap in `missed`, events of other worktrees included.

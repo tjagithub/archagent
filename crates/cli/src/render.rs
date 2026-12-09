@@ -177,7 +177,7 @@ pub fn status(s: &DaemonStatus) -> String {
 pub fn event(e: &Event) -> String {
     let branch = e.branch.as_deref().unwrap_or("detached");
     let fail = if e.fails { "  FAIL" } else { "" };
-    let mut out = format!("{} ({branch}): {}{fail}\n", e.worktree.display(), summary(&e.summary));
+    let mut out = format!("#{} {} ({branch}): {}{fail}\n", e.seq, e.worktree.display(), summary(&e.summary));
     for c in &e.appeared {
         let _ = writeln!(out, "+ {} {}", c.finding.level.as_str(), c.finding.module);
         finding(&mut out, c);
@@ -186,7 +186,7 @@ pub fn event(e: &Event) -> String {
         let _ = writeln!(out, "+ {} more: archagent check run", e.more);
     }
     if e.missed > 0 {
-        let _ = writeln!(out, "! {} earlier events dropped (slow reader): archagent check run", e.missed);
+        let _ = writeln!(out, "! {} earlier events missed: archagent check run", e.missed);
     }
     for c in &e.cleared {
         let _ = writeln!(out, "- {} {}:{} cleared", c.finding.module, c.finding.path, c.finding.line);

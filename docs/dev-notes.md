@@ -313,6 +313,16 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - At top level TS rejects a name that is both imported and declared, so `visible-name` mostly matters for Rust
   globs and `export *`. Rust imports carry no names yet and count as binding all.
 
+## 2026-12-09: milestone 3 step 4, event log
+
+- The store logs each pushed event under a sequence number (`events` table, newest 1024 kept). Events carry
+  `seq`; `events watch --since N` replays the log after N, then goes on live.
+- One lock covers append + queue and replay + subscribe. Without it an event appended during a replay is sent
+  twice, or two publishers queue out of order.
+- Replays need a budget but the log has no policy, so a logged event is already cut to the config budget.
+- 1027 appends to a file store take about 10 s in a test (one fsync each). Fine for events, which come per recheck.
+- `state.rs` passed 300 lines; `status()` moved to `state/status.rs`.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

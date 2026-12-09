@@ -1,7 +1,8 @@
 //! Daemon state that must outlive the daemon, in redb at `<common>/archagent/store.redb`.
-//! Only the daemon opens it; redb locks the file. Sessions, views, delivery marks and claims; events next (ADR 7, ADR 12).
+//! Only the daemon opens it; redb locks the file. Sessions, views, delivery marks, claims and events (ADR 7, ADR 12).
 
 mod claims;
+mod events;
 mod marks;
 mod sessions;
 #[cfg(test)]
@@ -16,6 +17,7 @@ use redb::backends::InMemoryBackend;
 use redb::{Database, TableDefinition};
 
 pub use claims::{Claim, NewClaim};
+pub use events::KEEP_EVENTS;
 pub use sessions::{EndReason, NewSession, Session};
 pub use views::{Closed, NewView, View};
 
@@ -27,6 +29,8 @@ const SESSIONS: TableDefinition<&str, &[u8]> = TableDefinition::new("sessions");
 const CLIENTS: TableDefinition<&str, &str> = TableDefinition::new("clients");
 /// `<recipient>\u{1f}<finding key>` to its delivery mark as JSON.
 const MARKS: TableDefinition<&str, &[u8]> = TableDefinition::new("marks");
+/// Sequence number to a pushed event as JSON.
+const EVENTS: TableDefinition<u64, &[u8]> = TableDefinition::new("events");
 /// View ID to the view as JSON.
 const VIEWS: TableDefinition<&str, &[u8]> = TableDefinition::new("views");
 
@@ -90,6 +94,7 @@ impl Store {
         tx.open_table(VIEWS)?;
         tx.open_table(MARKS)?;
         tx.open_table(CLAIMS)?;
+        tx.open_table(EVENTS)?;
         tx.commit()?;
         Ok(Self { db: RwLock::new(Some(db)) })
     }
