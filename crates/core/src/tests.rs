@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::delivery::Extent;
 use crate::finding::compare;
+use crate::inbox::{Mark, Marked, fingerprint, pending};
 use crate::runtime::{Resolved, ViewSettings};
 use crate::{Finding, Level};
 
@@ -56,4 +57,18 @@ fn a_group_raise_covers_its_members_and_never_lowers() {
     let levels: BTreeMap<_, _> = compared.iter().map(|c| (c.finding.module.as_str(), c.finding.level)).collect();
     assert_eq!(levels, BTreeMap::from([("complexity", Level::Warn), ("signature:shadowing", Level::Enforce)]));
     assert!(compared.iter().all(|c| c.finding.views.len() == usize::from(c.finding.module != "complexity")));
+}
+
+#[test]
+fn a_sent_finding_waits_until_it_changes() {
+    let found = [finding("layers", "a.ts", Level::Warn), finding("layers", "b.ts", Level::Warn)];
+    let compared = compare(&[], &found);
+    let mut marks = BTreeMap::new();
+    marks.insert("layers:a.ts".to_string(), Marked::new(Mark::Delivered, Some(fingerprint(&compared[0])), None));
+    marks.insert("layers:b.ts".to_string(), Marked::new(Mark::Acked, None, None));
+    assert!(pending(&compared, &marks).0.is_empty(), "sent, and acked before it was sent");
+
+    let raised = compare(&[], &[finding("layers", "a.ts", Level::Enforce)]);
+    let (out, changed) = pending(&raised, &marks);
+    assert_eq!((out.len(), changed), (1, vec!["layers:a.ts".to_string()]));
 }

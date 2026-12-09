@@ -208,6 +208,15 @@ Read `Nukesor/pueue@main` (0abe603, clone in lib-docs). Ideas worth taking, none
 - A raise cannot create findings for an `off` module, because rules skip it before views apply.
 - `compare` returns findings in key order, so tests must not assume input order.
 
+## 2026-12-09: findings next, ack, defer
+
+- Marks live in the redb `marks` table, keyed `<recipient>\u{1f}<finding key>`, so one range scan reads a
+  recipient. `core::inbox` decides what is pending; `daemon::findings` runs `next` in the pool.
+- `Engine::prepare` returns the report with its extent and budget, so `next` can filter before it pages.
+- An ack before delivery has no fingerprint; the next `next` fills it from the current finding.
+- `args.rs` neared 300 lines; the `view` and `findings` verbs moved to `cli/src/verbs.rs`.
+- Marks are never pruned; a closed view or ended session keeps them.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

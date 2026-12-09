@@ -3,9 +3,11 @@
 
 mod args;
 mod baseline;
+mod findings;
 mod render;
 #[cfg(test)]
 mod tests;
+mod verbs;
 mod views;
 
 use std::io::Write;
@@ -151,6 +153,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 Noun::Daemon { .. } => "daemon",
                 Noun::Events { .. } => "events",
                 Noun::Session { .. } => "session",
+                Noun::Findings { .. } => "findings",
                 Noun::View { .. } => "view open|close|tree",
                 _ => "worktree",
             };
@@ -159,6 +162,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Noun::Daemon { verb } => daemon(&dir, verb, json),
         Noun::Session { verb } => session(&dir, verb, json),
         Noun::View { verb } => views::view(&dir, verb, json),
+        Noun::Findings { verb } => findings::findings(&dir, verb, json),
         Noun::Baseline { verb } => baseline::baseline(&dir, verb, json),
         Noun::Usage => {
             print!("{USAGE_SPEC}");

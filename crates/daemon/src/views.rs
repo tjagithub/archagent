@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use archagent_core::inbox::Mark;
 use archagent_core::runtime::{Resolved, Rollup};
 use archagent_engine::Request;
 use archagent_store::{NewView, StoreError};
@@ -58,7 +59,9 @@ fn rollup(state: &State, id: &str) -> Result<Rollup, RpcError> {
     let _permit = crate::machine::hold();
     let req = Request { budget: Some(0), page: 1, ..Request::default() };
     let out = engine.run(&req, Some(&view)).map_err(|e| rpc_error(ENGINE_ERROR, e))?;
-    Ok(Rollup::of(&out.selection))
+    let marks = state.store.marks(&format!("view:{id}")).map_err(store_error)?;
+    let deferred = marks.into_iter().filter(|(_, m)| m.mark == Mark::Deferred).map(|(k, _)| k).collect();
+    Ok(Rollup { deferred, ..Rollup::of(&out.selection) })
 }
 
 /// Closes the open views of ended sessions without a check; their roll-up says why.

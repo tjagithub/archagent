@@ -6,7 +6,7 @@ Grammar: `archagent <noun> <verb> [--param]`.
 |---|---|
 | `daemon` | `start`, `stop`, `status` |
 | `check` | `run [<range>] [--view] [--extent change\|touched\|global] [--accept <key>]... [--no-daemon]` |
-| `findings` | `list [--view] [--extent]`, `next`, `ack`, `defer` |
+| `findings` | `next [<range>] [--view] [--session] [--extent] [--budget]`, `ack <key>...`, `defer <key>... [--reason]` |
 | `events` | `watch [--view]` |
 | `session` | `register [--parent] [--client] [--label]`, `end [<id>]`, `list [--all]`, `tree [--all]` |
 | `claim` | `acquire`, `release`, `list` |
@@ -62,3 +62,6 @@ archagent view close         # prints the roll-up; exit 1 when the view fails
 
 A view opened inside another (`ARCHAGENT_VIEW` set, or `--parent`) narrows it. A top-level view belongs to the
 calling agent's session and closes with it. Views need the daemon. See [views.md](views.md).
+
+`findings next` inside the view sends the findings it has not sent yet, one budget at a time. `findings ack <key>`
+or `defer <key>` stops a finding from coming back until it changes; deferred keys go to the parent at close.

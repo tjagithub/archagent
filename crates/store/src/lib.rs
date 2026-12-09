@@ -1,6 +1,7 @@
 //! Daemon state that must outlive the daemon, in redb at `<common>/archagent/store.redb`.
 //! Only the daemon opens it; redb locks the file. Sessions and runtime views now; events and acks next (ADR 7, ADR 12).
 
+mod marks;
 mod sessions;
 #[cfg(test)]
 mod tests;
@@ -20,6 +21,8 @@ pub use views::{Closed, NewView, View};
 const SESSIONS: TableDefinition<&str, &[u8]> = TableDefinition::new("sessions");
 /// Client key to session ID.
 const CLIENTS: TableDefinition<&str, &str> = TableDefinition::new("clients");
+/// `<recipient>\u{1f}<finding key>` to its delivery mark as JSON.
+const MARKS: TableDefinition<&str, &[u8]> = TableDefinition::new("marks");
 /// View ID to the view as JSON.
 const VIEWS: TableDefinition<&str, &[u8]> = TableDefinition::new("views");
 
@@ -79,6 +82,7 @@ impl Store {
         tx.open_table(SESSIONS)?;
         tx.open_table(CLIENTS)?;
         tx.open_table(VIEWS)?;
+        tx.open_table(MARKS)?;
         tx.commit()?;
         Ok(Self { db: RwLock::new(Some(db)) })
     }

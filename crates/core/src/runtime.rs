@@ -36,6 +36,9 @@ pub struct Rollup {
     /// New or worse findings per module.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub modules: BTreeMap<String, usize>,
+    /// Keys deferred in the view, for the parent to pick up.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub deferred: Vec<String>,
     /// The check at close failed; the counts are empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
@@ -48,7 +51,7 @@ impl Rollup {
         for g in sel.groups.iter().filter(|g| matches!(g.status, Status::New | Status::Worsened)) {
             *modules.entry(g.module.clone()).or_default() += g.findings.len();
         }
-        Rollup { summary: sel.summary.clone(), fails: sel.fails, modules, error: None }
+        Rollup { summary: sel.summary.clone(), fails: sel.fails, modules, ..Rollup::default() }
     }
 }
 

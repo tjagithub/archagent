@@ -67,6 +67,27 @@ pub struct CheckParams {
     pub view: Option<String>,
 }
 
+/// `findings.next`: findings go to the view if given, else to the session.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct FindingsParams {
+    pub dir: PathBuf,
+    #[serde(default)]
+    pub range: Vec<String>,
+    pub extent: Option<Extent>,
+    pub budget: Option<usize>,
+    pub view: Option<String>,
+    pub session: Option<String>,
+}
+
+/// `findings.ack` and `findings.defer`.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct MarkParams {
+    pub keys: Vec<String>,
+    pub view: Option<String>,
+    pub session: Option<String>,
+    pub reason: Option<String>,
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct ViewOpenParams {
     /// A directory inside the view's worktree.

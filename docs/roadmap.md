@@ -44,7 +44,7 @@
 
 1. Done: `session register|end|list|tree`, client keys and parent sessions, in a redb store.
 2. Done: runtime views, `view open|close|tree` and `check run --view`, with roll-ups of closed views.
-3. `findings next|ack|defer` and claims on graph scope.
+3. Done: `findings next|ack|defer`, once per view or session. Open: claims on graph scope.
 4. Durable outbox: redb, sequence numbers, `events watch --since`.
 5. Notifications named as documented (`findings.changed`, `view.closed`); the code still sends `event`.
 6. gix instead of the git CLI (ADR 6).

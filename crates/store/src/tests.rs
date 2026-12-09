@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use archagent_core::inbox::{Mark, Marked};
 use archagent_core::runtime::{Rollup, ViewSettings};
 
 use crate::{EndReason, NewSession, NewView, Store, StoreError};
@@ -120,4 +121,17 @@ fn a_view_needs_an_open_session_and_its_parent_s_worktree() {
     s.open_view(&view(None, None)).unwrap();
     let elsewhere = NewView { worktree: PathBuf::from("/other"), ..view(Some("v1"), None) };
     assert!(matches!(s.open_view(&elsewhere), Err(StoreError::OtherWorktree { .. })));
+}
+
+#[test]
+fn marks_are_kept_per_recipient() {
+    let s = Store::in_memory().unwrap();
+    let acked = Marked::new(Mark::Acked, Some("warn:".into()), None);
+    s.mark("view:v1", &[("k1".into(), acked.clone()), ("k2".into(), acked.clone())]).unwrap();
+    s.mark("view:v10", &[("k1".into(), Marked::new(Mark::Deferred, None, Some("later".into())))]).unwrap();
+    let v1 = s.marks("view:v1").unwrap();
+    assert_eq!(v1.keys().collect::<Vec<_>>(), ["k1", "k2"]);
+    assert!(v1["k1"].at > 0, "the store stamps the time");
+    assert_eq!(s.marks("view:v10").unwrap()["k1"].mark, Mark::Deferred);
+    assert!(s.marks("session:1").unwrap().is_empty());
 }

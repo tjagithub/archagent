@@ -37,6 +37,46 @@ cmd check subcommand_required=#true help="Check a change against the architectur
         arg "[RANGE]…" required=#false var=#true
     }
 }
+cmd findings subcommand_required=#true help="Take findings one budget at a time, and acknowledge or defer them" {
+    cmd next help="Show the findings not yet sent to this view or session, one budget at a time, and mark them sent" effect=write {
+        flag --extent {
+            arg <EXTENT> {
+                choices change touched global
+            }
+        }
+        flag --budget {
+            arg <BUDGET>
+        }
+        flag --view env=ARCHAGENT_VIEW {
+            arg <VIEW>
+        }
+        flag --session env=ARCHAGENT_SESSION {
+            arg <SESSION>
+        }
+        arg "[RANGE]…" required=#false var=#true
+    }
+    cmd ack help="Acknowledge findings by key: they are not sent again unless their level or metric changes" effect=write {
+        flag --view env=ARCHAGENT_VIEW {
+            arg <VIEW>
+        }
+        flag --session env=ARCHAGENT_SESSION {
+            arg <SESSION>
+        }
+        arg <KEY>… var=#true
+    }
+    cmd defer help="Defer findings by key: not sent again, and handed to the parent when the view closes" effect=write {
+        flag --reason {
+            arg <REASON>
+        }
+        flag --view env=ARCHAGENT_VIEW {
+            arg <VIEW>
+        }
+        flag --session env=ARCHAGENT_SESSION {
+            arg <SESSION>
+        }
+        arg <KEY>… var=#true
+    }
+}
 cmd events subcommand_required=#true help="Stream finding changes as files change" {
     cmd watch help="Print an event each time the findings of this worktree change" effect=read {
         flag --all help="Events of every worktree, not only this one"

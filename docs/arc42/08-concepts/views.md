@@ -45,6 +45,15 @@ repo (global, from committed config)
   the summary, `fails`, and new or worse findings per module. The parent keeps its children's roll-ups.
 - When a session ends, its open views close without a check. Their roll-up says `its session ended`.
 
+**Pull delivery as built (milestone 3):**
+
+- `findings next` sends one budget of findings to a recipient: the view if set, else the session. Then it marks them sent.
+- A sent, acknowledged or deferred finding is not sent again to that recipient until its level or metric changes.
+  Then it goes out again and is listed as `redelivered`.
+- `findings ack` and `defer` take finding keys. A closing view lists its deferred keys in its roll-up.
+- The summary and `fails` still count every finding, sent or not. `check run` shows everything and marks nothing.
+- Pushed events (`events watch`) do not use these marks yet.
+
 **Comparison (original → changed):**
 
 Every view holds two snapshots of its nodes. Comparison is part of every result, not a separate report.

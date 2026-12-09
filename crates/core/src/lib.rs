@@ -4,6 +4,7 @@ pub mod config;
 pub mod delivery;
 pub mod facts;
 pub mod finding;
+pub mod inbox;
 pub mod level;
 pub mod runtime;
 #[cfg(test)]

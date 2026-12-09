@@ -4,6 +4,7 @@
 
 pub mod agent;
 pub mod client;
+mod findings;
 mod headroom;
 mod liveness;
 pub mod machine;

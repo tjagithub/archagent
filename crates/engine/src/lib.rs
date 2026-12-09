@@ -77,6 +77,12 @@ pub struct Request {
     pub accept: Vec<String>,
 }
 
+pub struct Prepared {
+    pub report: Report,
+    pub extent: Extent,
+    pub budget: usize,
+}
+
 /// What `check run` prints and `check.run` returns.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CheckOutput {
@@ -86,6 +92,9 @@ pub struct CheckOutput {
     pub selection: Selection,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notices: Vec<Notice>,
+    /// `findings next`: keys sent before that changed since.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub redelivered: Vec<String>,
 }
 
 /// The effective level of one module at one path.
@@ -111,6 +120,7 @@ impl Report {
             extent,
             selection: self.select(extent, budget, page),
             notices: self.notices.clone(),
+            redelivered: vec![],
         }
     }
 }
@@ -190,6 +200,12 @@ impl Engine {
     /// `check run`: `range` uses git diff grammar; `budget` defaults to the config.
     /// A check seen through a runtime view: its paths, raised levels, and its base, extent and budget as defaults.
     pub fn run(&self, req: &Request, view: Option<&Resolved>) -> Result<CheckOutput> {
+        let p = self.prepare(req, view)?;
+        Ok(p.report.output(p.extent, p.budget, req.page))
+    }
+
+    /// The report through the view, with the extent and budget it is delivered at.
+    pub fn prepare(&self, req: &Request, view: Option<&Resolved>) -> Result<Prepared> {
         let range = match (req.range.as_slice(), view.and_then(|v| v.base.clone())) {
             ([], Some(base)) => vec![base],
             _ => req.range.clone(),
@@ -201,7 +217,8 @@ impl Engine {
             v.apply(&mut report.compared);
             (extent, budget) = (extent.or(v.extent), budget.or(v.budget));
         }
-        Ok(report.output(extent.unwrap_or_default(), budget.unwrap_or_else(|| self.policy.budget()), req.page))
+        let (extent, budget) = (extent.unwrap_or_default(), budget.unwrap_or_else(|| self.policy.budget()));
+        Ok(Prepared { report, extent, budget })
     }
 
     pub fn modules(&self) -> Vec<ModuleInfo> {

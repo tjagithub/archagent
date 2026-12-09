@@ -12,7 +12,9 @@ fn effect(path: &str) -> Option<Effect> {
         "daemon status" | "check run" | "events watch" | "module list" | "view show" | "session list"
         | "session tree" | "view tree" | "worktree list" | "baseline show" | "usage" => Effect::Read,
         "daemon start" | "daemon stop" | "session register" | "session end" | "baseline record" | "baseline push"
-        | "baseline fetch" | "view open" | "view close" => Effect::Write,
+        | "baseline fetch" | "view open" | "view close" | "findings next" | "findings ack" | "findings defer" => {
+            Effect::Write
+        }
         _ => return None,
     })
 }

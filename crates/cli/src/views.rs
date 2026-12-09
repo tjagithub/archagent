@@ -9,7 +9,7 @@ use archagent_daemon::Client;
 use archagent_daemon::agent::Agent;
 use archagent_daemon::protocol::{ListParams, Session, View, ViewIdParams, ViewOpenParams};
 
-use crate::args::{OpenArgs, ViewVerb};
+use crate::verbs::{OpenArgs, ViewVerb};
 use crate::{print, register_params, render};
 
 pub(crate) fn view(dir: &Path, verb: ViewVerb, json: bool) -> anyhow::Result<ExitCode> {
@@ -44,15 +44,18 @@ pub(crate) fn view(dir: &Path, verb: ViewVerb, json: bool) -> anyhow::Result<Exi
     Ok(ExitCode::SUCCESS)
 }
 
+/// The calling agent's session, registered if needed; none outside an agent.
+pub(crate) fn agent_session(dir: &Path, client: &mut Client) -> anyhow::Result<Option<String>> {
+    let Some(agent) = Agent::from_env() else { return Ok(None) };
+    let s: Session = client.call("session.register", &register_params(dir, Some(&agent), None, None, None))?;
+    Ok(Some(s.id))
+}
+
 /// A top-level view belongs to the calling agent's session, so it closes when the agent ends.
 fn open_params(dir: &Path, client: &mut Client, a: OpenArgs) -> anyhow::Result<ViewOpenParams> {
     let (mut session, parent) = (a.session.filter(|s| !s.is_empty()), a.parent.filter(|p| !p.is_empty()));
-    if session.is_none()
-        && parent.is_none()
-        && let Some(agent) = Agent::from_env()
-    {
-        let s: Session = client.call("session.register", &register_params(dir, Some(&agent), None, None, None))?;
-        session = Some(s.id);
+    if session.is_none() && parent.is_none() {
+        session = agent_session(dir, client)?;
     }
     let settings = ViewSettings {
         name: a.name,
