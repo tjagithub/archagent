@@ -1,6 +1,7 @@
 //! Snapshots of a git repository: `base`, `head`, `staged`, `worktree` or any revision.
-//! Milestone 1 reads git through its CLI. ADR 6 moves this to gix.
+//! Reads go through gix (ADR 6); notes writes, fetch and push still run the git CLI.
 
+mod cli;
 mod git;
 mod notes;
 mod range;
@@ -18,6 +19,8 @@ pub enum SnapshotError {
     NotARepo(String),
     #[error("git {args} failed: {stderr}")]
     Git { args: String, stderr: String },
+    #[error("git: {0}")]
+    Gix(String),
     #[error("{0}")]
     Io(#[from] std::io::Error),
 }
@@ -69,31 +72,30 @@ pub struct Repo {
 
 impl Repo {
     pub fn discover(dir: &Path, target: &str) -> Result<Self> {
-        let out = git::run(dir, &["rev-parse", "--show-toplevel"])
-            .map_err(|_| SnapshotError::NotARepo(dir.display().to_string()))?;
-        let root = PathBuf::from(String::from_utf8_lossy(&out).trim());
+        let not_a_repo = || SnapshotError::NotARepo(dir.display().to_string());
+        let repo = gix::discover(dir).map_err(|_| not_a_repo())?;
+        let root = std::fs::canonicalize(repo.workdir().ok_or_else(not_a_repo)?)?;
         Ok(Self { root, target: target.into() })
     }
 
     /// The git common dir, shared by every worktree of the repository.
     pub fn common_dir(&self) -> Result<PathBuf> {
-        let out = git::run(&self.root, &["rev-parse", "--path-format=absolute", "--git-common-dir"])?;
-        Ok(PathBuf::from(String::from_utf8_lossy(&out).trim()))
+        let repo = git::open(&self.root)?;
+        Ok(std::fs::canonicalize(repo.current_dir().join(repo.common_dir()))?)
     }
 
     pub fn worktrees(&self) -> Result<Vec<Worktree>> {
-        let out = git::run(&self.root, &["worktree", "list", "--porcelain", "-z"])?;
-        Ok(worktrees::parse(&String::from_utf8_lossy(&out)))
+        worktrees::list(&git::open(&self.root)?)
     }
 
     /// Loads the files of `spec` whose paths pass `keep`.
     pub fn snapshot(&self, spec: &Spec, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
         match spec {
-            Spec::Worktree => git::worktree(&self.root, keep),
-            Spec::Staged => git::staged(&self.root, keep),
+            Spec::Worktree => git::worktree(&git::open(&self.root)?, &self.root, keep),
+            Spec::Staged => git::staged(&git::open(&self.root)?, keep),
             _ => match self.resolve(spec)? {
                 Some((sha, label)) => {
-                    let mut snap = git::tree(&self.root, &sha, keep)?;
+                    let mut snap = git::tree(&git::open(&self.root)?, &sha, keep)?;
                     snap.label = label;
                     Ok(snap)
                 }
@@ -148,9 +150,7 @@ impl Repo {
     }
 
     fn rev(&self, rev: &str) -> Option<String> {
-        let spec = format!("{rev}^{{commit}}");
-        let out = git::run(&self.root, &["rev-parse", "--verify", "--quiet", &spec]).ok()?;
-        Some(String::from_utf8_lossy(&out).trim().to_string()).filter(|s| !s.is_empty())
+        git::rev(&git::open(&self.root).ok()?, rev)
     }
 
     fn target_rev(&self) -> Option<String> {
@@ -158,7 +158,6 @@ impl Repo {
     }
 
     fn merge_base(&self, a: &str, b: &str) -> Option<String> {
-        let out = git::run(&self.root, &["merge-base", a, b]).ok()?;
-        Some(String::from_utf8_lossy(&out).trim().to_string()).filter(|s| !s.is_empty())
+        git::merge_base(&git::open(&self.root).ok()?, a, b)
     }
 }

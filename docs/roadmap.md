@@ -2,7 +2,7 @@
 
 ## Milestone 1: in-process engine (done)
 
-- Crates: `core` (config, levels, views, findings, delivery), `snapshot` (git CLI), `lang-ts` (oxc, cccc-es), `rules`, `engine`, `cli`.
+- Crates: `core` (config, levels, views, findings, delivery), `snapshot` (gix; the git CLI only for notes writes, fetch and push), `lang-ts` (oxc, cccc-es), `rules`, `engine`, `cli`.
 - Snapshots `base`, `head`, `staged`, `worktree` and any revision, compared with git diff grammar.
 - TS extractor: imports, top-level definitions, function complexity.
 - Axes `name`, `exact-name`, `scope`, `visible-name`, `kind`, `namespace`, `value`. Signatures `conflicting-truth`, `duplicate-definition`, `shadowing`, and `[[signature]]` blocks. A signature with an unknown axis is disabled with a notice.
@@ -48,7 +48,8 @@
    Open: claims on contexts and concepts once the config has them; overlap through imports; `check` warnings on claims.
 4. Done: an event log in redb, `seq` on each event, `events watch --since N` replays, then goes on live.
 5. Done: pushed notifications are `findings.changed` and `view.closed` (with the roll-up), both logged and replayed.
-6. gix instead of the git CLI (ADR 6).
+6. Done: gix reads revisions, trees, the index, untracked files, blobs, worktrees, notes and trailers (ADR 6).
+   Open: writing and merging notes, fetch and push still run the git CLI; gix has no push and no notes merge.
 
 ## Known gaps
 

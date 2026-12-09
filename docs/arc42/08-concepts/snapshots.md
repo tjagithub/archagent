@@ -19,7 +19,7 @@ A snapshot is a set of blob IDs. Any two snapshots can be compared.
 | `worktree` | everything on disk, including unstaged changes | file hashes |
 | `<ref>`, `<sha>` | any commit | commit tree |
 
-- Trees and the index are read with `gix`, without git subprocesses.
+- Trees and the index are read with `gix`, without git subprocesses. Only notes writes, fetch and push run `git`.
 - A new snapshot parses only blobs that are not in the cache yet.
 - Its graph is an overlay on the closest cached snapshot. Snapshots are kept in an LRU.
 

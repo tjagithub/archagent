@@ -1,25 +1,26 @@
-use std::collections::BTreeMap;
-use std::io::{BufRead, BufReader, Write};
-use std::path::Path;
-use std::process::{Command, Stdio};
+//! Reads through gix (ADR 6): revisions, trees, the index, untracked files and blobs.
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::sync::atomic::AtomicBool;
+
+use gix::ObjectId;
+use gix::bstr::ByteSlice;
+use gix::dir::walk::EmissionMode;
 use sha1::{Digest, Sha1};
 
 use crate::{File, Result, Snapshot, SnapshotError, Source};
 
-pub fn run(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let out = Command::new("git").arg("-C").arg(dir).args(args).output()?;
-    if !out.status.success() {
-        return Err(SnapshotError::Git {
-            args: args.join(" "),
-            stderr: String::from_utf8_lossy(&out.stderr).trim().to_string(),
-        });
-    }
-    Ok(out.stdout)
+pub fn err(e: impl std::fmt::Display) -> SnapshotError {
+    SnapshotError::Gix(e.to_string())
 }
 
-fn nul_records(bytes: &[u8]) -> impl Iterator<Item = String> + '_ {
-    bytes.split(|b| *b == 0).filter(|r| !r.is_empty()).map(|r| String::from_utf8_lossy(r).into_owned())
+pub fn open(root: &Path) -> Result<gix::Repository> {
+    gix::open(root).map_err(err)
+}
+
+fn oid(hex: &str) -> Result<ObjectId> {
+    ObjectId::from_hex(hex.as_bytes()).map_err(err)
 }
 
 /// Hex blob ID of `content`, as `git hash-object` computes it.
@@ -30,45 +31,73 @@ pub fn blob_id(content: &[u8]) -> String {
     hex::encode(h.finalize())
 }
 
-pub fn tree(root: &Path, sha: &str, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
-    let out = run(root, &["ls-tree", "-r", "-z", "--full-tree", sha])?;
-    let mut entries = Vec::new();
-    for rec in nul_records(&out) {
-        let Some((meta, path)) = rec.split_once('\t') else { continue };
-        let mut parts = meta.split(' ');
-        if let (Some(_mode), Some("blob"), Some(oid)) = (parts.next(), parts.next(), parts.next())
-            && keep(path)
-        {
-            entries.push((path.to_string(), oid.to_string()));
-        }
-    }
-    from_objects(entries)
+/// The commit `rev` names, as a hex SHA.
+pub fn rev(repo: &gix::Repository, rev: &str) -> Option<String> {
+    repo.rev_parse_single(format!("{rev}^{{commit}}").as_str()).ok().map(|id| id.to_string())
 }
 
-pub fn staged(root: &Path, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
-    let out = run(root, &["ls-files", "-s", "-z"])?;
-    let mut entries = Vec::new();
-    for rec in nul_records(&out) {
-        let Some((meta, path)) = rec.split_once('\t') else { continue };
-        let parts: Vec<&str> = meta.split(' ').collect();
-        if let [_mode, oid, "0"] = parts.as_slice()
-            && keep(path)
-        {
-            entries.push((path.to_string(), oid.to_string()));
-        }
-    }
-    let mut snap = from_objects(entries)?;
-    snap.label = "staged".into();
-    Ok(snap)
+pub fn merge_base(repo: &gix::Repository, a: &str, b: &str) -> Option<String> {
+    repo.merge_base(oid(a).ok()?, oid(b).ok()?).ok().flatten().map(|id| id.to_string())
 }
 
-pub fn worktree(root: &Path, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
-    let out = run(root, &["ls-files", "-z", "--cached", "--others", "--exclude-standard"])?;
+/// The text of the blob at `path` in the tree of `rev`; `None` when there is no such blob.
+pub fn text_at(repo: &gix::Repository, rev: &str, path: &str) -> Result<Option<String>> {
+    let tree = repo.rev_parse_single(rev).map_err(err)?.object().map_err(err)?.peel_to_tree().map_err(err)?;
+    let Some(entry) = tree.lookup_entry_by_path(path).map_err(err)? else { return Ok(None) };
+    if !entry.mode().is_blob_or_symlink() {
+        return Ok(None);
+    }
+    Ok(Some(String::from_utf8_lossy(&entry.object().map_err(err)?.data).into_owned()))
+}
+
+pub fn tree(repo: &gix::Repository, sha: &str, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
+    let tree = repo.find_commit(oid(sha)?).map_err(err)?.tree().map_err(err)?;
+    let mut rec = gix::traverse::tree::Recorder::default();
+    tree.traverse().breadthfirst(&mut rec).map_err(err)?;
+    let files = rec
+        .records
+        .into_iter()
+        .filter(|e| e.mode.is_blob_or_symlink())
+        .map(|e| (e.filepath.to_str_lossy().into_owned(), e.oid))
+        .filter(|(path, _)| keep(path))
+        .map(|(path, id)| (path, File { blob: id.to_string() }))
+        .collect();
+    Ok(Snapshot { label: String::new(), files, source: Source::Objects })
+}
+
+pub fn staged(repo: &gix::Repository, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
+    let index = repo.index_or_empty().map_err(err)?;
     let mut files = BTreeMap::new();
-    for path in nul_records(&out) {
-        if !keep(&path) || files.contains_key(&path) {
-            continue;
+    for e in index.entries().iter().filter(|e| e.stage_raw() == 0 && !e.mode.is_submodule()) {
+        let path = e.path(&index).to_str_lossy();
+        if keep(&path) {
+            files.insert(path.into_owned(), File { blob: e.id.to_string() });
         }
+    }
+    Ok(Snapshot { label: "staged".into(), files, source: Source::Objects })
+}
+
+/// Tracked and untracked, not ignored, files, as `git ls-files --cached --others --exclude-standard`.
+pub fn worktree(repo: &gix::Repository, root: &Path, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
+    let index = repo.index_or_empty().map_err(err)?;
+    let mut paths: BTreeSet<String> =
+        index.entries().iter().map(|e| e.path(&index).to_str_lossy().into_owned()).collect();
+    let options = repo
+        .dirwalk_options()
+        .map_err(err)?
+        .emit_untracked(EmissionMode::Matching)
+        .emit_tracked(false)
+        .emit_ignored(None);
+    let mut found = gix::dir::walk::delegate::Collect::default();
+    let none: [&gix::bstr::BStr; 0] = [];
+    repo.dirwalk(&index, none, &AtomicBool::new(false), options, &mut found).map_err(err)?;
+    let untracked = found.unorded_entries.into_iter().map(|(e, _)| e).filter(|e| {
+        e.status == gix::dir::entry::Status::Untracked
+            && matches!(e.disk_kind, Some(gix::dir::entry::Kind::File | gix::dir::entry::Kind::Symlink))
+    });
+    paths.extend(untracked.map(|e| e.rela_path.to_str_lossy().into_owned()));
+    let mut files = BTreeMap::new();
+    for path in paths.into_iter().filter(|p| keep(p)) {
         let Ok(bytes) = std::fs::read(root.join(&path)) else { continue };
         files.insert(path, File { blob: blob_id(&bytes) });
     }
@@ -83,53 +112,15 @@ pub fn read_files(root: &Path, paths: &[&str], each: &mut dyn FnMut(&str, &str, 
     Ok(())
 }
 
-fn from_objects(entries: Vec<(String, String)>) -> Result<Snapshot> {
-    let files = entries.into_iter().map(|(path, blob)| (path, File { blob })).collect();
-    Ok(Snapshot { label: String::new(), files, source: Source::Objects })
-}
-
-/// Streams blob contents through one `git cat-file --batch` process, reusing one buffer.
+/// Reads blobs from the object database one at a time; missing blobs are skipped.
 pub fn cat_blobs(root: &Path, blobs: Vec<(&str, &str)>, each: &mut dyn FnMut(&str, &str, &str)) -> Result<()> {
     if blobs.is_empty() {
         return Ok(());
     }
-    let mut child = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["cat-file", "--batch"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let input: String = blobs.iter().map(|(_, oid)| format!("{oid}\n")).collect();
-    let mut stdin = child.stdin.take().expect("piped stdin");
-    let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
-    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
-    let read = read_batch(&mut out, &blobs, each);
-    if read.is_err() {
-        let _ = child.kill();
-    }
-    drop(out);
-    let wrote = writer.join().expect("writer thread");
-    child.wait()?;
-    read?;
-    Ok(wrote?)
-}
-
-fn read_batch(out: &mut impl BufRead, blobs: &[(&str, &str)], each: &mut dyn FnMut(&str, &str, &str)) -> Result<()> {
-    let (mut header, mut buf) = (String::new(), Vec::new());
-    for (path, oid) in blobs {
-        header.clear();
-        if out.read_line(&mut header)? == 0 {
-            break;
-        }
-        let header = header.trim_end();
-        if header.ends_with(" missing") {
-            continue;
-        }
-        let size: usize = header.rsplit(' ').next().and_then(|s| s.parse().ok()).unwrap_or(0);
-        buf.resize(size + 1, 0);
-        out.read_exact(&mut buf)?;
-        each(path, oid, &String::from_utf8_lossy(&buf[..size]));
+    let repo = open(root)?;
+    for (path, hex) in blobs {
+        let Ok(blob) = oid(hex).and_then(|id| repo.find_blob(id).map_err(err)) else { continue };
+        each(path, hex, &String::from_utf8_lossy(&blob.data));
     }
     Ok(())
 }

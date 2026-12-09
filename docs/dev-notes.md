@@ -332,6 +332,22 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
   no longer parse and are skipped in a replay.
 - The archunit test caught render ↔ views when `render` reused `views::rollup`; `rollup` moved to `render.rs`.
 
+## 2026-12-09: milestone 3 step 6, gix
+
+- `snapshot` reads through gix 0.91: `rev_parse_single`, `merge_base`, tree traversal, the index, a dirwalk for
+  untracked files (`.gitignore`, `info/exclude` and `core.excludesFile` apply), `find_blob` in place of
+  `cat-file --batch`, `worktrees_including_main`, and commit trailers. `cli.rs` keeps `git` for notes writes,
+  notes merge, fetch and push.
+- gix with default features pulls in networking, blame and archives; `sha1`, `revision` and `dirwalk` are enough.
+- `git rev-parse --show-toplevel` resolves symlinks, so the gix root and common dir are canonicalized to match.
+  `~/disk` is a symlink to `/Volumes/disk`, and tempdirs live under `/private/var`.
+- Notes trees fan out (`ab/cdef…`) as they grow; `note()` tries depths 0 to 3.
+- Two differences from the CLI: a gitlink (submodule) in the index is no longer a staged file, and a dirwalk
+  error is an error, where `ls-files` skipped what it could not read.
+- `crates/snapshot/tests/gix.rs` compares each read with the git CLI on a temp repo.
+- Branches: `main` now holds milestones 1 to 3 step 5; the old stack is kept as labels (`feat/daemon`,
+  `feat/sessions`, `feat/zod-fixes`, `feat/events`). Each roadmap step gets its own branch from here on.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
