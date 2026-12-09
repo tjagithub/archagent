@@ -26,6 +26,7 @@ pub fn control(state: &State) {
     while !state.is_stopping() {
         std::thread::sleep(SAMPLE);
         apply(state);
+        crate::memory::relieve_if_idle(state);
     }
 }
 

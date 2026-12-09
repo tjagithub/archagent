@@ -262,6 +262,18 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - `cccc_es::analyze_source` parses each file a second time in its own new arena. It has no entry point that takes
   a parsed program, so that churn stays until cccc-es gets one.
 
+## 2026-12-09: daemon memory after checks
+
+- The daemon's footprint is a high-water mark, not a leak: 27 to 28 MB over 12 checks of three zod worktrees and
+  one edit, with 4.4 MB live. macOS malloc keeps the fragmented Malloc Small regions (85% fragmentation).
+- `malloc_zone_pressure_relief(NULL, 0)` frees 0 bytes on this macOS (Darwin 27), so it does not help here.
+  The daemon still calls it, or glibc `malloc_trim(0)`, from the headroom loop once the pool is idle after new
+  work (`Pool::completed`). The Linux effect is not measured.
+- mimalloc was tried as the global allocator and dropped: 41 MB by default, 28 to 32 MB with
+  `MIMALLOC_PURGE_DELAY=0`. Its pages show in `footprint` as `IOAccelerator`.
+- lang-ts drops a thread's parse arena when one file grew it past 1 MB, so no pool worker keeps a big arena.
+- `pgrep -f 'archagent daemon run'` misses a daemon started as `archagent -C <dir> daemon run`; anchor on the path.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

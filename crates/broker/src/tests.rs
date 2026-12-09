@@ -91,6 +91,7 @@ fn a_panicking_job_leaves_the_worker_alive() {
     let pool = Pool::new(1, 4, Duration::from_secs(1));
     assert_eq!(pool.run(|| -> u8 { panic!("boom") }), Err(PoolError::Panicked));
     assert_eq!(pool.run(|| 7), Ok(7));
+    until("both jobs to count as completed", || pool.completed() == 2);
 }
 
 #[test]

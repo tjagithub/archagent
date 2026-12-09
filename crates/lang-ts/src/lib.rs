@@ -122,6 +122,9 @@ impl Collector<'_> {
     }
 }
 
+/// An arena grown past this by one large file is dropped, so no thread keeps it for its lifetime.
+const KEEP_ARENA: usize = 1 << 20;
+
 thread_local! {
     /// One parse arena per thread, reset after each file instead of allocated anew.
     static ARENA: RefCell<Allocator> = RefCell::new(Allocator::default());
@@ -141,7 +144,11 @@ fn collect(allocator: &Allocator, path: &str, src: &str) -> FileFacts {
 pub fn analyze(path: &str, src: &str) -> FileFacts {
     let mut facts = ARENA.with_borrow_mut(|arena| {
         let facts = collect(arena, path, src);
-        arena.reset();
+        if arena.capacity() > KEEP_ARENA {
+            *arena = Allocator::default();
+        } else {
+            arena.reset();
+        }
         facts
     });
     // cccc parses again in its own arena; ours is reset by then.

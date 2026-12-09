@@ -9,6 +9,7 @@ mod findings;
 mod headroom;
 mod liveness;
 pub mod machine;
+mod memory;
 mod options;
 mod outbox;
 pub mod protocol;

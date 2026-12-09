@@ -40,6 +40,7 @@ pub struct Pool {
     queue: Arc<Mailbox<Job>>,
     workers: usize,
     busy: Arc<AtomicUsize>,
+    done: Arc<AtomicUsize>,
     gate: Arc<Gate>,
 }
 
@@ -48,11 +49,11 @@ impl Pool {
     pub fn new(workers: usize, capacity: usize, wait: Duration) -> Self {
         let full = if wait.is_zero() { Full::Reject } else { Full::Wait(wait) };
         let queue: Arc<Mailbox<Job>> = Arc::new(Mailbox::new(capacity, full));
-        let busy = Arc::new(AtomicUsize::new(0));
+        let (busy, done) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
         let workers = workers.max(1);
         let gate = Arc::new(Gate::new(workers));
         for n in 0..workers {
-            let (q, b, g) = (queue.clone(), busy.clone(), gate.clone());
+            let (q, b, d, g) = (queue.clone(), busy.clone(), done.clone(), gate.clone());
             let spawned = thread::Builder::new().name(format!("archagent-worker-{n}")).spawn(move || {
                 loop {
                     g.acquire();
@@ -63,6 +64,7 @@ impl Pool {
                                 eprintln!("archagent: a job panicked");
                             }
                             b.fetch_sub(1, Ordering::SeqCst);
+                            d.fetch_add(1, Ordering::SeqCst);
                             false
                         }
                         Err(e) => matches!(e, Recv::Closed),
@@ -77,7 +79,7 @@ impl Pool {
                 eprintln!("archagent: cannot start worker {n}: {e}");
             }
         }
-        Self { queue, workers, busy, gate }
+        Self { queue, workers, busy, done, gate }
     }
 
     pub fn submit(&self, job: impl FnOnce() + Send + 'static) -> Result<(), PoolError> {
@@ -119,6 +121,11 @@ impl Pool {
     /// Jobs running now.
     pub fn running(&self) -> usize {
         self.busy.load(Ordering::SeqCst)
+    }
+
+    /// Jobs finished since the pool started, panicked ones included.
+    pub fn completed(&self) -> usize {
+        self.done.load(Ordering::SeqCst)
     }
 
     pub fn capacity(&self) -> usize {
