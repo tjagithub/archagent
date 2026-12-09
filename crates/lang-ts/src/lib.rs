@@ -7,8 +7,8 @@ use std::path::Path;
 use archagent_core::facts::{Def, DefKind, FileFacts, FnMetric, Import};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    BindingPattern, Declaration, ExportDefaultDeclarationKind, Expression, ModuleDeclaration, Statement,
-    VariableDeclarationKind,
+    BindingPattern, Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier,
+    ModuleDeclaration, Statement, VariableDeclarationKind,
 };
 use oxc_parser::Parser;
 use oxc_span::{GetSpan, SourceType, Span};
@@ -55,10 +55,10 @@ impl Collector<'_> {
         self.facts.defs.push(Def { name: name.into(), kind, line, exported, value });
     }
 
-    fn import(&mut self, specifier: Option<&str>, span: Span) {
+    fn import(&mut self, specifier: Option<&str>, span: Span, names: Option<Vec<String>>) {
         if let Some(specifier) = specifier {
             let line = self.lines.line(span);
-            self.facts.imports.push(Import { specifier: specifier.into(), line });
+            self.facts.imports.push(Import { specifier: specifier.into(), line, names });
         }
     }
 
@@ -103,9 +103,14 @@ impl Collector<'_> {
         }
         let Some(module) = stmt.as_module_declaration() else { return };
         match module {
-            ModuleDeclaration::ImportDeclaration(i) => self.import(i.source.value.as_str(), i.span),
-            ModuleDeclaration::ExportAllDeclaration(e) => self.import(e.source.value.as_str(), e.span),
-            ModuleDeclaration::ExportFromDeclaration(e) => self.import(e.source.value.as_str(), e.span),
+            ModuleDeclaration::ImportDeclaration(i) => {
+                self.import(i.source.value.as_str(), i.span, Some(i.specifiers.as_ref().map_or(vec![], |s| bound(s))));
+            }
+            ModuleDeclaration::ExportAllDeclaration(e) => {
+                self.import(e.source.value.as_str(), e.span, e.exported.as_ref().map(|_| vec![]));
+            }
+            // Re-exported names are not bound in this file.
+            ModuleDeclaration::ExportFromDeclaration(e) => self.import(e.source.value.as_str(), e.span, Some(vec![])),
             ModuleDeclaration::ExportDeclaration(e) => self.declaration(&e.declaration, true),
             ModuleDeclaration::ExportDefaultDeclaration(e) => match &e.declaration {
                 ExportDefaultDeclarationKind::FunctionDeclaration(f) => {
@@ -121,6 +126,19 @@ impl Collector<'_> {
             _ => {}
         }
     }
+}
+
+/// Names an import binds as they are spelled in the source module: not namespaces, nor renamed imports.
+fn bound(specifiers: &[ImportDeclarationSpecifier]) -> Vec<String> {
+    let name = |s: &ImportDeclarationSpecifier| match s {
+        ImportDeclarationSpecifier::ImportSpecifier(s) => {
+            let imported = s.imported.name();
+            (imported == s.local.name).then(|| imported.to_string())
+        }
+        ImportDeclarationSpecifier::ImportDefaultSpecifier(s) => Some(s.local.name.to_string()),
+        ImportDeclarationSpecifier::ImportNamespaceSpecifier(_) => None,
+    };
+    specifiers.iter().filter_map(name).collect()
 }
 
 /// An arena grown past this by one large file is dropped, so no thread keeps it for its lifetime.

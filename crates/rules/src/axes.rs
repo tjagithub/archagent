@@ -96,7 +96,62 @@ impl Axis for Value {
     }
 }
 
-pub static BUILTIN: &[&dyn Axis] = &[&Name, &Scope, &Kind, &Value];
+/// One definition is usable by its bare name where the other is: same file, or imported by name, not through a
+/// namespace (`import * as ns`).
+struct VisibleName;
+impl Axis for VisibleName {
+    fn name(&self) -> &'static str {
+        "visible-name"
+    }
+    fn similarity(&self, a: DefRef, b: DefRef, graph: &Graph) -> Option<f32> {
+        let sees = |x: DefRef, y: DefRef| y.def.exported && graph.imports_name(x.path, y.path, &y.def.name);
+        Some(score(a.path == b.path || sees(a, b) || sees(b, a)))
+    }
+}
+
+/// The name spelled the same. Case and separators often encode the kind: `ParsedArgs` and `parsedArgs`.
+struct ExactName;
+impl Axis for ExactName {
+    fn name(&self) -> &'static str {
+        "exact-name"
+    }
+    fn similarity(&self, a: DefRef, b: DefRef, _: &Graph) -> Option<f32> {
+        Some(score(a.def.name == b.def.name))
+    }
+}
+
+/// (type, value): the namespaces a definition lives in. A type and a value may share a name.
+fn namespaces(k: DefKind) -> (bool, bool) {
+    match k {
+        DefKind::Const | DefKind::Variable | DefKind::Function => (false, true),
+        DefKind::Interface | DefKind::Trait | DefKind::Type => (true, false),
+        DefKind::Class | DefKind::Struct | DefKind::Enum => (true, true),
+    }
+}
+
+fn namespace_name(k: DefKind) -> &'static str {
+    match namespaces(k) {
+        (true, true) => "type and value",
+        (true, false) => "type",
+        _ => "value",
+    }
+}
+
+struct Namespace;
+impl Axis for Namespace {
+    fn name(&self) -> &'static str {
+        "namespace"
+    }
+    fn similarity(&self, a: DefRef, b: DefRef, _: &Graph) -> Option<f32> {
+        let ((at, av), (bt, bv)) = (namespaces(a.def.kind), namespaces(b.def.kind));
+        Some(score((at && bt) || (av && bv)))
+    }
+    fn describe(&self, a: DefRef, b: DefRef) -> Option<String> {
+        Some(format!("{} → {}", namespace_name(a.def.kind), namespace_name(b.def.kind)))
+    }
+}
+
+pub static BUILTIN: &[&dyn Axis] = &[&Name, &ExactName, &Scope, &VisibleName, &Kind, &Namespace, &Value];
 
 pub fn find(name: &str) -> Option<&'static dyn Axis> {
     BUILTIN.iter().copied().find(|a| a.name() == name)

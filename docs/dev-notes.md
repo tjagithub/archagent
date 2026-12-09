@@ -302,6 +302,17 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
   `core/aa.ts` to the v4 cycle now reads as worsened, 79 → 80; before it was 1 resolved and 1 new.
 - Keys changed format, so cycles accepted under the old key show once as new.
 
+## 2026-12-09: less shadowing noise
+
+- zod had 376 shadowing findings, none real: 277 were TS companions (`type X` + `const X`), the rest case-only
+  pairs (`ParsedArgs`/`parsedArgs`) or `regexes.email` next to `email()`.
+- New axes: `exact-name`, `namespace` (type, value or both) and `visible-name` (same file, or imported by its own
+  name). Imports now carry the names they bind; `import * as ns`, renames and `export … from` bind none,
+  `export *` binds all. `shadowing` now needs all three plus a different kind.
+- zod: shadowing 376 → 0. The case that still fires is a local definition hiding an `export *` name.
+- At top level TS rejects a name that is both imported and declared, so `visible-name` mostly matters for Rust
+  globs and `export *`. Rust imports carry no names yet and count as binding all.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

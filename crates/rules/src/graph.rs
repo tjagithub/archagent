@@ -11,6 +11,8 @@ pub struct Graph {
     /// importer → (target, line)
     pub imports: BTreeMap<String, Vec<(Target, u32)>>,
     pub file_edges: BTreeSet<(String, String)>,
+    /// (importer, file) → the names the importer binds from it unqualified; `None` for all.
+    names: BTreeMap<(String, String), Option<BTreeSet<String>>>,
 }
 
 impl Graph {
@@ -28,18 +30,42 @@ impl Graph {
                 } else {
                     resolve_ts(path, &i.specifier, &files, &packages)
                 };
+                g.link(path, &t, i.names.as_deref());
                 // One edge per target: Rust names a module in many paths. An item of this file is no edge.
                 if matches!(&t, Target::File(f) if f == path) || edges.iter().any(|(e, _)| *e == t) {
                     continue;
-                }
-                if let Target::File(f) = &t {
-                    g.file_edges.insert((path.clone(), f.clone()));
                 }
                 edges.push((t, i.line));
             }
             g.imports.insert(path.clone(), edges);
         }
         g
+    }
+
+    fn link(&mut self, from: &str, target: &Target, names: Option<&[String]>) {
+        let Target::File(to) = target else { return };
+        if to != from {
+            self.file_edges.insert((from.to_string(), to.clone()));
+        }
+        self.bind(from, to, names);
+    }
+
+    fn bind(&mut self, from: &str, to: &str, names: Option<&[String]>) {
+        let entry = self.names.entry((from.to_string(), to.to_string())).or_insert_with(|| Some(BTreeSet::new()));
+        match (entry.as_mut(), names) {
+            (Some(set), Some(names)) => set.extend(names.iter().cloned()),
+            (Some(_), None) => *entry = None,
+            (None, _) => {}
+        }
+    }
+
+    /// Whether `from` can use `name` from `to` without a qualifier.
+    pub fn imports_name(&self, from: &str, to: &str, name: &str) -> bool {
+        match self.names.get(&(from.to_string(), to.to_string())) {
+            Some(None) => true,
+            Some(Some(set)) => set.contains(name),
+            None => false,
+        }
     }
 
     pub fn imports_file(&self, from: &str, to: &str) -> bool {

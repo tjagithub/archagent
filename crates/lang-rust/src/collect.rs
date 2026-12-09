@@ -47,7 +47,7 @@ fn is_test(attrs: &[Attribute]) -> bool {
 impl Collector<'_> {
     fn import(&mut self, spec: String, at: u32) {
         if self.seen.insert(spec.clone()) {
-            self.facts.imports.push(Import { specifier: spec, line: at });
+            self.facts.imports.push(Import { specifier: spec, line: at, names: None });
         }
     }
 

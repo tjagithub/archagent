@@ -44,12 +44,22 @@ fn no_overlap_without_visibility() {
 #[test]
 fn duplicate_and_shadowing() {
     let a = analysis(&[
-        ("src/a.ts", "export const RATE = 3;\nexport class Order {}\n"),
-        ("src/b.ts", "import './a';\nexport const rate = 3;\nexport function order() {}\n"),
+        ("src/a.ts", "export const RATE = 3;\nexport class Order {}\nexport type Id = string;\n"),
+        (
+            "src/b.ts",
+            "export * from './a';\nexport const rate = 3;\nexport function Order() {}\nexport const Id = 1;\n",
+        ),
+        ("src/c.ts", "type ParsedArgs = {};\nconst parsedArgs = 1;\nfunction ApiList() {}\nconst apiList = 2;\n"),
+        ("src/re.ts", "export const email = /x/;\nexport const uuid = /y/;\n"),
+        ("src/d.ts", "import * as re from './re';\nexport function email() {}\n"),
+        ("src/e.ts", "import { uuid as u } from './re';\nexport function uuid() {}\n"),
     ]);
-    let modules: Vec<String> = evaluate(&a, &policy("")).unwrap().findings.into_iter().map(|f| f.module).collect();
-    assert!(modules.contains(&"signature:duplicate-definition".into()), "{modules:?}");
-    assert!(modules.contains(&"signature:shadowing".into()), "{modules:?}");
+    let findings = evaluate(&a, &policy("")).unwrap().findings;
+    let modules: Vec<&str> = findings.iter().map(|f| f.module.as_str()).collect();
+    assert!(modules.contains(&"signature:duplicate-definition"), "{modules:?}");
+    // A type and a value may share a name, case alone does not make two meanings, and `ns.x` does not hide `x`.
+    let shadowing: Vec<_> = findings.iter().filter(|f| f.module == "signature:shadowing").map(|f| &f.key).collect();
+    assert_eq!(shadowing, ["signature:shadowing:src/b.ts:Order:src/a.ts:Order"], "{findings:#?}");
 }
 
 #[test]

@@ -13,7 +13,7 @@ Candidate pairs come from indexes (normalised name, concept, AST shape MinHash),
 | Same | Different | Signature |
 |---|---|---|
 | name, scope, kind, concept | value | conflicting source of truth |
-| name, scope | concept | shadowing |
+| exact name, visible by bare name, namespace (type/value) | kind | shadowing |
 | concept, shape | name | duplication under another name |
 | concept | context, no SKOS mapping | broken context boundary |
 

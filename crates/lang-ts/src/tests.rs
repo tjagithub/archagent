@@ -19,11 +19,23 @@ export default function () {}
 "#;
 
 #[test]
+fn namespace_and_renamed_imports_bind_no_source_names() {
+    let f = analyze(
+        "src/y.ts",
+        "import * as ns from './n';\nimport d, { x as y, z } from './m';\nexport * as all from './k';\n",
+    );
+    let names: Vec<_> = f.imports.iter().map(|i| i.names.clone().unwrap_or_default().join(",")).collect();
+    assert_eq!(names, ["", "d,z", ""]);
+}
+
+#[test]
 fn collects_imports_and_definitions() {
     let f = analyze("src/x.ts", SRC);
     assert!(f.parse_errors.is_empty(), "{:?}", f.parse_errors);
     let imports: Vec<(&str, u32)> = f.imports.iter().map(|i| (i.specifier.as_str(), i.line)).collect();
     assert_eq!(imports, vec![("./a", 1), ("../b", 2), ("@scope/c", 3)]);
+    let names: Vec<_> = f.imports.iter().map(|i| i.names.clone()).collect();
+    assert_eq!(names, [Some(vec!["a".to_string()]), None, Some(vec![])]);
 
     let defs: Vec<(&str, DefKind, u32, bool)> =
         f.defs.iter().map(|d| (d.name.as_str(), d.kind, d.line, d.exported)).collect();

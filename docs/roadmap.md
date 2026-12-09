@@ -5,7 +5,7 @@
 - Crates: `core` (config, levels, views, findings, delivery), `snapshot` (git CLI), `lang-ts` (oxc, cccc-es), `rules`, `engine`, `cli`.
 - Snapshots `base`, `head`, `staged`, `worktree` and any revision, compared with git diff grammar.
 - TS extractor: imports, top-level definitions, function complexity.
-- Axes `name`, `scope`, `kind`, `value`. Signatures `conflicting-truth`, `duplicate-definition`, `shadowing`, and `[[signature]]` blocks. A signature with an unknown axis is disabled with a notice.
+- Axes `name`, `exact-name`, `scope`, `visible-name`, `kind`, `namespace`, `value`. Signatures `conflicting-truth`, `duplicate-definition`, `shadowing`, and `[[signature]]` blocks. A signature with an unknown axis is disabled with a notice.
 - Layer rules (`may_import`, `deny_packages`) and `complexity` (`max_cognitive`).
 - Static `[[view]]` blocks. Delivery with extent, budget, grouping and pages.
 - Commands: `check run [RANGE]`, `module list`, `view show <path>`. Exit 1 when an enforced finding is new or worse, exit 2 on usage or config errors.
@@ -56,7 +56,7 @@
 - Bare imports of workspace packages resolve through `package.json` `exports` (or `source`/`module`/`main`).
   tsconfig `paths` and `baseUrl` are not read yet; nor are `imports` (`#x`) subpaths.
 - A cycle is keyed by its members' common directory. A cycle that spreads into a parent directory gets a new key.
-- `shadowing` flags the TS `type X` plus `const X` pair and names that differ only in case.
+- `shadowing` reads only top-level definitions, so a local that hides an import is not seen.
 - A warm daemon check is barely faster than a cold one on a 500-file repository.
 - Rust paths: `#[path]` attributes, macro bodies and paths inside inline modules are not followed; a path
   through a `pub use` re-export resolves to the re-exporting file.

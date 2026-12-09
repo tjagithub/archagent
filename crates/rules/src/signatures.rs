@@ -26,7 +26,12 @@ fn defaults() -> Vec<SignatureConfig> {
             "Import and reuse {a}, or rename this if it is a different concept.",
         ),
         sig("duplicate-definition", &["name", "scope", "kind", "value"], &[], "Remove this definition and import {a}."),
-        sig("shadowing", &["name", "scope"], &["kind"], "Rename one of them: the same name has two meanings here."),
+        sig(
+            "shadowing",
+            &["name", "exact-name", "visible-name", "namespace"],
+            &["kind"],
+            "Rename one of them: the same name has two meanings here.",
+        ),
     ]
 }
 

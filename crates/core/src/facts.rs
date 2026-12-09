@@ -30,6 +30,9 @@ pub struct Def {
 pub struct Import {
     pub specifier: String,
     pub line: u32,
+    /// Names it binds unqualified in the importing file; `None` when unknown or all (`export *`, Rust).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub names: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
