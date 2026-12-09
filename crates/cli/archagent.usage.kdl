@@ -37,6 +37,24 @@ cmd check subcommand_required=#true help="Check a change against the architectur
         arg "[RANGE]…" required=#false var=#true
     }
 }
+cmd claim subcommand_required=#true help="Reserve a layer or path glob for this session, so other sessions see the overlap" {
+    cmd acquire help="Reserve a scope for this session: `layer:<name>` or a path glob. Exits 1 when another session's claim overlaps" effect=write {
+        flag --reason {
+            arg <REASON>
+        }
+        flag --force help="Claim even when another session's claim overlaps"
+        flag --session env=ARCHAGENT_SESSION {
+            arg <SESSION>
+        }
+        arg <SCOPE>
+    }
+    cmd release help="Release claims by ID" effect=write {
+        arg <ID>… var=#true
+    }
+    cmd list help="Live claims; `--all` adds released ones and those of ended sessions" effect=read {
+        flag --all
+    }
+}
 cmd findings subcommand_required=#true help="Take findings one budget at a time, and acknowledge or defer them" {
     cmd next help="Show the findings not yet sent to this view or session, one budget at a time, and mark them sent" effect=write {
         flag --extent {

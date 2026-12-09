@@ -10,11 +10,10 @@ use crate::args::Cli;
 fn effect(path: &str) -> Option<Effect> {
     Some(match path {
         "daemon status" | "check run" | "events watch" | "module list" | "view show" | "session list"
-        | "session tree" | "view tree" | "worktree list" | "baseline show" | "usage" => Effect::Read,
+        | "session tree" | "view tree" | "claim list" | "worktree list" | "baseline show" | "usage" => Effect::Read,
         "daemon start" | "daemon stop" | "session register" | "session end" | "baseline record" | "baseline push"
-        | "baseline fetch" | "view open" | "view close" | "findings next" | "findings ack" | "findings defer" => {
-            Effect::Write
-        }
+        | "baseline fetch" | "view open" | "view close" | "findings next" | "findings ack" | "findings defer"
+        | "claim acquire" | "claim release" => Effect::Write,
         _ => return None,
     })
 }

@@ -41,6 +41,7 @@ pub(crate) fn store_error(e: StoreError) -> RpcError {
         | StoreError::Ended(_)
         | StoreError::UnknownView(_)
         | StoreError::ViewClosed(_)
+        | StoreError::UnknownClaim(_)
         | StoreError::OtherWorktree { .. } => rpc_error(INVALID_PARAMS, e),
         _ => rpc_error(ENGINE_ERROR, e),
     }

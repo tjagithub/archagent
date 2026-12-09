@@ -217,6 +217,15 @@ Read `Nukesor/pueue@main` (0abe603, clone in lib-docs). Ideas worth taking, none
 - `args.rs` neared 300 lines; the `view` and `findings` verbs moved to `cli/src/verbs.rs`.
 - Marks are never pruned; a closed view or ended session keeps them.
 
+## 2026-12-09: claims on layers and globs
+
+- The user chose layers and path globs for claims until bounded contexts exist (decision log).
+- `core::claims` resolves a scope with the same globset matching as layers, so `layer:domain` and its paths agree.
+- `claim.acquire` runs in the pool: it takes a worktree snapshot to list files. Other claims are resolved
+  on this worktree's files too, even when they were made in another worktree.
+- Claim IDs are `c<n>` in one store per repository. Claims of ended sessions stay in the table.
+- The user raised a semantic engine for overlap and contexts. Today the facts are tree-sitter imports and defs.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

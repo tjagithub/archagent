@@ -17,3 +17,12 @@
 - Sessions live in `<common>/archagent/store.redb` and survive daemon restarts. They need the daemon:
   `--no-daemon` refuses `session` commands.
 - Claims reserve graph scope: a bounded context, a module or a SKOS concept. archagent owns claims.
+
+**Claims as built (milestone 3):** the config has no contexts or concepts yet, so a scope is `layer:<name>` or a path glob.
+
+- `claim acquire <scope>` resolves the scope on the worktree's source files now.
+  It fails, exit 1, when another session's live claim covers one of the same files. `--force` claims anyway.
+- A session and its ancestors and subagents never conflict with each other.
+- A claim lapses when it is released or its session ends. `claim list --all` still shows it.
+- Limits: overlap is on files that exist, so two globs on a new directory do not conflict.
+  Import edges between claims and `check` warnings on another session's claim are not built.

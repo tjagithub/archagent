@@ -3,6 +3,7 @@
 
 mod args;
 mod baseline;
+mod claims;
 mod findings;
 mod render;
 #[cfg(test)]
@@ -154,6 +155,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 Noun::Events { .. } => "events",
                 Noun::Session { .. } => "session",
                 Noun::Findings { .. } => "findings",
+                Noun::Claim { .. } => "claim",
                 Noun::View { .. } => "view open|close|tree",
                 _ => "worktree",
             };
@@ -163,6 +165,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         Noun::Session { verb } => session(&dir, verb, json),
         Noun::View { verb } => views::view(&dir, verb, json),
         Noun::Findings { verb } => findings::findings(&dir, verb, json),
+        Noun::Claim { verb } => claims::claim(&dir, verb, json),
         Noun::Baseline { verb } => baseline::baseline(&dir, verb, json),
         Noun::Usage => {
             print!("{USAGE_SPEC}");
@@ -226,6 +229,7 @@ fn session(dir: &Path, verb: SessionVerb, json: bool) -> anyhow::Result<ExitCode
     let mut client = Client::ensure(dir, &std::env::current_exe()?)?;
     match verb {
         SessionVerb::Register { parent, client: key, label } => {
+            let parent = parent.filter(|p| !p.is_empty());
             let params = register_params(dir, Agent::from_env().as_ref(), parent, key, label);
             let s: Session = client.call("session.register", &params)?;
             print(json, &s, |s| format!("{}\n", s.id))?;

@@ -1,4 +1,4 @@
-//! Verbs of the `view` and `findings` nouns, and the extent flag.
+//! Verbs of the `view`, `findings` and `claim` nouns, and the extent flag.
 
 use archagent_core::Level;
 use archagent_core::delivery::Extent;
@@ -108,4 +108,29 @@ pub(crate) struct Recipient {
     pub view: Option<String>,
     #[arg(long, env = "ARCHAGENT_SESSION")]
     pub session: Option<String>,
+}
+
+#[derive(Subcommand)]
+pub(crate) enum ClaimVerb {
+    /// Reserve a scope for this session: `layer:<name>` or a path glob. Exits 1 when another session's claim overlaps.
+    Acquire {
+        scope: String,
+        #[arg(long)]
+        reason: Option<String>,
+        /// Claim even when another session's claim overlaps.
+        #[arg(long)]
+        force: bool,
+        #[arg(long, env = "ARCHAGENT_SESSION")]
+        session: Option<String>,
+    },
+    /// Release claims by ID.
+    Release {
+        #[arg(required = true, value_name = "ID")]
+        ids: Vec<String>,
+    },
+    /// Live claims; `--all` adds released ones and those of ended sessions.
+    List {
+        #[arg(long)]
+        all: bool,
+    },
 }

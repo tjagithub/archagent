@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
-pub(crate) use crate::verbs::{ExtentArg, FindingsVerb, ViewVerb};
+pub(crate) use crate::verbs::{ClaimVerb, ExtentArg, FindingsVerb, ViewVerb};
 
 #[derive(Parser)]
 #[command(name = "archagent", version, about = "Keeps code on its architecture")]
@@ -33,6 +33,11 @@ pub(crate) enum Noun {
     Check {
         #[command(subcommand)]
         verb: CheckVerb,
+    },
+    /// Reserve a layer or path glob for this session, so other sessions see the overlap.
+    Claim {
+        #[command(subcommand)]
+        verb: ClaimVerb,
     },
     /// Take findings one budget at a time, and acknowledge or defer them.
     Findings {

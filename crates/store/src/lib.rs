@@ -1,6 +1,7 @@
 //! Daemon state that must outlive the daemon, in redb at `<common>/archagent/store.redb`.
-//! Only the daemon opens it; redb locks the file. Sessions and runtime views now; events and acks next (ADR 7, ADR 12).
+//! Only the daemon opens it; redb locks the file. Sessions, views, delivery marks and claims; events next (ADR 7, ADR 12).
 
+mod claims;
 mod marks;
 mod sessions;
 #[cfg(test)]
@@ -14,9 +15,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use redb::backends::InMemoryBackend;
 use redb::{Database, TableDefinition};
 
+pub use claims::{Claim, NewClaim};
 pub use sessions::{EndReason, NewSession, Session};
 pub use views::{Closed, NewView, View};
 
+/// Claim ID to the claim as JSON.
+const CLAIMS: TableDefinition<&str, &[u8]> = TableDefinition::new("claims");
 /// Session ID to the session as JSON, so fields can be added without a migration.
 const SESSIONS: TableDefinition<&str, &[u8]> = TableDefinition::new("sessions");
 /// Client key to session ID.
@@ -44,6 +48,8 @@ pub enum StoreError {
     ViewClosed(String),
     #[error("view {view} belongs to worktree {}", worktree.display())]
     OtherWorktree { view: String, worktree: std::path::PathBuf },
+    #[error("no claim {0}")]
+    UnknownClaim(String),
     #[error("the store is closed")]
     Closed,
 }
@@ -83,6 +89,7 @@ impl Store {
         tx.open_table(CLIENTS)?;
         tx.open_table(VIEWS)?;
         tx.open_table(MARKS)?;
+        tx.open_table(CLAIMS)?;
         tx.commit()?;
         Ok(Self { db: RwLock::new(Some(db)) })
     }

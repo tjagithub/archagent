@@ -8,7 +8,7 @@ use archagent_core::runtime::ViewSettings;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub use archagent_store::{Closed, EndReason, Session, View};
+pub use archagent_store::{Claim, Closed, EndReason, Session, View};
 
 pub const PARSE_ERROR: i64 = -32700;
 pub const METHOD_NOT_FOUND: i64 = -32601;
@@ -86,6 +86,39 @@ pub struct MarkParams {
     pub view: Option<String>,
     pub session: Option<String>,
     pub reason: Option<String>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct ClaimParams {
+    pub dir: PathBuf,
+    pub session: Option<String>,
+    pub scope: String,
+    pub reason: Option<String>,
+    /// Claim even when another session's claim overlaps.
+    #[serde(default)]
+    pub force: bool,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct IdsParams {
+    pub ids: Vec<String>,
+}
+
+/// Another session's live claim that shares files with the requested scope.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Conflict {
+    pub claim: Claim,
+    pub files: Vec<String>,
+}
+
+/// `claim` is none when a conflict stopped it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Claimed {
+    pub claim: Option<Claim>,
+    /// Files the scope covers now.
+    pub files: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conflicts: Vec<Conflict>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]

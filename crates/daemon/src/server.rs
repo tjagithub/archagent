@@ -179,7 +179,7 @@ fn subscribe(state: &State, out: &mut UnixStream, msg: Message, subscription: &m
 
 /// The dispatcher: control methods answer on the connection thread; checks go to the worker pool.
 fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcError> {
-    if matches!(method, "check.run" | "findings.next" | "module.list" | "view.show" | "view.close") {
+    if matches!(method, "check.run" | "claim.acquire" | "findings.next" | "module.list" | "view.show" | "view.close") {
         let h = *crate::lock(&state.headroom);
         if h.critical() {
             return Err(rpc_error(BUSY, format!("memory is low ({}% free); try again", h.mem_free_pct.unwrap_or(0))));
@@ -196,6 +196,7 @@ fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcErro
         m if m.starts_with("session.") => sessions::handle(state, m, p),
         m if m.starts_with("view.") => crate::views::handle(state, m, p),
         m if m.starts_with("findings.") => crate::findings::handle(state, m, p),
+        m if m.starts_with("claim.") => crate::claims::handle(state, m, p),
         "worktree.list" => {
             state.rediscover().map_err(|e| rpc_error(ENGINE_ERROR, e))?;
             ok(state.worktree_states())
@@ -220,6 +221,7 @@ fn work(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
         "module.list" => ok(engine_for(state, &params::<DirParams>(p)?.dir)?.modules()),
         "view.close" => crate::views::close(state, p),
         "findings.next" => crate::findings::next(state, p),
+        "claim.acquire" => crate::claims::acquire(state, p),
         "view.show" => {
             let p: ViewParams = params(p)?;
             ok(engine_for(state, &p.dir)?.view_show(&p.path))

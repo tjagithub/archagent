@@ -72,3 +72,15 @@ fn a_sent_finding_waits_until_it_changes() {
     let (out, changed) = pending(&raised, &marks);
     assert_eq!((out.len(), changed), (1, vec!["layers:a.ts".to_string()]));
 }
+
+#[test]
+fn a_claim_scope_is_a_layer_or_a_glob() {
+    let config =
+        crate::config::Config::parse("[[layer]]\nname = \"domain\"\npaths = [\"src/domain/**\"]\n", "t").unwrap();
+    let paths = ["src/domain/a.ts", "src/domain/x/b.ts", "src/infra/c.ts"];
+    let files = |s| crate::claims::files(s, &config, paths);
+    assert_eq!(files("layer:domain").unwrap().len(), 2);
+    assert_eq!(files("src/**/c.ts").unwrap().into_iter().collect::<Vec<_>>(), ["src/infra/c.ts"]);
+    assert!(files("src/app/**").unwrap().is_empty());
+    assert_eq!(files("layer:app").unwrap_err(), "no layer app in archagent.toml");
+}
