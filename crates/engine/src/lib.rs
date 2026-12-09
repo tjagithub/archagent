@@ -11,6 +11,7 @@ use archagent_core::config::{ConfigError, FILE_NAME};
 use archagent_core::delivery::{self, Extent, Selection};
 use archagent_core::facts::FileFacts;
 use archagent_core::finding::compare;
+use archagent_core::runtime::Resolved;
 use archagent_core::{Compared, Config, Level, Policy};
 use archagent_rules::{Analysis, evaluate};
 use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, parse_range};
@@ -64,6 +65,16 @@ pub struct Report {
     /// Paths whose content differs between the two snapshots.
     pub touched: BTreeSet<String>,
     pub notices: Vec<Notice>,
+}
+
+/// What `run` checks. Unset fields come from the view, then the config.
+#[derive(Debug, Clone, Default)]
+pub struct Request {
+    pub range: Vec<String>,
+    pub extent: Option<Extent>,
+    pub budget: Option<usize>,
+    pub page: usize,
+    pub accept: Vec<String>,
 }
 
 /// What `check run` prints and `check.run` returns.
@@ -177,17 +188,20 @@ impl Engine {
     }
 
     /// `check run`: `range` uses git diff grammar; `budget` defaults to the config.
-    pub fn run(
-        &self,
-        range: &[String],
-        extent: Extent,
-        budget: Option<usize>,
-        page: usize,
-        accept: &[String],
-    ) -> Result<CheckOutput> {
-        let (original, changed) = parse_range(range).map_err(EngineError::Range)?;
-        let report = self.check(&original, &changed, accept)?;
-        Ok(report.output(extent, budget.unwrap_or_else(|| self.policy.budget()), page))
+    /// A check seen through a runtime view: its paths, raised levels, and its base, extent and budget as defaults.
+    pub fn run(&self, req: &Request, view: Option<&Resolved>) -> Result<CheckOutput> {
+        let range = match (req.range.as_slice(), view.and_then(|v| v.base.clone())) {
+            ([], Some(base)) => vec![base],
+            _ => req.range.clone(),
+        };
+        let (original, changed) = parse_range(&range).map_err(EngineError::Range)?;
+        let mut report = self.check(&original, &changed, &req.accept)?;
+        let (mut extent, mut budget) = (req.extent, req.budget);
+        if let Some(v) = view {
+            v.apply(&mut report.compared);
+            (extent, budget) = (extent.or(v.extent), budget.or(v.budget));
+        }
+        Ok(report.output(extent.unwrap_or_default(), budget.unwrap_or_else(|| self.policy.budget()), req.page))
     }
 
     pub fn modules(&self) -> Vec<ModuleInfo> {

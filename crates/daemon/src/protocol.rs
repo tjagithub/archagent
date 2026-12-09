@@ -4,10 +4,11 @@ use std::path::PathBuf;
 
 use archagent_core::Compared;
 use archagent_core::delivery::{Extent, Summary};
+use archagent_core::runtime::ViewSettings;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-pub use archagent_store::{EndReason, Session};
+pub use archagent_store::{Closed, EndReason, Session, View};
 
 pub const PARSE_ERROR: i64 = -32700;
 pub const METHOD_NOT_FOUND: i64 = -32601;
@@ -52,14 +53,34 @@ pub struct CheckParams {
     pub dir: PathBuf,
     #[serde(default)]
     pub range: Vec<String>,
+    /// Default: the view's, then `change`.
     #[serde(default)]
-    pub extent: Extent,
+    pub extent: Option<Extent>,
     pub budget: Option<usize>,
     #[serde(default = "first_page")]
     pub page: usize,
     /// Finding keys accepted for this check.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub accept: Vec<String>,
+    /// A runtime view to check through; the check runs in the view's worktree.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<String>,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct ViewOpenParams {
+    /// A directory inside the view's worktree.
+    pub dir: PathBuf,
+    pub parent: Option<String>,
+    /// Default: the parent view's session.
+    pub session: Option<String>,
+    #[serde(flatten)]
+    pub settings: ViewSettings,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ViewIdParams {
+    pub id: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -93,8 +114,8 @@ pub struct SessionParams {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
-pub struct SessionListParams {
-    /// Ended sessions too.
+pub struct ListParams {
+    /// Ended sessions or closed views too.
     #[serde(default)]
     pub all: bool,
 }

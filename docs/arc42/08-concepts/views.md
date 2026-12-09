@@ -32,6 +32,19 @@ repo (global, from committed config)
 - Closing a view sends a summary to its parent, like a span end event: counts by signature and vector change.
 - The global view is always available with `--extent global` or `view show repo`. It is never pushed.
 
+**Runtime views as built (milestone 3):**
+
+- `view open` returns an ID: `v1`, and `v1.1` for a child. `ARCHAGENT_VIEW` sets the parent and the view to check.
+- A view belongs to one worktree and, optionally, one session. A child takes its parent's session by default.
+- `paths` narrow: a path must match a glob of every view in the chain that sets `paths`.
+- `base`, `extent` and `budget` come from the innermost view that sets them. Flags on `check run` still win.
+- `raise MODULE=LEVEL` takes the highest level in the chain. A group key (`signature`) raises its members.
+  A raised finding lists the chain's view IDs in `views`.
+- A raise cannot create findings for a module at `off`: rules skip such modules before views apply.
+- `view close` closes the open children first. Each view gets a roll-up from its own check without a budget:
+  the summary, `fails`, and new or worse findings per module. The parent keeps its children's roll-ups.
+- When a session ends, its open views close without a check. Their roll-up says `its session ended`.
+
 **Comparison (original → changed):**
 
 Every view holds two snapshots of its nodes. Comparison is part of every result, not a separate report.

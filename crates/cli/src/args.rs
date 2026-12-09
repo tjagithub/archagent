@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use archagent_core::Level;
 use archagent_core::delivery::Extent;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
@@ -132,8 +133,9 @@ pub(crate) enum CheckVerb {
 #[derive(Args)]
 pub(crate) struct RunArgs {
     pub range: Vec<String>,
-    #[arg(long, value_enum, default_value_t = ExtentArg::Change)]
-    pub extent: ExtentArg,
+    /// Default: the view's extent, then change.
+    #[arg(long, value_enum)]
+    pub extent: Option<ExtentArg>,
     /// Groups per page. 0 shows all. Default: [delivery] budget in archagent.toml.
     #[arg(long)]
     pub budget: Option<usize>,
@@ -142,6 +144,9 @@ pub(crate) struct RunArgs {
     /// Accept one new or worse finding by its key (repeatable). It is shown as accepted and does not fail.
     #[arg(long = "accept", value_name = "KEY")]
     pub accept: Vec<String>,
+    /// Check through this runtime view: its paths, raised levels, base, extent and budget.
+    #[arg(long, env = "ARCHAGENT_VIEW")]
+    pub view: Option<String>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -203,4 +208,48 @@ pub(crate) enum SessionVerb {
 pub(crate) enum ViewVerb {
     /// Show the effective level of every module at a path.
     Show { path: String },
+    /// Open a runtime view for a task, inside ARCHAGENT_VIEW if set. Prints its ID.
+    Open(OpenArgs),
+    /// Close a view and its open children. Prints the roll-up its parent keeps.
+    Close {
+        #[arg(env = "ARCHAGENT_VIEW")]
+        id: String,
+    },
+    /// Show runtime views as a tree, with the roll-ups of closed children.
+    Tree {
+        /// Closed views too.
+        #[arg(long)]
+        all: bool,
+    },
+}
+
+#[derive(Args)]
+pub(crate) struct OpenArgs {
+    #[arg(long)]
+    pub name: Option<String>,
+    /// A glob the view covers (repeatable). A child view narrows its parent's paths.
+    #[arg(long = "path", value_name = "GLOB")]
+    pub paths: Vec<String>,
+    /// The original snapshot of checks in this view, in range grammar, such as `main...`.
+    #[arg(long)]
+    pub base: Option<String>,
+    #[arg(long, value_enum)]
+    pub extent: Option<ExtentArg>,
+    #[arg(long)]
+    pub budget: Option<usize>,
+    /// Run a module or group at this level at least (repeatable). Levels only go up.
+    #[arg(long, value_name = "MODULE=LEVEL", value_parser = raise)]
+    pub raise: Vec<(String, Level)>,
+    #[arg(long, env = "ARCHAGENT_VIEW")]
+    pub parent: Option<String>,
+    /// The session that owns the view; it closes when the session ends. Default: this agent's.
+    #[arg(long, env = "ARCHAGENT_SESSION")]
+    pub session: Option<String>,
+}
+
+fn raise(s: &str) -> Result<(String, Level), String> {
+    let (module, level) = s.split_once('=').ok_or("expected MODULE=LEVEL")?;
+    let level = serde_json::from_value(serde_json::Value::String(level.into()))
+        .map_err(|_| format!("unknown level {level}; use observe, warn or enforce"))?;
+    Ok((module.into(), level))
 }

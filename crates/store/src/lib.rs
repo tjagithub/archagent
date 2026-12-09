@@ -1,9 +1,10 @@
 //! Daemon state that must outlive the daemon, in redb at `<common>/archagent/store.redb`.
-//! Only the daemon opens it; redb locks the file. Sessions now; events, runtime views and acks next (ADR 7, ADR 12).
+//! Only the daemon opens it; redb locks the file. Sessions and runtime views now; events and acks next (ADR 7, ADR 12).
 
 mod sessions;
 #[cfg(test)]
 mod tests;
+mod views;
 
 use std::path::Path;
 use std::sync::RwLock;
@@ -13,11 +14,14 @@ use redb::backends::InMemoryBackend;
 use redb::{Database, TableDefinition};
 
 pub use sessions::{EndReason, NewSession, Session};
+pub use views::{Closed, NewView, View};
 
 /// Session ID to the session as JSON, so fields can be added without a migration.
 const SESSIONS: TableDefinition<&str, &[u8]> = TableDefinition::new("sessions");
 /// Client key to session ID.
 const CLIENTS: TableDefinition<&str, &str> = TableDefinition::new("clients");
+/// View ID to the view as JSON.
+const VIEWS: TableDefinition<&str, &[u8]> = TableDefinition::new("views");
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -31,6 +35,12 @@ pub enum StoreError {
     UnknownSession(String),
     #[error("session {0} has ended")]
     Ended(String),
+    #[error("no view {0}")]
+    UnknownView(String),
+    #[error("view {0} is closed")]
+    ViewClosed(String),
+    #[error("view {view} belongs to worktree {}", worktree.display())]
+    OtherWorktree { view: String, worktree: std::path::PathBuf },
     #[error("the store is closed")]
     Closed,
 }
@@ -68,6 +78,7 @@ impl Store {
         let tx = db.begin_write()?;
         tx.open_table(SESSIONS)?;
         tx.open_table(CLIENTS)?;
+        tx.open_table(VIEWS)?;
         tx.commit()?;
         Ok(Self { db: RwLock::new(Some(db)) })
     }

@@ -17,7 +17,7 @@ cmd daemon subcommand_required=#true help="Start, stop or inspect the repository
 }
 cmd check subcommand_required=#true help="Check a change against the architecture" {
     cmd run help="Compare two snapshots. RANGE uses git diff grammar: none, `staged`, A, A B, A..B, A...B, X^!" effect=read {
-        flag --extent default=change {
+        flag --extent help="Default: the view's extent, then change" {
             arg <EXTENT> {
                 choices change touched global
             }
@@ -30,6 +30,9 @@ cmd check subcommand_required=#true help="Check a change against the architectur
         }
         flag --accept help="Accept one new or worse finding by its key (repeatable). It is shown as accepted and does not fail" var=#true {
             arg <KEY>
+        }
+        flag --view help="Check through this runtime view: its paths, raised levels, base, extent and budget" env=ARCHAGENT_VIEW {
+            arg <VIEW>
         }
         arg "[RANGE]…" required=#false var=#true
     }
@@ -48,6 +51,40 @@ cmd module subcommand_required=#true help="Inspect the modules and their levels"
 cmd view subcommand_required=#true help="Inspect the views that apply to a path" {
     cmd show help="Show the effective level of every module at a path" effect=read {
         arg <PATH>
+    }
+    cmd open help="Open a runtime view for a task, inside ARCHAGENT_VIEW if set. Prints its ID" effect=write {
+        flag --name {
+            arg <NAME>
+        }
+        flag --path help="A glob the view covers (repeatable). A child view narrows its parent's paths" var=#true {
+            arg <GLOB>
+        }
+        flag --base help="The original snapshot of checks in this view, in range grammar, such as `main...`" {
+            arg <BASE>
+        }
+        flag --extent {
+            arg <EXTENT> {
+                choices change touched global
+            }
+        }
+        flag --budget {
+            arg <BUDGET>
+        }
+        flag --raise help="Run a module or group at this level at least (repeatable). Levels only go up" var=#true {
+            arg "<MODULE=LEVEL>"
+        }
+        flag --parent env=ARCHAGENT_VIEW {
+            arg <PARENT>
+        }
+        flag --session help="The session that owns the view; it closes when the session ends. Default: this agent's" env=ARCHAGENT_SESSION {
+            arg <SESSION>
+        }
+    }
+    cmd close help="Close a view and its open children. Prints the roll-up its parent keeps" effect=write {
+        arg <ID> env=ARCHAGENT_VIEW
+    }
+    cmd tree help="Show runtime views as a tree, with the roll-ups of closed children" effect=read {
+        flag --all help="Closed views too"
     }
 }
 cmd session subcommand_required=#true help="Register agent sessions and show their tree" {

@@ -197,6 +197,17 @@ Read `Nukesor/pueue@main` (0abe603, clone in lib-docs). Ideas worth taking, none
 - Split the 3 functions over the complexity budget: `server::connection` (message, subscribe), `layers::check`
   (violation) and `signatures::check` (buckets). The self-check now reports 0 findings.
 
+## 2026-12-09: runtime views
+
+- `view open|close|tree` and `check run --view` (milestone 3 step 2). Merge and apply: `core::runtime`;
+  storage: `store::views`; methods: `daemon::views`. `Engine::run` takes a `Request` and an optional view.
+- The archunit cycle test caught `server ↔ views` and `sessions ↔ views`. Shared helpers (`engine_for`,
+  `worktree`, `store_error`) moved to `daemon::rpc`.
+- Doc mismatch: views.md promised roll-ups "by signature and vector change". The roll-up counts new or worse
+  findings per module (signatures are modules here); vectors do not exist yet.
+- A raise cannot create findings for an `off` module, because rules skip it before views apply.
+- `compare` returns findings in key order, so tests must not assume input order.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

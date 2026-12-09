@@ -30,6 +30,7 @@ fn sweep(state: &State) {
         }
         if let Ok(ids) = state.store.end(&s.id, EndReason::ProcessExited) {
             eprintln!("archagent: pid {pid} exited; ended sessions {ids:?}");
+            crate::views::abandon(state, &ids);
             ended.extend(ids);
             state.touch();
         }

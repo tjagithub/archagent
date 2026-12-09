@@ -17,6 +17,7 @@ paths = ["crates/core/**"]
 [[layer]]
 name = "store"
 paths = ["crates/store/**"]
+may_import = ["core"]
 
 [[layer]]
 name = "broker"

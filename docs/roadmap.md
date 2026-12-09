@@ -43,7 +43,7 @@
 ## Milestone 3: sessions and views
 
 1. Done: `session register|end|list|tree`, client keys and parent sessions, in a redb store.
-2. Runtime views: `view open|close|tree`, roll-up of closed views.
+2. Done: runtime views, `view open|close|tree` and `check run --view`, with roll-ups of closed views.
 3. `findings next|ack|defer` and claims on graph scope.
 4. Durable outbox: redb, sequence numbers, `events watch --since`.
 5. Notifications named as documented (`findings.changed`, `view.closed`); the code still sends `event`.

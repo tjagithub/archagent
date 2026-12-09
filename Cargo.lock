@@ -196,6 +196,7 @@ dependencies = [
 name = "archagent-store"
 version = "0.1.0"
 dependencies = [
+ "archagent-core",
  "redb",
  "serde",
  "serde_json",

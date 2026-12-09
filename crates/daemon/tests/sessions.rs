@@ -5,7 +5,7 @@ use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use archagent_daemon::protocol::{RegisterParams, Session, SessionListParams, SessionParams};
+use archagent_daemon::protocol::{ListParams, RegisterParams, Session, SessionParams};
 use archagent_daemon::{Client, ClientError, Options, serve};
 use archagent_store::EndReason;
 use serde_json::{Value, json};
@@ -50,7 +50,7 @@ fn register(c: &mut Client, dir: &Path, parent: Option<&str>, client: Option<&st
 }
 
 fn open_ids(c: &mut Client) -> Vec<String> {
-    let list: Vec<Session> = c.call("session.list", &SessionListParams::default()).unwrap();
+    let list: Vec<Session> = c.call("session.list", &ListParams::default()).unwrap();
     list.into_iter().map(|s| s.id).collect()
 }
 
@@ -118,7 +118,7 @@ fn an_agent_keeps_the_daemon_until_its_process_exits() {
     server.join().unwrap().unwrap();
 
     let (server, mut c) = start(d);
-    let all: Vec<Session> = c.call("session.list", &SessionListParams { all: true }).unwrap();
+    let all: Vec<Session> = c.call("session.list", &ListParams { all: true }).unwrap();
     assert_eq!(all[0].end_reason, Some(EndReason::ProcessExited));
     let _: Value = c.call("daemon.stop", &json!({})).unwrap();
     server.join().unwrap().unwrap();

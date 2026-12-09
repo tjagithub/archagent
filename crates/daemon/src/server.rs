@@ -8,14 +8,14 @@ use std::thread;
 use std::time::Duration;
 
 use archagent_broker::PoolError;
-use archagent_engine::{Engine, EngineError};
+use archagent_engine::Request;
 use archagent_snapshot::SnapshotError;
 use serde_json::Value;
 
 use crate::client::{ClientError, locate};
 use crate::options::Options;
 use crate::protocol::*;
-use crate::rpc::{ok, params, rpc_error};
+use crate::rpc::{engine_for, ok, params, rpc_error};
 use crate::state::State;
 use crate::{headroom, sessions, watch};
 
@@ -177,14 +177,9 @@ fn subscribe(state: &State, out: &mut UnixStream, msg: Message, subscription: &m
     true
 }
 
-fn engine_for(state: &State, dir: &Path) -> Result<Arc<Engine>, RpcError> {
-    let engine = state.resolve_root(dir).and_then(|root| state.engine(&root));
-    engine.map_err(|e: EngineError| rpc_error(ENGINE_ERROR, e))
-}
-
 /// The dispatcher: control methods answer on the connection thread; checks go to the worker pool.
 fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcError> {
-    if matches!(method, "check.run" | "module.list" | "view.show") {
+    if matches!(method, "check.run" | "module.list" | "view.show" | "view.close") {
         let h = *crate::lock(&state.headroom);
         if h.critical() {
             return Err(rpc_error(BUSY, format!("memory is low ({}% free); try again", h.mem_free_pct.unwrap_or(0))));
@@ -199,6 +194,7 @@ fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcErro
         "daemon.status" => ok(state.status()),
         "daemon.stop" => Ok(Value::Null),
         m if m.starts_with("session.") => sessions::handle(state, m, p),
+        m if m.starts_with("view.") => crate::views::handle(state, m, p),
         "worktree.list" => {
             state.rediscover().map_err(|e| rpc_error(ENGINE_ERROR, e))?;
             ok(state.worktree_states())
@@ -211,12 +207,17 @@ fn work(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
     match method {
         "check.run" => {
             let p: CheckParams = params(p)?;
-            let engine = engine_for(state, &p.dir)?;
+            let (dir, view) = match &p.view {
+                Some(id) => crate::views::resolve(state, id).map(|(w, v)| (w, Some(v)))?,
+                None => (p.dir.clone(), None),
+            };
+            let engine = engine_for(state, &dir)?;
             let _permit = crate::machine::hold();
-            let out = engine.run(&p.range, p.extent, p.budget, p.page, &p.accept);
-            ok(out.map_err(|e| rpc_error(ENGINE_ERROR, e))?)
+            let req = Request { range: p.range, extent: p.extent, budget: p.budget, page: p.page, accept: p.accept };
+            ok(engine.run(&req, view.as_ref()).map_err(|e| rpc_error(ENGINE_ERROR, e))?)
         }
         "module.list" => ok(engine_for(state, &params::<DirParams>(p)?.dir)?.modules()),
+        "view.close" => crate::views::close(state, p),
         "view.show" => {
             let p: ViewParams = params(p)?;
             ok(engine_for(state, &p.dir)?.view_show(&p.path))

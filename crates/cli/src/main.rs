@@ -6,6 +6,7 @@ mod baseline;
 mod render;
 #[cfg(test)]
 mod tests;
+mod views;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -14,11 +15,10 @@ use std::process::ExitCode;
 use anyhow::anyhow;
 use archagent_daemon::agent::Agent;
 use archagent_daemon::protocol::{
-    CheckParams, DirParams, RegisterParams, Session, SessionListParams, SessionParams, ViewParams, WatchParams,
-    WorktreeState,
+    CheckParams, DirParams, ListParams, RegisterParams, Session, SessionParams, ViewParams, WatchParams, WorktreeState,
 };
 use archagent_daemon::{Client, ClientError, DaemonError, Options, serve};
-use archagent_engine::{CheckOutput, Engine, ModuleInfo, ViewRow};
+use archagent_engine::{CheckOutput, Engine, ModuleInfo, Request, ViewRow};
 use args::*;
 use clap::Parser;
 use serde::Serialize;
@@ -110,14 +110,26 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             let params = CheckParams {
                 dir: dir.clone(),
                 range: args.range.clone(),
-                extent: args.extent.into(),
+                extent: args.extent.map(Into::into),
                 budget: args.budget,
                 page: args.page,
                 accept: args.accept.clone(),
+                view: args.view.clone().filter(|v| !v.is_empty()),
             };
+            if no_daemon && params.view.is_some() {
+                return Err(anyhow!("--view needs the daemon; drop --no-daemon or ARCHAGENT_NO_DAEMON"));
+            }
             let out: CheckOutput = call(&dir, no_daemon, "check.run", &params, |e| {
+                anyhow::ensure!(params.view.is_none(), "--view needs the daemon");
                 let _permit = archagent_daemon::machine::hold();
-                Ok(e.run(&params.range, params.extent, params.budget, params.page, &params.accept)?)
+                let req = Request {
+                    range: params.range.clone(),
+                    extent: params.extent,
+                    budget: params.budget,
+                    page: params.page,
+                    accept: params.accept.clone(),
+                };
+                Ok(e.run(&req, None)?)
             })?;
             print(json, &out, |o| render::check(o, &args.range))?;
             Ok(if out.selection.fails { ExitCode::from(1) } else { ExitCode::SUCCESS })
@@ -139,12 +151,14 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 Noun::Daemon { .. } => "daemon",
                 Noun::Events { .. } => "events",
                 Noun::Session { .. } => "session",
+                Noun::View { .. } => "view open|close|tree",
                 _ => "worktree",
             };
             Err(anyhow!("`{name}` needs the daemon; drop --no-daemon or ARCHAGENT_NO_DAEMON"))
         }
         Noun::Daemon { verb } => daemon(&dir, verb, json),
         Noun::Session { verb } => session(&dir, verb, json),
+        Noun::View { verb } => views::view(&dir, verb, json),
         Noun::Baseline { verb } => baseline::baseline(&dir, verb, json),
         Noun::Usage => {
             print!("{USAGE_SPEC}");
@@ -218,7 +232,7 @@ fn session(dir: &Path, verb: SessionVerb, json: bool) -> anyhow::Result<ExitCode
         }
         SessionVerb::List { all } | SessionVerb::Tree { all } => {
             let tree = matches!(verb, SessionVerb::Tree { .. });
-            let list: Vec<Session> = client.call("session.list", &SessionListParams { all })?;
+            let list: Vec<Session> = client.call("session.list", &ListParams { all })?;
             print(json, &list, |l| if tree { render::session_tree(l) } else { render::sessions(l) })?;
         }
     }

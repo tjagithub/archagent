@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-use crate::{EndReason, NewSession, Store, StoreError};
+use archagent_core::runtime::{Rollup, ViewSettings};
+
+use crate::{EndReason, NewSession, NewView, Store, StoreError};
 
 fn new(parent: Option<&str>, client: Option<&str>) -> NewSession {
     NewSession {
@@ -73,4 +75,49 @@ fn a_known_client_is_bound_to_its_new_process_and_ends_with_a_reason() {
     assert_eq!(reasons, [Some(EndReason::ProcessExited), Some(EndReason::Request)]);
     let again = s.register(&NewSession { pid: Some(11), pid_start: Some("b".into()), ..new(None, Some("k")) }).unwrap();
     assert_eq!((again.id, again.pid, again.ended, again.end_reason), (id, Some(11), None, None));
+}
+
+fn view(parent: Option<&str>, session: Option<&str>) -> NewView {
+    NewView {
+        worktree: PathBuf::from("/repo"),
+        parent: parent.map(Into::into),
+        session: session.map(Into::into),
+        settings: ViewSettings::default(),
+    }
+}
+
+#[test]
+fn views_nest_and_a_closed_child_rolls_up_into_its_parent() {
+    let s = Store::in_memory().unwrap();
+    let session = s.register(&new(None, None)).unwrap().id;
+    let ids: Vec<String> = [None, Some("v1"), Some("v1"), Some("v1.2"), None]
+        .into_iter()
+        .map(|p| s.open_view(&view(p, p.is_none().then_some(session.as_str()))).unwrap().id)
+        .collect();
+    assert_eq!(ids, ["v1", "v1.1", "v1.2", "v1.2.1", "v2"]);
+    assert_eq!(s.view("v1.2.1").unwrap().session.as_deref(), Some(session.as_str()), "inherited");
+    let chain: Vec<String> = s.chain("v1.2.1").unwrap().into_iter().map(|v| v.id).collect();
+    assert_eq!(chain, ["v1", "v1.2", "v1.2.1"]);
+    assert_eq!(s.open_under("v1.2").unwrap(), ["v1.2.1", "v1.2"]);
+
+    let rollup = Rollup { fails: true, ..Rollup::default() };
+    s.close_view("v1.1", rollup.clone()).unwrap();
+    assert!(matches!(s.close_view("v1.1", Rollup::default()), Err(StoreError::ViewClosed(_))));
+    assert!(matches!(s.open_view(&view(Some("v1.1"), None)), Err(StoreError::ViewClosed(_))));
+    let parent = s.view("v1").unwrap();
+    assert_eq!((parent.children[0].id.as_str(), &parent.children[0].rollup), ("v1.1", &rollup));
+    assert_eq!(s.views(false).unwrap().len(), 4);
+    assert_eq!(s.session_views(&[session]).unwrap(), ["v2", "v1.2.1", "v1.2", "v1"]);
+}
+
+#[test]
+fn a_view_needs_an_open_session_and_its_parent_s_worktree() {
+    let s = Store::in_memory().unwrap();
+    let id = s.register(&new(None, None)).unwrap().id;
+    s.end(&id, EndReason::Request).unwrap();
+    assert!(matches!(s.open_view(&view(None, Some(&id))), Err(StoreError::Ended(_))));
+    assert!(matches!(s.open_view(&view(None, Some("9"))), Err(StoreError::UnknownSession(_))));
+    s.open_view(&view(None, None)).unwrap();
+    let elsewhere = NewView { worktree: PathBuf::from("/other"), ..view(Some("v1"), None) };
+    assert!(matches!(s.open_view(&elsewhere), Err(StoreError::OtherWorktree { .. })));
 }

@@ -1,27 +1,11 @@
 //! `session.*` methods: register, end and list agent sessions (ADR 7).
 
-use std::path::Path;
-
-use archagent_store::{EndReason, NewSession, StoreError};
+use archagent_store::{EndReason, NewSession};
 use serde_json::Value;
 
-use crate::protocol::{
-    ENGINE_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, RegisterParams, RpcError, SessionListParams, SessionParams,
-};
-use crate::rpc::{ok, params, rpc_error};
+use crate::protocol::{ListParams, METHOD_NOT_FOUND, RegisterParams, RpcError, SessionParams};
+use crate::rpc::{ok, params, rpc_error, store_error, worktree};
 use crate::state::State;
-
-fn store_error(e: StoreError) -> RpcError {
-    match e {
-        StoreError::UnknownSession(_) | StoreError::Ended(_) => rpc_error(INVALID_PARAMS, e),
-        _ => rpc_error(ENGINE_ERROR, e),
-    }
-}
-
-fn worktree(state: &State, dir: &Path) -> Result<std::path::PathBuf, RpcError> {
-    let dir = std::fs::canonicalize(dir).map_err(|e| rpc_error(INVALID_PARAMS, format!("{}: {e}", dir.display())))?;
-    state.resolve_root(&dir).map_err(|e| rpc_error(INVALID_PARAMS, e))
-}
 
 pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
     match method {
@@ -37,9 +21,11 @@ pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, Rpc
             ok(session)
         }
         "session.end" => {
-            ok(state.store.end(&params::<SessionParams>(p)?.id, EndReason::Request).map_err(store_error)?)
+            let ended = state.store.end(&params::<SessionParams>(p)?.id, EndReason::Request).map_err(store_error)?;
+            crate::views::abandon(state, &ended);
+            ok(ended)
         }
-        "session.list" => ok(state.store.sessions(params::<SessionListParams>(p)?.all).map_err(store_error)?),
+        "session.list" => ok(state.store.sessions(params::<ListParams>(p)?.all).map_err(store_error)?),
         _ => Err(rpc_error(METHOD_NOT_FOUND, format!("unknown method {method}"))),
     }
 }

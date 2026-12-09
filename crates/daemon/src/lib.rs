@@ -14,6 +14,7 @@ mod rpc;
 mod server;
 mod sessions;
 mod state;
+mod views;
 mod watch;
 
 use std::fs::{File, OpenOptions};

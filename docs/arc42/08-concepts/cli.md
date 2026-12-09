@@ -18,7 +18,7 @@ Grammar: `archagent <noun> <verb> [--param]`.
 | `place` | `suggest` |
 | `baseline` | `record [<rev>]`, `show [<rev>]`, `push [<remote>]`, `fetch [<remote>]` |
 | `module` | `list`, `enable`, `disable`, `explain` |
-| `view` | `open`, `close`, `show <name\|path>`, `tree` |
+| `view` | `open [--name] [--path <glob>]... [--base] [--extent] [--budget] [--raise <module>=<level>]... [--parent] [--session]`, `close [<id>]`, `show <path>`, `tree [--all]` |
 | `snapshot` | `list`, `compare <a> [<b>]` |
 | `commit` | `report <sha>`, `simulate <sha> --onto <ref>` |
 | `lsp`, `mcp` | `serve` |
@@ -51,3 +51,14 @@ accept_trailers = true
 ```
 
 See [ADR 16](../../adr/0016-recorded-findings-in-git-notes-and-reviewed-accepts.md).
+
+## Runtime views
+
+```sh
+export ARCHAGENT_VIEW=$(archagent view open --name billing --path 'src/billing/**' --raise layers=enforce)
+archagent check run          # through the view: its paths, levels, base, extent and budget
+archagent view close         # prints the roll-up; exit 1 when the view fails
+```
+
+A view opened inside another (`ARCHAGENT_VIEW` set, or `--parent`) narrows it. A top-level view belongs to the
+calling agent's session and closes with it. Views need the daemon. See [views.md](views.md).

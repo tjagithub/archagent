@@ -101,7 +101,7 @@ pub fn view(path: &str, rows: &[ViewRow]) -> String {
     out
 }
 
-fn summary(s: &Summary) -> String {
+pub(crate) fn summary(s: &Summary) -> String {
     format!("{} new, {} worsened, {} resolved", s.new, s.worsened, s.resolved)
 }
 
