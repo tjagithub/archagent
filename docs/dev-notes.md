@@ -238,6 +238,10 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - Real findings: a 79-file import cycle in v4 core, an 8-file cycle in v3, core importing locales.
 - Cycle keys use the group's first file. A cycle that grew from 79 to 83 files was reported as 1 resolved and
   1 new, not as worsened.
+- Memory, measured: the binary alone has a 2.9 MB footprint; one cold check of zod (1 MB of TS) peaks at 24 MB.
+  The daemon after three worktree checks has a 65 MB footprint, but only 2.5 MB of it is live heap. 49 MB is
+  freed memory that macOS malloc keeps (96% fragmentation). Every check also reads the full text of both
+  snapshots, even when every blob's facts are cached.
 - Noise: 376 `shadowing` findings, mostly the TS `type X` plus `const X` pair and names that differ only in case
   (`KeyOf` and `keyof`). A new import puts two files in one scope, so one import added two such findings.
 
