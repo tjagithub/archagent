@@ -54,6 +54,10 @@
 
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
 - Imports resolve only relative specifiers. tsconfig `paths` and package `exports` come later.
+  On zod this hid about 280 imports between workspace packages (dev notes, 2026-12-09).
+- A cycle's key is its first file, so a growing cycle reads as resolved plus new, not worsened.
+- `shadowing` flags the TS `type X` plus `const X` pair and names that differ only in case.
+- A warm daemon check is barely faster than a cold one on a 500-file repository.
 - Rust paths: `#[path]` attributes, macro bodies and paths inside inline modules are not followed; a path
   through a `pub use` re-export resolves to the re-exporting file.
 - The blob-ID cache never evicts entries.

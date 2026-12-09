@@ -226,6 +226,21 @@ Read `Nukesor/pueue@main` (0abe603, clone in lib-docs). Ideas worth taking, none
 - Claim IDs are `c<n>` in one store per repository. Claims of ended sessions stay in the table.
 - The user raised a semantic engine for overlap and contexts. Today the facts are tree-sitter imports and defs.
 
+## 2026-12-09: field test on zod (monorepo, three worktrees)
+
+zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales` as layers, other packages may import nothing.
+
+- Speed: a cold `--no-daemon` check took 1.55 s and 40 MB peak. The daemon with three worktrees held 96 MB.
+  A warm daemon check took 1.4 s, so the blob cache saves little here; where the time goes is not measured yet.
+- Worktrees: isolated. A bad import in one worktree showed there 1.7 s after the edit; the others stayed at 0 new.
+- Cross-package imports: about 280 bare imports (`zod/v4`, `zod/v4/core`) resolve to nothing, so they give no
+  layer, cycle or claim edges. Only relative `../zod/src/...` imports gave findings (3).
+- Real findings: a 79-file import cycle in v4 core, an 8-file cycle in v3, core importing locales.
+- Cycle keys use the group's first file. A cycle that grew from 79 to 83 files was reported as 1 resolved and
+  1 new, not as worsened.
+- Noise: 376 `shadowing` findings, mostly the TS `type X` plus `const X` pair and names that differ only in case
+  (`KeyOf` and `keyof`). A new import puts two files in one scope, so one import added two such findings.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
