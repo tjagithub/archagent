@@ -148,7 +148,8 @@ impl Engine {
         Ok(self.repo.snapshot(spec, &is_source)?)
     }
 
-    pub fn analyze(&self, snap: &Snapshot) -> Analysis {
+    /// Facts for every file of `snap`. Text is read only for cache misses and dropped after its parse.
+    pub fn analyze(&self, snap: &Snapshot) -> Result<Analysis> {
         let mut files = BTreeMap::new();
         let mut missing = Vec::new();
         {
@@ -157,18 +158,20 @@ impl Engine {
                 let key = cache_key(path, &file.blob);
                 match cache.get(&key) {
                     Some(facts) => drop(files.insert(path.clone(), facts.clone())),
-                    None => missing.push((path, key, file)),
+                    None => missing.push(path.as_str()),
                 }
             }
         }
-        let parsed: Vec<_> =
-            missing.into_iter().map(|(path, key, file)| (path, key, Arc::new(analyze(path, &file.text)))).collect();
+        let mut parsed = Vec::with_capacity(missing.len());
+        self.repo.contents(snap, &missing, &mut |path, blob, text| {
+            parsed.push((path.to_string(), cache_key(path, blob), Arc::new(analyze(path, text))));
+        })?;
         let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
         for (path, key, facts) in parsed {
             cache.insert(key, facts.clone());
-            files.insert(path.clone(), facts);
+            files.insert(path, facts);
         }
-        Analysis { files }
+        Ok(Analysis { files })
     }
 
     /// Evaluates both snapshots against the current policy and compares the findings. The original side
@@ -182,9 +185,9 @@ impl Engine {
                 label.push_str(" (recorded)");
                 recorded
             }
-            None => evaluate(&self.analyze(&before), &self.policy)?.findings,
+            None => evaluate(&self.analyze(&before)?, &self.policy)?.findings,
         };
-        let new = evaluate(&self.analyze(&after), &self.policy)?;
+        let new = evaluate(&self.analyze(&after)?, &self.policy)?;
         let mut compared = compare(&old, &new.findings);
         let mut notices = new.notices;
         notices.extend(accept::apply(&mut compared, &self.acceptances(base.as_deref(), changed, accept)?));

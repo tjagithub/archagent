@@ -242,11 +242,29 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
   The daemon after three worktree checks has a 65 MB footprint, but only 2.5 MB of it is live heap. 49 MB is
   freed memory that macOS malloc keeps (96% fragmentation). Every check also reads the full text of both
   snapshots, even when every blob's facts are cached.
+- Heap profile (dhat, `--features dhat-heap`): 13 MB live at peak, 149 MB allocated in total over one check.
+  7 MB of the peak is snapshot text: 526 files, 3.5 MB, held twice (base and worktree, the same blobs here)
+  for the whole check. About 4 MB is the oxc arena of the file being parsed. The facts are about 1 MB.
+  A fresh oxc arena per file causes most of the 149 MB of churn; `cat-file --batch` output is read into one
+  growing buffer before it is split. JSON output does not change the peak (24 MB with 0 or 466 KB of JSON).
 - Noise: 376 `shadowing` findings, mostly the TS `type X` plus `const X` pair and names that differ only in case
   (`KeyOf` and `keyof`). A new import puts two files in one scope, so one import added two such findings.
+
+## 2026-12-09: snapshots without text, one parse arena per thread
+
+- A snapshot now holds paths and blob IDs only. `Repo::contents` streams the text of cache misses one file at a
+  time (one `cat-file --batch` with one reused buffer, or a worktree read), and the text is dropped after its parse.
+  A worktree file is hashed again when read, so a file edited mid-check is cached under its new blob, never the old.
+- lang-ts parses in a thread-local oxc arena, reset after each file and freed before cccc parses.
+- zod at 9758cb6, same config, before and after (debug builds): dhat peak 13.6 MB to 6.6 MB, total allocated
+  156 MB to 101 MB. `--no-daemon` check: footprint 25.3 MB to 13.5 MB, 1.44 s to 0.89 s. Daemon after one check
+  in each of three worktrees: 84 MB to 35 MB. Findings were the same (539 groups, `--extent global` JSON equal).
+- `cccc_es::analyze_source` parses each file a second time in its own new arena. It has no entry point that takes
+  a parsed program, so that churn stays until cccc-es gets one.
 
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
   `head`/`tail`/`rg`. Commit with `jouet commit <paths> --message`.
 - In the REPL, do not name a variable `log`: it shadows the logging helper.
+- A guardrail refuses any `--force` flag (`git worktree remove --force` too). Restore the files, then remove.

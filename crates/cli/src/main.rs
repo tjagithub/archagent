@@ -32,7 +32,13 @@ use serde_json::json;
 const USAGE_SPEC: &str = include_str!("../archagent.usage.kdl");
 
 /// Exit codes: 0 ok, 1 the check fails, 2 usage or configuration error, 3 no daemon (`daemon status`).
+#[cfg(feature = "dhat-heap")]
+#[global_allocator]
+static ALLOC: dhat::Alloc = dhat::Alloc;
+
 fn main() -> ExitCode {
+    #[cfg(feature = "dhat-heap")]
+    let _profiler = dhat::Profiler::new_heap();
     let cli = Cli::parse();
     match run(cli) {
         Ok(code) => code,

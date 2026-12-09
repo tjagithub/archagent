@@ -61,6 +61,8 @@
 - Rust paths: `#[path]` attributes, macro bodies and paths inside inline modules are not followed; a path
   through a `pub use` re-export resolves to the re-exporting file.
 - The blob-ID cache never evicts entries.
+- The daemon keeps memory macOS malloc has freed (35 MB footprint after three zod worktrees; little is live heap).
+- cccc-es parses each TS file a second time in its own arena; it needs an entry point that takes a parsed program.
 - Recursive watches are cheap with FSEvents. With inotify they cost one watch per directory, including ignored ones.
 - Staged changes and new commits do not trigger a recheck; only worktree files do.
 

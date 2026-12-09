@@ -1,12 +1,11 @@
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::Arc;
 
 use sha1::{Digest, Sha1};
 
-use crate::{File, Result, Snapshot, SnapshotError};
+use crate::{File, Result, Snapshot, SnapshotError, Source};
 
 pub fn run(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
     let out = Command::new("git").arg("-C").arg(dir).args(args).output()?;
@@ -43,7 +42,7 @@ pub fn tree(root: &Path, sha: &str, keep: &dyn Fn(&str) -> bool) -> Result<Snaps
             entries.push((path.to_string(), oid.to_string()));
         }
     }
-    from_objects(root, entries)
+    from_objects(entries)
 }
 
 pub fn staged(root: &Path, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
@@ -58,7 +57,7 @@ pub fn staged(root: &Path, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
             entries.push((path.to_string(), oid.to_string()));
         }
     }
-    let mut snap = from_objects(root, entries)?;
+    let mut snap = from_objects(entries)?;
     snap.label = "staged".into();
     Ok(snap)
 }
@@ -71,15 +70,29 @@ pub fn worktree(root: &Path, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
             continue;
         }
         let Ok(bytes) = std::fs::read(root.join(&path)) else { continue };
-        let blob = blob_id(&bytes);
-        let text: Arc<str> = String::from_utf8_lossy(&bytes).into();
-        files.insert(path, File { blob, text });
+        files.insert(path, File { blob: blob_id(&bytes) });
     }
-    Ok(Snapshot { label: "worktree".into(), files })
+    Ok(Snapshot { label: "worktree".into(), files, source: Source::Worktree })
 }
 
-/// Reads blob contents in one `git cat-file --batch` process.
-fn from_objects(root: &Path, entries: Vec<(String, String)>) -> Result<Snapshot> {
+pub fn read_files(root: &Path, paths: &[&str], each: &mut dyn FnMut(&str, &str, &str)) -> Result<()> {
+    for path in paths {
+        let Ok(bytes) = std::fs::read(root.join(path)) else { continue };
+        each(path, &blob_id(&bytes), &String::from_utf8_lossy(&bytes));
+    }
+    Ok(())
+}
+
+fn from_objects(entries: Vec<(String, String)>) -> Result<Snapshot> {
+    let files = entries.into_iter().map(|(path, blob)| (path, File { blob })).collect();
+    Ok(Snapshot { label: String::new(), files, source: Source::Objects })
+}
+
+/// Streams blob contents through one `git cat-file --batch` process, reusing one buffer.
+pub fn cat_blobs(root: &Path, blobs: Vec<(&str, &str)>, each: &mut dyn FnMut(&str, &str, &str)) -> Result<()> {
+    if blobs.is_empty() {
+        return Ok(());
+    }
     let mut child = Command::new("git")
         .arg("-C")
         .arg(root)
@@ -87,31 +100,38 @@ fn from_objects(root: &Path, entries: Vec<(String, String)>) -> Result<Snapshot>
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;
-    let input: String = entries.iter().map(|(_, oid)| format!("{oid}\n")).collect();
+    let input: String = blobs.iter().map(|(_, oid)| format!("{oid}\n")).collect();
     let mut stdin = child.stdin.take().expect("piped stdin");
     let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
-    let mut buf = Vec::new();
-    child.stdout.take().expect("piped stdout").read_to_end(&mut buf)?;
-    writer.join().expect("writer thread")?;
+    let mut out = BufReader::new(child.stdout.take().expect("piped stdout"));
+    let read = read_batch(&mut out, &blobs, each);
+    if read.is_err() {
+        let _ = child.kill();
+    }
+    drop(out);
+    let wrote = writer.join().expect("writer thread");
     child.wait()?;
+    read?;
+    Ok(wrote?)
+}
 
-    let mut files = BTreeMap::new();
-    let mut pos = 0;
-    for (path, oid) in entries {
-        let header_end = buf[pos..].iter().position(|b| *b == b'\n').map(|i| pos + i);
-        let Some(header_end) = header_end else { break };
-        let header = String::from_utf8_lossy(&buf[pos..header_end]).to_string();
-        let size: usize = header.rsplit(' ').next().and_then(|s| s.parse().ok()).unwrap_or(0);
-        let start = header_end + 1;
-        if header.ends_with("missing") {
-            pos = start;
+fn read_batch(out: &mut impl BufRead, blobs: &[(&str, &str)], each: &mut dyn FnMut(&str, &str, &str)) -> Result<()> {
+    let (mut header, mut buf) = (String::new(), Vec::new());
+    for (path, oid) in blobs {
+        header.clear();
+        if out.read_line(&mut header)? == 0 {
+            break;
+        }
+        let header = header.trim_end();
+        if header.ends_with(" missing") {
             continue;
         }
-        let text: Arc<str> = String::from_utf8_lossy(&buf[start..start + size]).into();
-        files.insert(path, File { blob: oid, text });
-        pos = start + size + 1;
+        let size: usize = header.rsplit(' ').next().and_then(|s| s.parse().ok()).unwrap_or(0);
+        buf.resize(size + 1, 0);
+        out.read_exact(&mut buf)?;
+        each(path, oid, &String::from_utf8_lossy(&buf[..size]));
     }
-    Ok(Snapshot { label: String::new(), files })
+    Ok(())
 }
 
 #[cfg(test)]

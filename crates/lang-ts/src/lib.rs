@@ -1,6 +1,7 @@
 //! TypeScript and JavaScript facts: imports, top-level definitions and complexity.
 //! Parsing uses oxc. Complexity uses cccc-es, which shares the same parser.
 
+use std::cell::RefCell;
 use std::path::Path;
 
 use archagent_core::facts::{Def, DefKind, FileFacts, FnMetric, Import};
@@ -121,19 +122,32 @@ impl Collector<'_> {
     }
 }
 
-pub fn analyze(path: &str, src: &str) -> FileFacts {
-    let allocator = Allocator::default();
+thread_local! {
+    /// One parse arena per thread, reset after each file instead of allocated anew.
+    static ARENA: RefCell<Allocator> = RefCell::new(Allocator::default());
+}
+
+fn collect(allocator: &Allocator, path: &str, src: &str) -> FileFacts {
     let source_type = SourceType::from_path(path).unwrap_or_default();
-    let ret = Parser::new(&allocator, src, source_type).parse();
+    let ret = Parser::new(allocator, src, source_type).parse();
     let mut c = Collector { src, lines: Lines::new(src), facts: FileFacts::default() };
     for stmt in &ret.program.body {
         c.statement(stmt);
     }
     c.facts.parse_errors = ret.diagnostics.iter().map(|e| e.to_string()).collect();
+    c.facts
+}
 
+pub fn analyze(path: &str, src: &str) -> FileFacts {
+    let mut facts = ARENA.with_borrow_mut(|arena| {
+        let facts = collect(arena, path, src);
+        arena.reset();
+        facts
+    });
+    // cccc parses again in its own arena; ours is reset by then.
     let report = cccc_es::analyze_source(Path::new(path), src);
     cccc_core::report::for_each_function(&report.functions, &mut |f| {
-        c.facts.functions.push(FnMetric {
+        facts.functions.push(FnMetric {
             name: f.name.clone(),
             kind: f.kind.clone(),
             line: f.line,
@@ -141,7 +155,7 @@ pub fn analyze(path: &str, src: &str) -> FileFacts {
             cyclomatic: f.cyclomatic,
         });
     });
-    c.facts
+    facts
 }
 
 #[cfg(test)]

@@ -6,12 +6,10 @@ mod notes;
 mod range;
 mod worktrees;
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-
 pub use notes::NOTES_REF;
 pub use range::{Spec, parse_range};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 pub use worktrees::Worktree;
 
 #[derive(Debug, thiserror::Error)]
@@ -30,13 +28,22 @@ pub type Result<T> = std::result::Result<T, SnapshotError>;
 pub struct File {
     /// Git blob ID (hex SHA-1 of the blob object).
     pub blob: String,
-    pub text: Arc<str>,
 }
 
+/// Where a snapshot's file text comes from.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Source {
+    #[default]
+    Objects,
+    Worktree,
+}
+
+/// Paths and blob IDs only; `Repo::contents` streams the text of the files a caller needs.
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
     pub label: String,
     pub files: BTreeMap<String, File>,
+    pub source: Source,
 }
 
 impl Snapshot {
@@ -92,6 +99,18 @@ impl Repo {
                 }
                 None => Ok(Snapshot { label: format!("{} (empty)", spec.name()), ..Default::default() }),
             },
+        }
+    }
+
+    /// Calls `each(path, blob, text)` for `paths` of `snap`, one file at a time. Worktree files are read
+    /// again, so `blob` is the ID of the text read and can differ from the snapshot's if the file changed.
+    pub fn contents(&self, snap: &Snapshot, paths: &[&str], each: &mut dyn FnMut(&str, &str, &str)) -> Result<()> {
+        match snap.source {
+            Source::Worktree => git::read_files(&self.root, paths, each),
+            Source::Objects => {
+                let blobs = paths.iter().filter_map(|p| snap.files.get(*p).map(|f| (*p, f.blob.as_str())));
+                git::cat_blobs(&self.root, blobs.collect(), each)
+            }
         }
     }
 

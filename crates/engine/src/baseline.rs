@@ -91,7 +91,7 @@ impl Engine {
     pub fn record(&self, rev: &str) -> Result<Recorded> {
         let spec = Spec::Rev(rev.into());
         let commit = self.commit(&spec)?;
-        let mut findings = evaluate(&self.analyze(&self.snapshot(&spec)?), &self.policy)?.findings;
+        let mut findings = evaluate(&self.analyze(&self.snapshot(&spec)?)?, &self.policy)?.findings;
         let mut keys = BTreeSet::new();
         findings.retain(|f| keys.insert(f.key.clone()));
         let tool = tool_id();

@@ -12,9 +12,14 @@ archagent-daemon = { version = "0.1.0", path = "../daemon" }
 archagent-engine = { version = "0.1.0", path = "../engine" }
 archagent-snapshot = { version = "0.1.0", path = "../snapshot" }
 clap = { version = "4.6.10", features = ["derive", "env"] }
+dhat = { version = "0.3.3", optional = true }
 serde = "1.0.229"
 serde_json = "1.0.157"
 
 [dev-dependencies]
 archunit = "0.0.4"
 usage-lib = { version = "5.1.0", default-features = false, features = ["clap"] }
+
+[features]
+# Heap profile to dhat-heap.json in the current directory.
+dhat-heap = ["dep:dhat"]
