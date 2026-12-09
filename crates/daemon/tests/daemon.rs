@@ -7,7 +7,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use archagent_core::delivery::Extent;
-use archagent_daemon::protocol::{CheckParams, Event, WatchParams, WorktreeState};
+use archagent_daemon::protocol::{CheckParams, Event, Notice, WatchParams, WorktreeState};
 use archagent_daemon::{Client, DaemonError, Options, build_id, serve, socket_path};
 use archagent_engine::CheckOutput;
 use serde_json::{Value, json};
@@ -37,6 +37,13 @@ fn wait_for<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
         thread::sleep(Duration::from_millis(50));
     }
     panic!("timed out waiting for {what}");
+}
+
+fn findings(n: Notice) -> Option<Event> {
+    match n {
+        Notice::FindingsChanged(e) => Some(e),
+        Notice::ViewClosed(_) => None,
+    }
 }
 
 const CONFIG: &str = r#"
@@ -87,7 +94,7 @@ fn serves_checks_pushes_events_and_tracks_worktrees() {
 
     let (tx, rx) = mpsc::channel::<Event>();
     let watcher = Client::for_dir(d).unwrap();
-    thread::spawn(move || watcher.watch(&WatchParams::default(), |e| tx.send(e).is_ok()));
+    thread::spawn(move || watcher.watch(&WatchParams::default(), |n| findings(n).is_none_or(|e| tx.send(e).is_ok())));
     wait_for("the first check", || client.status().ok()?.worktrees[0].summary.clone());
     wait_for("the subscriber", || (client.status().ok()?.subscribers == 1).then_some(()));
 
@@ -103,7 +110,7 @@ fn serves_checks_pushes_events_and_tracks_worktrees() {
     let (tx, rx) = mpsc::channel::<Event>();
     let late = Client::for_dir(d).unwrap();
     let since = WatchParams { since: Some(event.seq - 2), ..WatchParams::default() };
-    thread::spawn(move || late.watch(&since, |e| tx.send(e).is_ok()));
+    thread::spawn(move || late.watch(&since, |n| findings(n).is_none_or(|e| tx.send(e).is_ok())));
     let replayed: Vec<_> =
         (0..2).map(|_| rx.recv_timeout(Duration::from_secs(15)).expect("a replayed event")).collect();
     let seqs: Vec<_> = replayed.iter().map(|e| (e.seq, e.fails, e.missed)).collect();

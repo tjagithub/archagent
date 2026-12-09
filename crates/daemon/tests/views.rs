@@ -7,7 +7,9 @@ use std::time::{Duration, Instant};
 
 use archagent_core::Level;
 use archagent_core::runtime::ViewSettings;
-use archagent_daemon::protocol::{CheckParams, RegisterParams, Session, View, ViewIdParams, ViewOpenParams};
+use archagent_daemon::protocol::{
+    CheckParams, Notice, RegisterParams, Session, View, ViewIdParams, ViewOpenParams, WatchParams,
+};
 use archagent_daemon::{Client, Options, serve};
 use archagent_engine::CheckOutput;
 use serde_json::{Value, json};
@@ -125,6 +127,18 @@ fn views_narrow_raise_nest_and_roll_up() {
         .find(|v| v.id == v2.id)
         .unwrap();
     assert_eq!(v2.rollup.unwrap().error.as_deref(), Some("its session ended"));
+
+    let (tx, rx) = std::sync::mpsc::channel();
+    let watcher = Client::for_dir(d).unwrap();
+    let all = WatchParams { since: Some(0), ..WatchParams::default() };
+    thread::spawn(move || {
+        watcher.watch(&all, |n| match n {
+            Notice::ViewClosed(v) => tx.send(v.view.id).is_ok(),
+            Notice::FindingsChanged(_) => true,
+        })
+    });
+    let ids: Vec<String> = (0..3).map(|_| rx.recv_timeout(Duration::from_secs(15)).unwrap()).collect();
+    assert_eq!(ids, ["v1.1", "v1", "v2"], "view.closed for each close, replayed from the log");
 
     let _: Value = client.call("daemon.stop", &json!({})).unwrap();
     server.join().unwrap().unwrap();

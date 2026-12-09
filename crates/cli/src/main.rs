@@ -191,7 +191,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 let text = if json {
                     serde_json::to_string(&event).map(|s| s + "\n").unwrap_or_default()
                 } else {
-                    render::event(&event)
+                    render::notice(&event)
                 };
                 stdout.write_all(text.as_bytes()).and_then(|()| stdout.flush()).is_ok()
             })?;

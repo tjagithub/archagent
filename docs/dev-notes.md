@@ -323,6 +323,15 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - 1027 appends to a file store take about 10 s in a test (one fsync each). Fine for events, which come per recheck.
 - `state.rs` passed 300 lines; `status()` moved to `state/status.rs`.
 
+## 2026-12-09: milestone 3 step 5, notification names
+
+- Pushed methods are now `findings.changed` and `view.closed`, as the docs said; the old `event` method is gone.
+  `Notice` is a serde enum tagged `method`/`params`, so the log and the wire use the same shape.
+- `view.closed` carries the closed view with its roll-up, for `view close` and for views closed with their session.
+- Clients skip unknown methods, so a newer daemon can add notices. Log entries from the step 4 build (bare events)
+  no longer parse and are skipped in a replay.
+- The archunit test caught render ↔ views when `render` reused `views::rollup`; `rollup` moved to `render.rs`.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

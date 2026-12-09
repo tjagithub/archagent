@@ -1,8 +1,9 @@
 use std::fmt::Write;
 
 use archagent_core::delivery::Summary;
+use archagent_core::runtime::Rollup;
 use archagent_core::{Compared, Status};
-use archagent_daemon::protocol::{EndReason, Event, Session, Status as DaemonStatus, WorktreeState};
+use archagent_daemon::protocol::{EndReason, Event, Notice, Session, Status as DaemonStatus, WorktreeState};
 use archagent_engine::{CheckOutput, ModuleInfo, Recorded, ViewRow};
 
 fn number(v: f64) -> String {
@@ -174,7 +175,31 @@ pub fn status(s: &DaemonStatus) -> String {
     out
 }
 
-pub fn event(e: &Event) -> String {
+pub fn notice(n: &Notice) -> String {
+    match n {
+        Notice::FindingsChanged(e) => event(e),
+        Notice::ViewClosed(v) => {
+            let rollup = v.view.rollup.as_ref().map(rollup).unwrap_or_default();
+            let mut out = format!("#{} {}: view {} closed: {rollup}\n", v.seq, v.view.worktree.display(), v.view.id);
+            if v.missed > 0 {
+                let _ = writeln!(out, "! {} earlier events missed: archagent check run", v.missed);
+            }
+            out
+        }
+    }
+}
+
+pub(crate) fn rollup(r: &Rollup) -> String {
+    if let Some(e) = &r.error {
+        return format!("not checked: {e}");
+    }
+    let modules: Vec<String> = r.modules.iter().map(|(m, n)| format!("{m} {n}")).collect();
+    let fails = if r.fails { ", fails" } else { "" };
+    let by = if modules.is_empty() { String::new() } else { format!(" ({})", modules.join(", ")) };
+    format!("{}{fails}{by}", summary(&r.summary))
+}
+
+fn event(e: &Event) -> String {
     let branch = e.branch.as_deref().unwrap_or("detached");
     let fail = if e.fails { "  FAIL" } else { "" };
     let mut out = format!("#{} {} ({branch}): {}{fail}\n", e.seq, e.worktree.display(), summary(&e.summary));

@@ -49,7 +49,8 @@ jdx's mbx. `daemon status` shows the permits held. `module.list` and `view.show`
 
 ## Event log
 
-Each event is logged in the store (`events` table) before it is queued, and carries its sequence number as `seq`
+Two notifications are pushed: `findings.changed` when a worktree's findings change, and `view.closed` with the
+roll-up when a view closes (by `view close` or with its session). Each is logged in the store (`events` table) before it is queued, and carries its sequence number as `seq`
 (`#N` in text output). The numbers survive daemon restarts. `events watch --since N` replays the logged events
 after N for its worktree (or all, with `--all`), then goes on live. Logging and queueing, and replay and
 subscribing, hold the same lock, so a watcher gets no event twice and none is lost between replay and live.

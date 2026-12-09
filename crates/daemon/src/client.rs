@@ -11,7 +11,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::protocol::{Event, Message, Response, Status, WatchParams};
+use crate::protocol::{Message, Notice, Response, Status, WatchParams};
 use crate::{build_id, socket_path};
 
 const START_TIMEOUT: Duration = Duration::from_secs(5);
@@ -155,8 +155,8 @@ impl Client {
         self.call("daemon.status", &json!({}))
     }
 
-    /// Streams events until `on` returns false or the daemon goes away.
-    pub fn watch(mut self, params: &WatchParams, mut on: impl FnMut(Event) -> bool) -> Result<(), ClientError> {
+    /// Streams notices until `on` returns false or the daemon goes away. Unknown methods are skipped.
+    pub fn watch(mut self, params: &WatchParams, mut on: impl FnMut(Notice) -> bool) -> Result<(), ClientError> {
         let id = self.send("events.watch", serde_json::to_value(params)?)?;
         self.response(id)?;
         loop {
@@ -166,7 +166,10 @@ impl Client {
                 Err(e) => return Err(e),
             };
             let Ok(msg) = serde_json::from_str::<Message>(&line) else { continue };
-            if msg.method == "event" && !on(serde_json::from_value(msg.params)?) {
+            let tagged = json!({ "method": msg.method, "params": msg.params });
+            if let Ok(notice) = serde_json::from_value::<Notice>(tagged)
+                && !on(notice)
+            {
                 return Ok(());
             }
         }

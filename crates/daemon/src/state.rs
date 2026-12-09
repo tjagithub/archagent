@@ -20,7 +20,7 @@ use crate::agent::Agents;
 use crate::lock;
 use crate::options::Options;
 use crate::outbox::Subscribers;
-use crate::protocol::{Event, WorktreeState};
+use crate::protocol::{Event, Notice, WorktreeState};
 
 mod status;
 
@@ -261,7 +261,7 @@ impl State {
             summary: sel.summary,
             fails: sel.fails,
         };
-        self.subscribers.publish(&self.store, event, budget);
+        self.subscribers.publish(&self.store, Notice::FindingsChanged(event), budget);
     }
 
     pub fn worktree_states(&self) -> Vec<WorktreeState> {

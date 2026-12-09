@@ -4,13 +4,14 @@ use std::fmt::Write;
 use std::path::Path;
 use std::process::ExitCode;
 
-use archagent_core::runtime::{Rollup, ViewSettings};
+use archagent_core::runtime::ViewSettings;
 use archagent_daemon::Client;
 use archagent_daemon::agent::Agent;
 use archagent_daemon::protocol::{ListParams, Session, View, ViewIdParams, ViewOpenParams};
 
+use crate::render::rollup;
 use crate::verbs::{OpenArgs, ViewVerb};
-use crate::{print, register_params, render};
+use crate::{print, register_params};
 
 pub(crate) fn view(dir: &Path, verb: ViewVerb, json: bool) -> anyhow::Result<ExitCode> {
     let mut client = Client::ensure(dir, &std::env::current_exe()?)?;
@@ -66,16 +67,6 @@ fn open_params(dir: &Path, client: &mut Client, a: OpenArgs) -> anyhow::Result<V
         raise: a.raise.into_iter().collect(),
     };
     Ok(ViewOpenParams { dir: dir.to_path_buf(), parent, session, settings })
-}
-
-fn rollup(r: &Rollup) -> String {
-    if let Some(e) = &r.error {
-        return format!("not checked: {e}");
-    }
-    let modules: Vec<String> = r.modules.iter().map(|(m, n)| format!("{m} {n}")).collect();
-    let fails = if r.fails { ", fails" } else { "" };
-    let by = if modules.is_empty() { String::new() } else { format!(" ({})", modules.join(", ")) };
-    format!("{}{fails}{by}", render::summary(&r.summary))
 }
 
 fn closed_line(v: &View) -> String {
