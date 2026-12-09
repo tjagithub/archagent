@@ -34,6 +34,34 @@ fn layer_of<'a, 'c>(layers: &'a [Layer<'c>], path: &str) -> Option<&'a Layer<'c>
         .map(|(_, l)| l)
 }
 
+/// The key target, message and fix when `path` in layer `from` may not import `target`.
+fn violation(layers: &[Layer], from: &Layer, path: &str, target: &Target) -> Option<(String, String, String)> {
+    let name = &from.config.name;
+    match target {
+        Target::File(t) => {
+            let to_name = &layer_of(layers, t)?.config.name;
+            if to_name == name || from.config.may_import.contains(to_name) {
+                return None;
+            }
+            let allowed = std::iter::once(name.as_str())
+                .chain(from.config.may_import.iter().map(String::as_str))
+                .collect::<Vec<_>>()
+                .join(", ");
+            Some((
+                t.clone(),
+                format!("{path} ({name}) imports {t} ({to_name}). Layer {name} may import only: {allowed}"),
+                format!("Depend on an interface owned by {name} and implement it in {to_name}."),
+            ))
+        }
+        Target::Package(pkg) if from.deny.iter().any(|m| m.is_match(pkg)) => Some((
+            format!("package:{pkg}"),
+            format!("{path} ({name}) imports package {pkg}, which layer {name} must not use"),
+            format!("Move the {pkg} code to an outer layer behind an interface owned by {name}."),
+        )),
+        Target::Package(_) | Target::Unresolved => None,
+    }
+}
+
 pub fn check(graph: &Graph, policy: &Policy) -> Result<Vec<Finding>, ConfigError> {
     let layers = policy.config.layers.iter().map(compile).collect::<Result<Vec<_>, _>>()?;
     if layers.is_empty() {
@@ -46,37 +74,8 @@ pub fn check(graph: &Graph, policy: &Policy) -> Result<Vec<Finding>, ConfigError
         if eff.level == Level::Off {
             continue;
         }
-        let name = &from.config.name;
         for (target, line) in edges {
-            let (key_target, message, fix) = match target {
-                Target::File(t) => {
-                    let Some(to) = layer_of(&layers, t) else { continue };
-                    let to_name = &to.config.name;
-                    if to_name == name || from.config.may_import.contains(to_name) {
-                        continue;
-                    }
-                    let allowed = std::iter::once(name.as_str())
-                        .chain(from.config.may_import.iter().map(String::as_str))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    (
-                        t.clone(),
-                        format!("{path} ({name}) imports {t} ({to_name}). Layer {name} may import only: {allowed}"),
-                        format!("Depend on an interface owned by {name} and implement it in {to_name}."),
-                    )
-                }
-                Target::Package(pkg) => {
-                    if !from.deny.iter().any(|m| m.is_match(pkg)) {
-                        continue;
-                    }
-                    (
-                        format!("package:{pkg}"),
-                        format!("{path} ({name}) imports package {pkg}, which layer {name} must not use"),
-                        format!("Move the {pkg} code to an outer layer behind an interface owned by {name}."),
-                    )
-                }
-                Target::Unresolved => continue,
-            };
+            let Some((key_target, message, fix)) = violation(&layers, from, path, target) else { continue };
             out.push(Finding {
                 module: MODULE.into(),
                 key: format!("{MODULE}:{path}:{key_target}"),

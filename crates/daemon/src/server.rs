@@ -126,46 +126,55 @@ fn connection(state: &Arc<State>, stream: UnixStream) {
     let mut subscription = None;
     for line in BufReader::new(read).lines() {
         let Ok(line) = line else { break };
-        if line.trim().is_empty() {
-            continue;
-        }
-        state.touch();
-        let msg: Message = match serde_json::from_str(&line) {
-            Ok(m) => m,
-            Err(e) => {
-                reply(&mut out, Value::Null, Err(rpc_error(PARSE_ERROR, e)));
-                continue;
-            }
-        };
-        let id = msg.id.clone().unwrap_or(Value::Null);
-        if msg.method == "events.watch" {
-            let params: Result<WatchParams, _> = params(msg.params);
-            let root = params.as_ref().ok().and_then(|p| p.dir.as_deref()).map(|d| state.resolve_root(d));
-            let result = match (params, root.transpose()) {
-                (Ok(p), Ok(root)) => Ok((p, root)),
-                (Err(e), _) => Err(e),
-                (_, Err(e)) => Err(rpc_error(ENGINE_ERROR, e)),
-            };
-            let ok = result.as_ref().map(|_| Value::Bool(true)).map_err(Clone::clone);
-            if !reply(&mut out, id, ok) {
-                break;
-            }
-            if let (Ok((p, root)), Ok(stream)) = (result, out.try_clone()) {
-                subscription = Some(state.subscribers.add(stream, root, p.budget));
-            }
-            continue;
-        }
-        let result = dispatch(state, &msg.method, msg.params);
-        if msg.id.is_some() && !reply(&mut out, id, result) {
+        if !line.trim().is_empty() && !message(state, &mut out, &line, &mut subscription) {
             break;
-        }
-        if msg.method == "daemon.stop" {
-            state.stop();
         }
     }
     if let Some(id) = subscription {
         state.subscribers.remove(id);
     }
+}
+
+/// Answers one request line. `false` when the connection is gone.
+fn message(state: &Arc<State>, out: &mut UnixStream, line: &str, subscription: &mut Option<u64>) -> bool {
+    state.touch();
+    let msg: Message = match serde_json::from_str(line) {
+        Ok(m) => m,
+        Err(e) => {
+            reply(out, Value::Null, Err(rpc_error(PARSE_ERROR, e)));
+            return true;
+        }
+    };
+    if msg.method == "events.watch" {
+        return subscribe(state, out, msg, subscription);
+    }
+    let id = msg.id.clone().unwrap_or(Value::Null);
+    let result = dispatch(state, &msg.method, msg.params);
+    if msg.id.is_some() && !reply(out, id, result) {
+        return false;
+    }
+    if msg.method == "daemon.stop" {
+        state.stop();
+    }
+    true
+}
+
+/// `events.watch`: replies, then this connection receives events.
+fn subscribe(state: &State, out: &mut UnixStream, msg: Message, subscription: &mut Option<u64>) -> bool {
+    let watch = |raw| -> Result<(WatchParams, Option<PathBuf>), RpcError> {
+        let p: WatchParams = params(raw)?;
+        let root = p.dir.as_deref().map(|d| state.resolve_root(d)).transpose();
+        Ok((p, root.map_err(|e| rpc_error(ENGINE_ERROR, e))?))
+    };
+    let result = watch(msg.params);
+    let ok = result.as_ref().map(|_| Value::Bool(true)).map_err(Clone::clone);
+    if !reply(out, msg.id.unwrap_or(Value::Null), ok) {
+        return false;
+    }
+    if let (Ok((p, root)), Ok(stream)) = (result, out.try_clone()) {
+        *subscription = Some(state.subscribers.add(stream, root, p.budget));
+    }
+    true
 }
 
 fn engine_for(state: &State, dir: &Path) -> Result<Arc<Engine>, RpcError> {

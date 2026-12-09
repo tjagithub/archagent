@@ -142,22 +142,26 @@ pub fn check(analysis: &Analysis, graph: &Graph, policy: &Policy) -> (Vec<Findin
             notices.push(Notice { module, message });
             continue;
         };
-        let mut buckets: BTreeMap<String, Vec<DefRef>> = BTreeMap::new();
-        for d in &defs {
-            if let Some(k) = key_of(*d, block) {
-                buckets.entry(k).or_default().push(*d);
-            }
-        }
-        for bucket in buckets.values() {
+        for bucket in buckets(&defs, block).values() {
             for (i, a) in bucket.iter().enumerate() {
-                for b in &bucket[i + 1..] {
-                    if matches(&sig, *a, *b, graph) {
-                        let (a, b) = orient(*a, *b, graph);
-                        findings.extend(finding(&sig, a, b, policy));
-                    }
-                }
+                let pairs = bucket[i + 1..].iter().filter(|b| matches(&sig, *a, **b, graph));
+                findings.extend(pairs.flat_map(|b| {
+                    let (a, b) = orient(*a, *b, graph);
+                    finding(&sig, a, b, policy)
+                }));
             }
         }
     }
     (findings, notices)
+}
+
+/// Definitions grouped by their value on the blocking axis; only defs in one group are compared.
+fn buckets<'a>(defs: &[DefRef<'a>], block: &str) -> BTreeMap<String, Vec<DefRef<'a>>> {
+    let mut buckets: BTreeMap<String, Vec<DefRef>> = BTreeMap::new();
+    for d in defs {
+        if let Some(k) = key_of(*d, block) {
+            buckets.entry(k).or_default().push(*d);
+        }
+    }
+    buckets
 }

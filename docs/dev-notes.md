@@ -192,6 +192,11 @@ Read `Nukesor/pueue@main` (0abe603, clone in lib-docs). Ideas worth taking, none
 - The test also needs an `effect` for every visible leaf command, so a new verb must say whether it writes.
 - The REPL shell capture trims the final newline; compare outputs with `cmp`, not string equality.
 
+## 2026-12-09: self-check clean
+
+- Split the 3 functions over the complexity budget: `server::connection` (message, subscribe), `layers::check`
+  (violation) and `signatures::check` (buckets). The self-check now reports 0 findings.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
