@@ -58,6 +58,35 @@ pub(crate) enum Noun {
         #[command(subcommand)]
         verb: WorktreeVerb,
     },
+    /// Record findings per commit in git notes (refs/notes/archagent) and share them.
+    Baseline {
+        #[command(subcommand)]
+        verb: BaselineVerb,
+    },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum BaselineVerb {
+    /// Evaluate a commit and record its findings in its note. Checks against that commit then reuse them.
+    Record {
+        #[arg(default_value = "HEAD")]
+        rev: String,
+    },
+    /// Show the findings recorded on a commit.
+    Show {
+        #[arg(default_value = "HEAD")]
+        rev: String,
+    },
+    /// Push the notes without force; a rejected push fetches, merges and retries.
+    Push {
+        #[arg(default_value = "origin")]
+        remote: String,
+    },
+    /// Fetch the remote's notes and merge them into the local ones.
+    Fetch {
+        #[arg(default_value = "origin")]
+        remote: String,
+    },
 }
 
 #[derive(Subcommand)]
@@ -108,6 +137,9 @@ pub(crate) struct RunArgs {
     pub budget: Option<usize>,
     #[arg(long, default_value_t = 1)]
     pub page: usize,
+    /// Accept one new or worse finding by its key (repeatable). It is shown as accepted and does not fail.
+    #[arg(long = "accept", value_name = "KEY")]
+    pub accept: Vec<String>,
 }
 
 #[derive(Clone, Copy, ValueEnum)]

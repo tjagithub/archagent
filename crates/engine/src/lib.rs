@@ -1,10 +1,13 @@
 //! The engine: snapshots in, compared findings out. The CLI runs it in-process; the daemon keeps it warm.
 
+mod accept;
+mod baseline;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use archagent_core::config::ConfigError;
+use archagent_core::config::{ConfigError, FILE_NAME};
 use archagent_core::delivery::{self, Extent, Selection};
 use archagent_core::facts::FileFacts;
 use archagent_core::finding::compare;
@@ -25,7 +28,9 @@ fn analyze(path: &str, src: &str) -> FileFacts {
         archagent_lang_ts::analyze(path, src)
     }
 }
+pub use accept::TRAILER;
 pub use archagent_rules::{ModuleInfo, Notice};
+pub use baseline::{Recorded, tool_id};
 
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
@@ -45,6 +50,8 @@ pub type Cache = Arc<Mutex<HashMap<String, Arc<FileFacts>>>>;
 pub struct Engine {
     pub repo: Repo,
     pub policy: Policy,
+    /// Hash of `archagent.toml`, to match recorded findings.
+    policy_id: String,
     cache: Cache,
 }
 
@@ -112,7 +119,8 @@ impl Engine {
         let mut repo = Repo::discover(dir, "main")?;
         let config = Config::load(&repo.root)?;
         repo.target = config.repo.target.clone();
-        Ok(Self { repo, policy: Policy::new(config)?, cache })
+        let policy_id = baseline::policy_id(&std::fs::read(repo.root.join(FILE_NAME)).unwrap_or_default());
+        Ok(Self { repo, policy: Policy::new(config)?, policy_id, cache })
     }
 
     pub fn snapshot(&self, spec: &Spec) -> Result<Snapshot> {
@@ -142,24 +150,43 @@ impl Engine {
         Analysis { files }
     }
 
-    /// Evaluates both snapshots against the current policy and compares the findings.
-    pub fn check(&self, original: &Spec, changed: &Spec) -> Result<Report> {
+    /// Evaluates both snapshots against the current policy and compares the findings. The original side
+    /// comes from a recorded set when this build recorded one under this policy. `accept` holds finding keys.
+    pub fn check(&self, original: &Spec, changed: &Spec, accept: &[String]) -> Result<Report> {
         let (before, after) = (self.snapshot(original)?, self.snapshot(changed)?);
-        let old = evaluate(&self.analyze(&before), &self.policy)?;
+        let base = self.repo.resolve(original)?.map(|(sha, _)| sha);
+        let mut label = before.label.clone();
+        let old = match base.as_deref().and_then(|sha| self.reuse(sha)) {
+            Some(recorded) => {
+                label.push_str(" (recorded)");
+                recorded
+            }
+            None => evaluate(&self.analyze(&before), &self.policy)?.findings,
+        };
         let new = evaluate(&self.analyze(&after), &self.policy)?;
+        let mut compared = compare(&old, &new.findings);
+        let mut notices = new.notices;
+        notices.extend(accept::apply(&mut compared, &self.acceptances(base.as_deref(), changed, accept)?));
         Ok(Report {
-            original: before.label.clone(),
+            original: label,
             changed: after.label.clone(),
-            compared: compare(&old.findings, &new.findings),
+            compared,
             touched: before.changed_paths(&after).into_iter().collect(),
-            notices: new.notices,
+            notices,
         })
     }
 
     /// `check run`: `range` uses git diff grammar; `budget` defaults to the config.
-    pub fn run(&self, range: &[String], extent: Extent, budget: Option<usize>, page: usize) -> Result<CheckOutput> {
+    pub fn run(
+        &self,
+        range: &[String],
+        extent: Extent,
+        budget: Option<usize>,
+        page: usize,
+        accept: &[String],
+    ) -> Result<CheckOutput> {
         let (original, changed) = parse_range(range).map_err(EngineError::Range)?;
-        let report = self.check(&original, &changed)?;
+        let report = self.check(&original, &changed, accept)?;
         Ok(report.output(extent, budget.unwrap_or_else(|| self.policy.budget()), page))
     }
 

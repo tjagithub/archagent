@@ -218,7 +218,7 @@ impl State {
     fn recheck(&self, root: &Path) {
         let result = self.engine(root).and_then(|e| {
             let _permit = crate::machine::hold();
-            Ok((e.policy.budget(), e.check(&Spec::Base, &Spec::Worktree)?))
+            Ok((e.policy.budget(), e.check(&Spec::Base, &Spec::Worktree, &[])?))
         });
         let mut map = lock(&self.worktrees);
         let Some(t) = map.get_mut(root) else { return };

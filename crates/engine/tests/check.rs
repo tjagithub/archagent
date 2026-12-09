@@ -59,7 +59,7 @@ fn foobar_overlap_and_layer_violation_in_the_worktree() {
     put(d, "src/domain/order.ts", "import { db } from '../infra/db';\nexport const order = db;\n");
 
     let engine = Engine::open(d).unwrap();
-    let report = engine.check(&Spec::Base, &Spec::Worktree).unwrap();
+    let report = engine.check(&Spec::Base, &Spec::Worktree, &[]).unwrap();
     let sel = report.select(Extent::Change, 3, 1);
     assert!(sel.fails, "the layer rule is at enforce");
     assert_eq!(sel.summary.new, 2, "{:#?}", sel.groups);
@@ -82,19 +82,19 @@ fn staged_and_commit_ranges() {
     let engine = Engine::open(d).unwrap();
 
     let (a, b) = parse_range(&["staged".into()]).unwrap();
-    let staged = engine.check(&a, &b).unwrap();
+    let staged = engine.check(&a, &b, &[]).unwrap();
     assert!(staged.compared.is_empty(), "nothing staged yet");
 
     git(d, &["add", "src/domain/order.ts"]);
-    let staged = engine.check(&a, &b).unwrap();
+    let staged = engine.check(&a, &b, &[]).unwrap();
     assert_eq!(staged.compared.len(), 1);
 
     git(d, &["commit", "-q", "-m", "violation"]);
     let (a, b) = parse_range(&["HEAD^!".into()]).unwrap();
-    let commit = engine.check(&a, &b).unwrap();
+    let commit = engine.check(&a, &b, &[]).unwrap();
     assert_eq!(commit.compared[0].status, Status::New);
 
     let (a, b) = parse_range(&["HEAD".into(), "HEAD^".into()]).unwrap();
-    let reverse = engine.check(&a, &b).unwrap();
+    let reverse = engine.check(&a, &b, &[]).unwrap();
     assert_eq!(reverse.compared[0].status, Status::Resolved);
 }

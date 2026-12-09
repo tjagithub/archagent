@@ -34,6 +34,9 @@ pub struct Summary {
     pub unchanged: usize,
     pub improved: usize,
     pub resolved: usize,
+    /// New or worse findings that were accepted; they are also counted above.
+    #[serde(default)]
+    pub accepted: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -73,6 +76,7 @@ pub fn select(
             Status::Improved => &mut summary.improved,
             Status::Resolved => &mut summary.resolved,
         } += 1;
+        summary.accepted += usize::from(!c.accepted.is_empty());
     }
 
     let mut by_group: BTreeMap<(String, Status), Vec<Compared>> = BTreeMap::new();
@@ -125,7 +129,7 @@ mod tests {
             level,
             views: vec![],
         };
-        Compared { status, finding, before: None }
+        Compared { status, finding, before: None, accepted: vec![] }
     }
 
     fn sample() -> Vec<Compared> {
@@ -149,7 +153,10 @@ mod tests {
         let change = select(&sample(), Extent::Change, &touched, 0, 1);
         assert_eq!(modules(&change), vec![("layers", Status::New, 1), ("signature:x", Status::New, 1)]);
         assert!(change.fails);
-        assert_eq!(change.summary, Summary { new: 2, worsened: 0, unchanged: 2, improved: 0, resolved: 1 });
+        assert_eq!(
+            change.summary,
+            Summary { new: 2, worsened: 0, unchanged: 2, improved: 0, resolved: 1, accepted: 0 }
+        );
 
         let t = select(&sample(), Extent::Touched, &touched, 0, 1);
         assert_eq!(modules(&t)[2], ("complexity", Status::Unchanged, 1));

@@ -57,6 +57,9 @@ pub struct CheckParams {
     pub budget: Option<usize>,
     #[serde(default = "first_page")]
     pub page: usize,
+    /// Finding keys accepted for this check.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accept: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

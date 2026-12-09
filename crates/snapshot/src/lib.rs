@@ -2,6 +2,7 @@
 //! Milestone 1 reads git through its CLI. ADR 6 moves this to gix.
 
 mod git;
+mod notes;
 mod range;
 mod worktrees;
 
@@ -9,6 +10,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub use notes::NOTES_REF;
 pub use range::{Spec, parse_range};
 pub use worktrees::Worktree;
 

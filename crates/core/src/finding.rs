@@ -73,12 +73,19 @@ pub struct Compared {
     /// The original metric value, when the finding existed before.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub before: Option<f64>,
+    /// Where each acceptance of a new or worse finding came from. An accepted finding does not fail.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub accepted: Vec<String>,
 }
 
 impl Compared {
-    /// New or worse at enforce level: this fails a check.
+    pub fn is_regression(&self) -> bool {
+        matches!(self.status, Status::New | Status::Worsened)
+    }
+
+    /// New or worse at enforce level, and not accepted: this fails a check.
     pub fn fails(&self) -> bool {
-        self.finding.level == Level::Enforce && matches!(self.status, Status::New | Status::Worsened)
+        self.finding.level == Level::Enforce && self.is_regression() && self.accepted.is_empty()
     }
 }
 
@@ -95,12 +102,13 @@ pub fn compare(original: &[Finding], changed: &[Finding]) -> Vec<Compared> {
             (Some(_), Some(b), Some(m)) if m.value < b => Status::Improved,
             _ => Status::Unchanged,
         };
-        out.push(Compared { status, finding: (*f).clone(), before: before_value });
+        out.push(Compared { status, finding: (*f).clone(), before: before_value, accepted: vec![] });
     }
     for (key, f) in &before {
         if !after.contains_key(key) {
             let before_value = f.metric.as_ref().map(|m| m.value);
-            out.push(Compared { status: Status::Resolved, finding: (*f).clone(), before: before_value });
+            let finding = (*f).clone();
+            out.push(Compared { status: Status::Resolved, finding, before: before_value, accepted: vec![] });
         }
     }
     out

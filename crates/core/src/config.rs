@@ -33,6 +33,17 @@ pub struct Config {
     pub signatures: Vec<SignatureConfig>,
     #[serde(default)]
     pub delivery: DeliveryConfig,
+    #[serde(default)]
+    pub check: CheckConfig,
+}
+
+/// `[check]`: how checks gate.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CheckConfig {
+    /// Honour `Archagent-Accept: <key>` commit trailers. Read from the original side of a check only.
+    #[serde(default)]
+    pub accept_trailers: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

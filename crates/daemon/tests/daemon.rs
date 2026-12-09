@@ -73,7 +73,8 @@ fn serves_checks_pushes_events_and_tracks_worktrees() {
     assert_eq!((status.build, status.worktrees.len()), (build_id(), 1));
     assert!(status.workers > 0 && status.queue_capacity >= status.workers);
     assert!((1..=status.workers).contains(&status.limit), "limit {} of {}", status.limit, status.workers);
-    let params = CheckParams { dir: d.into(), range: vec![], extent: Extent::Change, budget: None, page: 1 };
+    let params =
+        CheckParams { dir: d.into(), range: vec![], extent: Extent::Change, budget: None, page: 1, accept: vec![] };
     let out: CheckOutput = client.call("check.run", &params).unwrap();
     assert!(!out.selection.fails);
 

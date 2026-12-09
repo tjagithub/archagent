@@ -172,6 +172,17 @@ Read `Nukesor/pueue@main` (0abe603, clone in lib-docs). Ideas worth taking, none
 - The permit is taken after the engine opens, around the check alone, so a waiting check holds no snapshot work.
 - `held()` probes each slot with `try_lock`, so it briefly takes free slots; fine for `daemon status`.
 
+## 2026-12-09: baselines in git notes, and accepts
+
+- After tak: findings per commit in `refs/notes/archagent`, `cat_sort_uniq` merges, fetch into a scratch ref,
+  push without force and retry. This answers the roadmap's open baseline question (ADR 16).
+- A set is reused only for the same tool and policy hash. A debug build's tool ID has the binary's mtime, so every
+  rebuild ignores old sets; release builds share them by version.
+- Accepts stay out of notes, as in tak: a reviewer sees flags and trailers, not notes. The trailer is honoured only
+  when the base's config allows it; the test commits the opt-in in the change itself and expects a failure.
+- `git log --format=%(trailers:key=...,valueonly)` reads trailers without a parser of our own.
+- `check` keeps evaluating both sides with the worktree policy; the recorded set is only a cache of the base side.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

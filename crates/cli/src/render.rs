@@ -3,7 +3,7 @@ use std::fmt::Write;
 use archagent_core::delivery::Summary;
 use archagent_core::{Compared, Status};
 use archagent_daemon::protocol::{EndReason, Event, Session, Status as DaemonStatus, WorktreeState};
-use archagent_engine::{CheckOutput, ModuleInfo, ViewRow};
+use archagent_engine::{CheckOutput, ModuleInfo, Recorded, ViewRow};
 
 fn number(v: f64) -> String {
     if v.fract() == 0.0 { format!("{v:.0}") } else { format!("{v:.1}") }
@@ -27,6 +27,11 @@ fn finding(out: &mut String, c: &Compared) {
     if let Some(fix) = &f.fix {
         let _ = writeln!(out, "    fix: {fix}");
     }
+    if !c.accepted.is_empty() {
+        let _ = writeln!(out, "    accepted: {}", c.accepted.join(", "));
+    } else if c.is_regression() {
+        let _ = writeln!(out, "    key: {}", f.key);
+    }
     if !f.views.is_empty() {
         let _ = writeln!(out, "    views: {}", f.views.join(" > "));
     }
@@ -47,6 +52,9 @@ pub fn check(report: &CheckOutput, range: &[String]) -> String {
         "\n{} new, {} worsened, {} improved, {} resolved, {} unchanged.",
         s.new, s.worsened, s.improved, s.resolved, s.unchanged
     );
+    if s.accepted > 0 {
+        let _ = write!(out, " {} accepted.", s.accepted);
+    }
     if sel.remaining > 0 {
         let mut next = String::from("archagent check run");
         for r in range {
@@ -112,6 +120,32 @@ pub fn worktrees(list: &[WorktreeState]) -> String {
     let mut out = String::new();
     list.iter().for_each(|w| worktree_line(&mut out, w));
     out
+}
+
+pub fn recorded_one(r: &Recorded) -> String {
+    format!("recorded {} findings on {} (build {}, policy {})\n", r.findings.len(), short(&r.commit), r.tool, r.policy)
+}
+
+pub fn recorded(sets: &[Recorded], rev: &str) -> String {
+    if sets.is_empty() {
+        return format!("nothing recorded on {rev}\n");
+    }
+    let mut out = String::new();
+    for r in sets {
+        let reuse = if r.current { "reused by checks" } else { "another build or policy" };
+        let (c, n) = (short(&r.commit), r.findings.len());
+        let _ = writeln!(out, "{c}: {n} findings, build {}, policy {} ({reuse})", r.tool, r.policy);
+        let mut modules = std::collections::BTreeMap::<&str, usize>::new();
+        r.findings.iter().for_each(|f| *modules.entry(f.module.as_str()).or_default() += 1);
+        for (m, n) in modules {
+            let _ = writeln!(out, "  {m}: {n}");
+        }
+    }
+    out
+}
+
+fn short(sha: &str) -> &str {
+    &sha[..sha.len().min(10)]
 }
 
 pub fn status(s: &DaemonStatus) -> String {

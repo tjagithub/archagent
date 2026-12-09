@@ -2,6 +2,7 @@
 //! or run the engine in-process with `--no-daemon` (or `ARCHAGENT_NO_DAEMON=1`).
 
 mod args;
+mod baseline;
 mod render;
 
 use std::io::Write;
@@ -107,10 +108,11 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 extent: args.extent.into(),
                 budget: args.budget,
                 page: args.page,
+                accept: args.accept.clone(),
             };
             let out: CheckOutput = call(&dir, no_daemon, "check.run", &params, |e| {
                 let _permit = archagent_daemon::machine::hold();
-                Ok(e.run(&params.range, params.extent, params.budget, params.page)?)
+                Ok(e.run(&params.range, params.extent, params.budget, params.page, &params.accept)?)
             })?;
             print(json, &out, |o| render::check(o, &args.range))?;
             Ok(if out.selection.fails { ExitCode::from(1) } else { ExitCode::SUCCESS })
@@ -138,6 +140,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         }
         Noun::Daemon { verb } => daemon(&dir, verb, json),
         Noun::Session { verb } => session(&dir, verb, json),
+        Noun::Baseline { verb } => baseline::baseline(&dir, verb, json),
         Noun::Worktree { verb: WorktreeVerb::List } => {
             let list: Vec<WorktreeState> = connect(&dir)?.call("worktree.list", &json!({}))?;
             print(json, &list, |l| render::worktrees(l))?;

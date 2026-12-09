@@ -204,7 +204,7 @@ fn work(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
             let p: CheckParams = params(p)?;
             let engine = engine_for(state, &p.dir)?;
             let _permit = crate::machine::hold();
-            let out = engine.run(&p.range, p.extent, p.budget, p.page);
+            let out = engine.run(&p.range, p.extent, p.budget, p.page, &p.accept);
             ok(out.map_err(|e| rpc_error(ENGINE_ERROR, e))?)
         }
         "module.list" => ok(engine_for(state, &params::<DirParams>(p)?.dir)?.modules()),

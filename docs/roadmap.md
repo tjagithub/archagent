@@ -34,6 +34,11 @@
 - `archagent.toml` at the root checks archagent itself: crate layers, and a protocol that does not know the daemon.
 - `cycles` rule: strongly connected file groups, shortest loop as evidence, group size as the metric. Enforced here.
 
+## Milestone 2d: baselines (done)
+
+- `baseline record|show|push|fetch`: findings per commit in git notes, reused by `check` for the same build and policy.
+- `check run --accept KEY` and `Archagent-Accept` trailers (when the base allows them), shown with their source (ADR 16).
+
 ## Milestone 3: sessions and views
 
 1. Done: `session register|end|list|tree`, client keys and parent sessions, in a redb store.
@@ -57,4 +62,3 @@
 
 - Default budget per message, and the value of *k* for heading warnings.
 - Weights for axis similarity, and the overlap threshold.
-- Baseline format and where it is stored per branch.
