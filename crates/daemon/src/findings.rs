@@ -51,7 +51,10 @@ pub(crate) fn next(state: &State, p: Value) -> Result<Value, RpcError> {
     }
     state.store.mark(&to, &write).map_err(store_error)?;
     let redelivered = changed.into_iter().filter(|k| sent.iter().any(|c| &c.finding.key == k)).collect();
-    let (original, changed, notices) = (report.original, report.changed, report.notices);
+    let caller = crate::claims::caller(state, p.session.as_deref(), p.view.as_deref());
+    let claimed = crate::claims::notices(state, caller.as_deref(), &engine, &report, view.as_ref())?;
+    let (original, changed, mut notices) = (report.original, report.changed, report.notices);
+    notices.extend(claimed);
     ok(CheckOutput { original, changed, extent, selection, notices, redelivered })
 }
 

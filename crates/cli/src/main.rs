@@ -54,19 +54,28 @@ fn env_no_daemon() -> bool {
     std::env::var("ARCHAGENT_NO_DAEMON").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
-/// Connects, and registers the calling agent once so the daemon lives as long as the agent does.
-#[hotpath::measure]
 fn connect(dir: &Path) -> Result<Client, ClientError> {
+    connect_as(dir).map(|(client, _)| client)
+}
+
+/// Connects, and registers the calling agent once so the daemon lives as long as the agent does.
+/// Returns the caller's session too: `ARCHAGENT_SESSION`, else the agent's, else none.
+#[hotpath::measure]
+fn connect_as(dir: &Path) -> Result<(Client, Option<String>), ClientError> {
     let mut client = Client::ensure(dir, &std::env::current_exe()?)?;
-    if std::env::var_os("ARCHAGENT_SESSION").is_none()
-        && let Some(agent) = Agent::from_env()
-    {
-        let params = register_params(dir, Some(&agent), None, None, None);
-        if let Err(e) = client.call::<_, Session>("session.register", &params) {
-            eprintln!("archagent: could not register this agent: {e}");
-        }
+    if let Some(session) = std::env::var("ARCHAGENT_SESSION").ok().filter(|s| !s.is_empty()) {
+        return Ok((client, Some(session)));
     }
-    Ok(client)
+    let Some(agent) = Agent::from_env() else { return Ok((client, None)) };
+    let params = register_params(dir, Some(&agent), None, None, None);
+    let session = match client.call::<_, Session>("session.register", &params) {
+        Ok(s) => Some(s.id),
+        Err(e) => {
+            eprintln!("archagent: could not register this agent: {e}");
+            None
+        }
+    };
+    Ok((client, session))
 }
 
 /// A subagent shares its parent's process, so only a top-level session takes the agent's client key.
@@ -83,16 +92,17 @@ fn register_params(
     RegisterParams { dir: dir.to_path_buf(), parent, client, label, harness, pid, pid_start }
 }
 
-/// Calls the daemon; runs `local` when the daemon is off or cannot be reached, but not after a start timeout.
+/// Calls the daemon, with params made for the caller's session; runs `local` when the daemon is off or cannot be
+/// reached, but not after a start timeout.
 fn call<P: Serialize, T: DeserializeOwned>(
     dir: &Path,
     no_daemon: bool,
     method: &str,
-    params: &P,
+    params: impl FnOnce(Option<String>) -> P,
     local: impl FnOnce(&Engine) -> anyhow::Result<T>,
 ) -> anyhow::Result<T> {
     if !no_daemon {
-        match connect(dir).and_then(|mut c| c.call(method, params)) {
+        match connect_as(dir).and_then(|(mut c, session)| c.call(method, &params(session))) {
             Ok(v) => return Ok(v),
             Err(ClientError::Rpc { message, .. }) => return Err(anyhow!(message)),
             // A daemon may still be starting; a second engine here would only add load.
@@ -120,42 +130,38 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     let json = cli.json;
     match cli.noun {
         Noun::Check { verb: CheckVerb::Run(args) } => {
-            let params = CheckParams {
+            let view = args.view.clone().filter(|v| !v.is_empty());
+            if no_daemon && view.is_some() {
+                return Err(anyhow!("--view needs the daemon; drop --no-daemon or ARCHAGENT_NO_DAEMON"));
+            }
+            let params = |session| CheckParams {
                 dir: dir.clone(),
                 range: args.range.clone(),
                 extent: args.extent.map(Into::into),
                 budget: args.budget,
                 page: args.page,
                 accept: args.accept.clone(),
-                view: args.view.clone().filter(|v| !v.is_empty()),
+                view: view.clone(),
+                session,
             };
-            if no_daemon && params.view.is_some() {
-                return Err(anyhow!("--view needs the daemon; drop --no-daemon or ARCHAGENT_NO_DAEMON"));
-            }
-            let out: CheckOutput = call(&dir, no_daemon, "check.run", &params, |e| {
-                anyhow::ensure!(params.view.is_none(), "--view needs the daemon");
+            let out: CheckOutput = call(&dir, no_daemon, "check.run", params, |e| {
+                anyhow::ensure!(view.is_none(), "--view needs the daemon");
                 let _permit = archagent_daemon::machine::hold();
-                let req = Request {
-                    range: params.range.clone(),
-                    extent: params.extent,
-                    budget: params.budget,
-                    page: params.page,
-                    accept: params.accept.clone(),
-                };
-                Ok(e.run(&req, None)?)
+                let CheckParams { range, extent, budget, page, accept, .. } = params(None);
+                Ok(e.run(&Request { range, extent, budget, page, accept }, None)?)
             })?;
             print(json, &out, |o| render::check(o, &args.range))?;
             Ok(if out.selection.fails { ExitCode::from(1) } else { ExitCode::SUCCESS })
         }
         Noun::Module { verb: ModuleVerb::List } => {
-            let params = DirParams { dir: dir.clone() };
-            let modules: Vec<ModuleInfo> = call(&dir, no_daemon, "module.list", &params, |e| Ok(e.modules()))?;
+            let params = |_| DirParams { dir: dir.clone() };
+            let modules: Vec<ModuleInfo> = call(&dir, no_daemon, "module.list", params, |e| Ok(e.modules()))?;
             print(json, &modules, |m| render::modules(m))?;
             Ok(ExitCode::SUCCESS)
         }
         Noun::View { verb: ViewVerb::Show { path } } => {
-            let params = ViewParams { dir: dir.clone(), path: path.clone() };
-            let rows: Vec<ViewRow> = call(&dir, no_daemon, "view.show", &params, |e| Ok(e.view_show(&path)))?;
+            let params = |_| ViewParams { dir: dir.clone(), path: path.clone() };
+            let rows: Vec<ViewRow> = call(&dir, no_daemon, "view.show", params, |e| Ok(e.view_show(&path)))?;
             print(json, &json!({ "path": path, "modules": rows }), |_| render::view(&path, &rows))?;
             Ok(ExitCode::SUCCESS)
         }

@@ -1,10 +1,13 @@
 //! `claim.*` methods (ADR 7): sessions reserve a context, a layer or a path glob; overlap is checked on files.
+//! Checks add a notice when the change touches files that another session claims.
 
 use std::collections::BTreeSet;
 
 use archagent_core::claims::files;
+use archagent_core::runtime::Resolved;
+use archagent_engine::{Engine, Notice, Report};
 use archagent_snapshot::Spec;
-use archagent_store::NewClaim;
+use archagent_store::{Claim, NewClaim};
 use serde_json::Value;
 
 use crate::protocol::{
@@ -23,12 +26,80 @@ fn lineage(state: &State, id: &str) -> Result<BTreeSet<String>, RpcError> {
     Ok(out)
 }
 
+/// Live claims of other sessions. A session and its subagents share their claims.
+fn others(state: &State, session: Option<&str>) -> Result<Vec<Claim>, RpcError> {
+    let claims = state.store.claims(false).map_err(store_error)?;
+    let Some(session) = session else { return Ok(claims) };
+    let mine = lineage(state, session)?;
+    let mut out = Vec::new();
+    for claim in claims {
+        if !mine.contains(&claim.session) && !lineage(state, &claim.session)?.contains(session) {
+            out.push(claim);
+        }
+    }
+    Ok(out)
+}
+
+/// The session a check runs for: the caller's if it exists, else the view's.
+pub(crate) fn caller(state: &State, session: Option<&str>, view: Option<&str>) -> Option<String> {
+    let known = session.filter(|s| state.store.session(s).is_ok()).map(str::to_string);
+    known.or_else(|| state.store.view(view?).ok()?.session)
+}
+
+/// Files named in one notice.
+const SHOWN: usize = 5;
+
+/// One notice per claim of another session that covers touched files. They never fail a check.
+/// Without a session, the claims made in this worktree count as the caller's own.
+pub(crate) fn notices(
+    state: &State,
+    session: Option<&str>,
+    engine: &Engine,
+    report: &Report,
+    view: Option<&Resolved>,
+) -> Result<Vec<Notice>, RpcError> {
+    let mut out = Vec::new();
+    if !report.current || report.touched.is_empty() {
+        return Ok(out);
+    }
+    for claim in others(state, session)? {
+        let here = claim.worktree == engine.repo.root;
+        if here && session.is_none() {
+            continue;
+        }
+        // Touched paths include deleted files, which the changed side no longer has.
+        let paths = report.after.files.keys().chain(&report.touched).map(String::as_str);
+        let covered = files(&claim.scope, &engine.policy.config, paths).unwrap_or_default();
+        let hit: Vec<&str> = covered
+            .intersection(&report.touched)
+            .map(String::as_str)
+            .filter(|p| view.is_none_or(|v| v.contains(p)))
+            .collect();
+        if !hit.is_empty() {
+            out.push(Notice { module: "claim".into(), message: message(&claim, &hit, here) });
+        }
+    }
+    Ok(out)
+}
+
+fn message(claim: &Claim, hit: &[&str], here: bool) -> String {
+    let reason = claim.reason.as_deref().map(|r| format!(": {r}")).unwrap_or_default();
+    let shown = hit.iter().take(SHOWN).copied().collect::<Vec<_>>().join(", ");
+    let more = match hit.len().saturating_sub(SHOWN) {
+        0 => String::new(),
+        n => format!(" and {n} more"),
+    };
+    let own = if here { "; it uses this worktree too, so the edit may be its own" } else { "" };
+    let Claim { id, session, scope, .. } = claim;
+    format!("session {session} claims {scope} ({id}{reason}), and this change touches {shown}{more}{own}")
+}
+
 /// Runs in the pool: resolves the scope on the worktree's files and compares it with other sessions' claims.
 pub(crate) fn acquire(state: &State, p: Value) -> Result<Value, RpcError> {
     let p: ClaimParams = params(p)?;
     let session = p.session.filter(|s| !s.is_empty());
     let session = session.ok_or_else(|| rpc_error(INVALID_PARAMS, "a claim belongs to a session; give one"))?;
-    let mine = lineage(state, &session)?;
+    let others = others(state, Some(&session))?;
     let worktree = worktree(state, &p.dir)?;
     let engine = engine_for(state, &worktree)?;
     let _permit = crate::machine::hold();
@@ -38,11 +109,7 @@ pub(crate) fn acquire(state: &State, p: Value) -> Result<Value, RpcError> {
     let covered = files(&p.scope, config, paths()).map_err(|e| rpc_error(INVALID_PARAMS, e))?;
 
     let mut conflicts = Vec::new();
-    for claim in state.store.claims(false).map_err(store_error)? {
-        // A session and its subagents share their claims.
-        if mine.contains(&claim.session) || lineage(state, &claim.session)?.contains(&session) {
-            continue;
-        }
+    for claim in others {
         let theirs = files(&claim.scope, config, paths()).unwrap_or_default();
         let shared: Vec<String> = covered.intersection(&theirs).cloned().collect();
         if !shared.is_empty() {

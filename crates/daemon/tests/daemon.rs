@@ -88,6 +88,7 @@ fn serves_checks_pushes_events_and_tracks_worktrees() {
         page: 1,
         accept: vec![],
         view: None,
+        session: None,
     };
     let out: CheckOutput = client.call("check.run", &params).unwrap();
     assert!(!out.selection.fails);

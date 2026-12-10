@@ -65,6 +65,10 @@ pub struct Report {
     pub compared: Vec<Compared>,
     /// Paths whose content differs between the two snapshots.
     pub touched: BTreeSet<String>,
+    /// The files of the changed side.
+    pub after: Snapshot,
+    /// The changed side is this worktree, its index or its HEAD, not a revision named by the caller.
+    pub current: bool,
     pub notices: Vec<Notice>,
 }
 
@@ -200,6 +204,8 @@ impl Engine {
             changed: after.label.clone(),
             compared,
             touched: before.changed_paths(&after).into_iter().collect(),
+            after,
+            current: matches!(changed, Spec::Worktree | Spec::Staged | Spec::Head),
             notices,
         })
     }

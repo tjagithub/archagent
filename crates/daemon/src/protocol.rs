@@ -65,6 +65,9 @@ pub struct CheckParams {
     /// A runtime view to check through; the check runs in the view's worktree.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub view: Option<String>,
+    /// The caller, for notices on files that other sessions claim. Default: the view's session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<String>,
 }
 
 /// `findings.next`: findings go to the view if given, else to the session.

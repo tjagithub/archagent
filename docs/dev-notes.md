@@ -397,6 +397,15 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - A claim whose scope no longer resolves (a renamed context or layer) matches no files, so it stops blocking silently.
 - The usage spec follows the clap help: `UPDATE_USAGE=1 cargo test -p archagent --bins` rewrites it.
 
+## 2026-12-10: checks name claimed files
+
+- `check.run` and `findings.next` add `claim` notices (`daemon/src/claims.rs`). `Report` now carries the changed side's
+  snapshot, so scopes resolve without a second worktree read, and `current`, false for revisions the caller names.
+- `CheckParams.session` is new. The CLI registered the agent on connect but dropped its ID; `connect_as` returns it.
+  An empty `ARCHAGENT_SESSION` now counts as unset there, as it already did for `claim acquire`.
+- Touched paths of a branch are base → worktree, so committed edits count until the branch is merged.
+- `findings next` repeats the notice on each call: notices have no delivery marks.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

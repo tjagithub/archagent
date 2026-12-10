@@ -23,10 +23,16 @@
 - `context:shipping` names a `[[context]]` block. `context:packages/core` names a package or crate directory, and
   `context:/` the root one. A file belongs to one context (see [Vectors](vectors.md)), so a claim on an outer context
   leaves out the files of a nested one. An unknown name is an error.
-
 - `claim acquire <scope>` resolves the scope on the worktree's source files now.
   It fails, exit 1, when another session's live claim covers one of the same files. `--force` claims anyway.
 - A session and its ancestors and subagents never conflict with each other.
+- `check run` and `findings next` add one `claim` notice per claim of another session that covers files the change
+  touches, deleted files included. A notice never fails a check. It covers the worktree, staged and `HEAD` sides, not
+  a revision that the caller names, and only the files inside the view.
+- The caller is `ARCHAGENT_SESSION`, else the agent's session, else the view's. Without one, claims made in the same
+  worktree count as the caller's own. When two sessions share a worktree, the notice says that the edit may be the
+  claimant's: changes are not attributed inside a worktree.
+- Pushed events and `--no-daemon` checks do not report claims.
 - A claim lapses when it is released or its session ends. `claim list --all` still shows it.
 - Limits: overlap is on files that exist, so two globs on a new directory do not conflict.
-  Import edges between claims and `check` warnings on another session's claim are not built.
+  Overlap through import edges is not built.

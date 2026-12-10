@@ -56,6 +56,7 @@ fn check(client: &mut Client, d: &Path, view: Option<&str>) -> Result<CheckOutpu
         page: 1,
         accept: vec![],
         view: view.map(Into::into),
+        session: None,
     };
     client.call("check.run", &params)
 }

@@ -8,7 +8,7 @@ use std::thread;
 use std::time::Duration;
 
 use archagent_broker::PoolError;
-use archagent_engine::Request;
+use archagent_engine::{Prepared, Request};
 use archagent_snapshot::SnapshotError;
 use serde_json::Value;
 
@@ -217,7 +217,11 @@ fn work(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
             let engine = engine_for(state, &dir)?;
             let _permit = crate::machine::hold();
             let req = Request { range: p.range, extent: p.extent, budget: p.budget, page: p.page, accept: p.accept };
-            ok(engine.run(&req, view.as_ref()).map_err(|e| rpc_error(ENGINE_ERROR, e))?)
+            let Prepared { mut report, extent, budget } =
+                engine.prepare(&req, view.as_ref()).map_err(|e| rpc_error(ENGINE_ERROR, e))?;
+            let caller = crate::claims::caller(state, p.session.as_deref(), p.view.as_deref());
+            report.notices.extend(crate::claims::notices(state, caller.as_deref(), &engine, &report, view.as_ref())?);
+            ok(report.output(extent, budget, req.page))
         }
         "module.list" => ok(engine_for(state, &params::<DirParams>(p)?.dir)?.modules()),
         "view.close" => crate::views::close(state, p),
