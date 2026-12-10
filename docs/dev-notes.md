@@ -460,6 +460,17 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - Do not run a check in `~/lib/<owner>/<repo>`: those folders share one git repository (174,759 files in ten of them),
   so archagent reads all of it, for over 20 minutes. Copy one library to a temporary folder and `git init` it.
 
+## 2026-12-10: does a hooked agent listen?
+
+- One headless Claude Code run (Sonnet 5.5) per setup, in copies of psx-music. A throwaway PostToolUse hook ran
+  `findings next` after each edit. The task, "reuse the app's time formatter in `src/export`", leads to a `ui` import.
+- No hook: the agent wrote the violation and did not mention it.
+- `layers` at `warn`: it wrote the violation, reported it with two possible fixes, left it in and asked.
+- `layers` at `enforce` (hook exit 2): it moved `fmtTime` to `src/export/time.ts`, re-exported it from `dom.ts` and
+  ended with 0 findings.
+- Output to improve: a `warn` finding still ends in `ok`; a clean edit still sends a full report; a repeated `FAIL` does
+  not name the finding that is still open.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
