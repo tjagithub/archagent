@@ -212,7 +212,6 @@ dependencies = [
 name = "archagent-snapshot"
 version = "0.1.0"
 dependencies = [
- "archagent-core",
  "gix",
  "hex",
  "sha1",
