@@ -86,6 +86,32 @@ fn a_claim_scope_is_a_layer_or_a_glob() {
 }
 
 #[test]
+fn a_claim_on_a_context_takes_each_file_once() {
+    let block = |name: &str, glob: &str| format!("[[context]]\nname = \"{name}\"\npaths = [\"{glob}\"]\n");
+    let toml = block("shop", "src/**") + &block("shipping", "src/shipping/**") + &block("planned", "src2/**");
+    let config = crate::config::Config::parse(&toml, "t").unwrap();
+    let paths = [
+        "package.json",
+        "tool.ts",
+        "src/cart.ts",
+        "src/shipping/box.ts",
+        "packages/core/package.json",
+        "packages/core/a.ts",
+    ];
+    let files = |s| crate::claims::files(s, &config, paths).map(|f| f.into_iter().collect::<Vec<_>>());
+    assert_eq!(files("context:shop").unwrap(), ["src/cart.ts"], "the nested context owns its files");
+    assert_eq!(files("context:shipping").unwrap(), ["src/shipping/box.ts"]);
+    assert!(files("context:planned").unwrap().is_empty(), "configured, without files yet");
+    let core = ["packages/core/a.ts", "packages/core/package.json"];
+    assert_eq!(files("context:packages/core").unwrap(), core);
+    assert_eq!(files("context:packages/core/").unwrap(), core);
+    assert_eq!(files("context:/").unwrap(), ["package.json", "tool.ts"]);
+    for unknown in ["context:", "context:packages", "context:billing"] {
+        assert!(files(unknown).unwrap_err().starts_with("no context "), "{unknown}");
+    }
+}
+
+#[test]
 fn a_group_round_trips_through_its_lean_json() {
     use crate::delivery::Group;
     use crate::finding::{Compared, Location, Metric, Status};

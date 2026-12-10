@@ -112,7 +112,8 @@ pub(crate) struct Recipient {
 
 #[derive(Subcommand)]
 pub(crate) enum ClaimVerb {
-    /// Reserve a scope for this session: `layer:<name>` or a path glob. Exits 1 when another session's claim overlaps.
+    /// Reserve a scope for this session: `context:<name>`, `layer:<name>` or a path glob.
+    /// Exits 1 when another session's claim overlaps.
     Acquire {
         scope: String,
         #[arg(long)]

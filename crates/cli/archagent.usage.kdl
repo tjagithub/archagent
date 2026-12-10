@@ -37,8 +37,8 @@ cmd check subcommand_required=#true help="Check a change against the architectur
         arg "[RANGE]…" required=#false var=#true
     }
 }
-cmd claim subcommand_required=#true help="Reserve a layer or path glob for this session, so other sessions see the overlap" {
-    cmd acquire help="Reserve a scope for this session: `layer:<name>` or a path glob. Exits 1 when another session's claim overlaps" effect=write {
+cmd claim subcommand_required=#true help="Reserve a context, layer or path glob for this session, so other sessions see the overlap" {
+    cmd acquire help="Reserve a scope for this session: `context:<name>`, `layer:<name>` or a path glob. Exits 1 when another session's claim overlaps" effect=write {
         flag --reason {
             arg <REASON>
         }

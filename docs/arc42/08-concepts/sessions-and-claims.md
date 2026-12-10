@@ -18,7 +18,11 @@
   `--no-daemon` refuses `session` commands.
 - Claims reserve graph scope: a bounded context, a module or a SKOS concept. archagent owns claims.
 
-**Claims as built (milestone 3):** the config has no contexts or concepts yet, so a scope is `layer:<name>` or a path glob.
+**Claims as built (milestone 3):** a scope is `context:<name>`, `layer:<name>` or a path glob. Concepts do not exist yet.
+
+- `context:shipping` names a `[[context]]` block. `context:packages/core` names a package or crate directory, and
+  `context:/` the root one. A file belongs to one context (see [Vectors](vectors.md)), so a claim on an outer context
+  leaves out the files of a nested one. An unknown name is an error.
 
 - `claim acquire <scope>` resolves the scope on the worktree's source files now.
   It fails, exit 1, when another session's live claim covers one of the same files. `--force` claims anyway.

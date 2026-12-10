@@ -2,11 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use archagent_core::config::{ConfigError, ContextConfig};
-use archagent_core::view::{compile_glob, specificity};
 use globset::GlobMatcher;
 
-use crate::Analysis;
+use crate::config::{ConfigError, ContextConfig};
+use crate::view::{compile_glob, specificity};
 
 /// File → context: a `[[context]]` name, else the directory of the nearest package or crate, with a final `/`.
 #[derive(Debug, Default)]
@@ -49,20 +48,26 @@ fn is_manifest(path: &str) -> bool {
 }
 
 impl Contexts {
-    pub fn new(analysis: &Analysis, config: &[ContextConfig]) -> Result<Self, ConfigError> {
+    pub fn new<'a>(
+        paths: impl IntoIterator<Item = &'a str, IntoIter: Clone>,
+        config: &[ContextConfig],
+    ) -> Result<Self, ConfigError> {
+        let paths = paths.into_iter();
         let contexts = config.iter().map(compile).collect::<Result<Vec<_>, _>>()?;
-        let packages = analysis.files.keys().filter(|p| is_manifest(p)).map(|p| parent(p)).collect();
+        let packages = paths.clone().filter(|p| is_manifest(p)).map(parent).collect();
         let context = |path: &str| match configured(&contexts, path) {
             Some(name) => name.to_string(),
             None => format!("{}/", package(&packages, path)),
         };
-        Ok(Self(analysis.files.keys().map(|p| (p.clone(), context(p))).collect()))
+        Ok(Self(paths.map(|p| (p.to_string(), context(p))).collect()))
     }
 
     pub fn of(&self, path: &str) -> Option<&str> {
         self.0.get(path).map(String::as_str)
     }
-}
 
-#[cfg(test)]
-mod tests;
+    /// The files of one context.
+    pub fn files<'s>(&'s self, context: &str) -> impl Iterator<Item = &'s str> {
+        self.0.iter().filter(move |(_, c)| *c == context).map(|(path, _)| path.as_str())
+    }
+}

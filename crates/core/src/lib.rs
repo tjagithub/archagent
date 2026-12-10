@@ -2,6 +2,7 @@
 
 pub mod claims;
 pub mod config;
+pub mod contexts;
 pub mod delivery;
 pub mod facts;
 pub mod finding;

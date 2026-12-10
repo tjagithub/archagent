@@ -27,7 +27,19 @@ fn put(dir: &Path, path: &str, text: &str) {
     std::fs::write(p, text).unwrap();
 }
 
-const CONFIG: &str = "[[layer]]\nname = \"domain\"\npaths = [\"src/domain/**\"]\n";
+const CONFIG: &str = r#"
+[[layer]]
+name = "domain"
+paths = ["src/domain/**"]
+
+[[context]]
+name = "shop"
+paths = ["src/**"]
+
+[[context]]
+name = "shipping"
+paths = ["src/shipping/**"]
+"#;
 
 fn session(client: &mut Client, d: &Path, parent: Option<&str>) -> String {
     let p = RegisterParams { dir: d.into(), parent: parent.map(Into::into), ..RegisterParams::default() };
@@ -57,7 +69,10 @@ fn claims_conflict_on_shared_files_across_sessions_only() {
     put(d, "archagent.toml", CONFIG);
     put(d, "src/domain/order.ts", "export const order = 1;\n");
     put(d, "src/infra/db.ts", "export const db = 1;\n");
-    git(d, &["add", "archagent.toml", "src"]);
+    put(d, "src/shipping/box.ts", "export const box = 1;\n");
+    put(d, "packages/ui/package.json", "{\"name\": \"ui\"}");
+    put(d, "packages/ui/button.ts", "export const button = 1;\n");
+    git(d, &["add", "archagent.toml", "src", "packages"]);
     git(d, &["commit", "-q", "-m", "base"]);
 
     let dir = d.to_path_buf();
@@ -90,8 +105,17 @@ fn claims_conflict_on_shared_files_across_sessions_only() {
     let _: Vec<Claim> = client.call("claim.release", &IdsParams { ids: vec!["c1".into()] }).unwrap();
     let _: Value = client.call("session.end", &SessionParams { id: b }).unwrap();
     assert_eq!(live(&mut client), ["c2"], "released and ended-session claims lapse");
-    let unknown = ClaimParams { dir: d.into(), session: Some(a), scope: "layer:app".into(), ..ClaimParams::default() };
+    let unknown =
+        ClaimParams { dir: d.into(), session: Some(a.clone()), scope: "layer:app".into(), ..ClaimParams::default() };
     assert!(client.call::<_, Claimed>("claim.acquire", &unknown).is_err());
+
+    let c = session(&mut client, d, None);
+    assert_eq!(acquire(&mut client, d, &a, "context:shipping", false).files, 1);
+    let shop = acquire(&mut client, d, &c, "context:shop", false);
+    assert!(shop.claim.is_none() && shop.conflicts.iter().all(|c| c.claim.id == "c2"), "{:?}", shop.conflicts);
+    assert!(acquire(&mut client, d, &c, "src/shipping/**", false).claim.is_none());
+    assert_eq!(acquire(&mut client, d, &c, "context:packages/ui", false).files, 2);
+    assert!(acquire(&mut client, d, &a, "packages/ui/button.ts", false).claim.is_none());
 
     let _: Value = client.call("daemon.stop", &json!({})).unwrap();
     server.join().unwrap().unwrap();

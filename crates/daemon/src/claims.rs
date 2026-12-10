@@ -1,4 +1,4 @@
-//! `claim.*` methods (ADR 7): sessions reserve a layer or a path glob; overlap is checked on files.
+//! `claim.*` methods (ADR 7): sessions reserve a context, a layer or a path glob; overlap is checked on files.
 
 use std::collections::BTreeSet;
 

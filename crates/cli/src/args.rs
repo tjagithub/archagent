@@ -34,7 +34,7 @@ pub(crate) enum Noun {
         #[command(subcommand)]
         verb: CheckVerb,
     },
-    /// Reserve a layer or path glob for this session, so other sessions see the overlap.
+    /// Reserve a context, layer or path glob for this session, so other sessions see the overlap.
     Claim {
         #[command(subcommand)]
         verb: ClaimVerb,

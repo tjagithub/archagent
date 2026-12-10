@@ -3,7 +3,6 @@
 mod aliases;
 pub mod axes;
 mod complexity;
-mod contexts;
 mod cycles;
 mod graph;
 mod layers;
@@ -16,6 +15,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use archagent_core::config::ConfigError;
+use archagent_core::contexts::Contexts;
 use archagent_core::facts::FileFacts;
 use archagent_core::{Finding, Level, Policy};
 use serde::{Deserialize, Serialize};
@@ -63,7 +63,7 @@ pub struct ModuleInfo {
 #[hotpath::measure]
 pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, ConfigError> {
     let mut graph = Graph::build(analysis);
-    graph.contexts = contexts::Contexts::new(analysis, &policy.config.contexts)?;
+    graph.contexts = Contexts::new(analysis.files.keys().map(String::as_str), &policy.config.contexts)?;
     let mut eval = Evaluation::default();
     eval.findings.extend(complexity::check(analysis, policy));
     eval.findings.extend(layers::check(&graph, policy)?);
@@ -98,5 +98,9 @@ pub fn modules(policy: &Policy) -> Vec<ModuleInfo> {
     out
 }
 
+#[cfg(test)]
+mod homonyms {
+    mod tests;
+}
 #[cfg(test)]
 mod tests;

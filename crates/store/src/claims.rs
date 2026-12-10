@@ -12,7 +12,7 @@ pub struct Claim {
     pub id: String,
     pub session: String,
     pub worktree: PathBuf,
-    /// `layer:<name>` or a path glob.
+    /// `context:<name>`, `layer:<name>` or a path glob.
     pub scope: String,
     pub reason: Option<String>,
     /// Unix seconds.

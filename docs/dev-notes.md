@@ -387,6 +387,16 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
   entry, so compare builds side by side, not with old numbers.
 - A build from before this change rejects `[[context]]` as an unknown field.
 
+## 2026-12-10: claims on contexts
+
+- `claim acquire context:<name>` takes a `[[context]]` block, or a package or crate directory (`context:packages/core`).
+  Names resolve like the `homonym` check: the map moved from `rules` to `core/src/contexts.rs`, since it needs only
+  paths and config.
+- Sibling contexts that nest (`src/**` and `src/shipping/**`) do not conflict. Layers are still plain globs, so they can.
+- A context claim covers manifests too: `package.json` and `Cargo.toml` count as source files.
+- A claim whose scope no longer resolves (a renamed context or layer) matches no files, so it stops blocking silently.
+- The usage spec follows the clap help: `UPDATE_USAGE=1 cargo test -p archagent --bins` rewrites it.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

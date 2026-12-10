@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use archagent_core::contexts::Contexts;
+
 use crate::aliases::Aliases;
-use crate::contexts::Contexts;
 use crate::packages::Packages;
 use crate::rust_paths::{self, Crates};
 use crate::specifier::{package_name, probe};
