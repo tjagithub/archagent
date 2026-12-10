@@ -12,7 +12,7 @@ const DEFAULT_MAX_COGNITIVE: u32 = 15;
 pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
     let mut out = Vec::new();
     for (path, facts) in &analysis.files {
-        let eff = policy.effective(MODULE, path, Level::Warn);
+        let eff = policy.effective(MODULE, path);
         if eff.level == Level::Off {
             continue;
         }

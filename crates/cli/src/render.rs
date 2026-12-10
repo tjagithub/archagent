@@ -10,7 +10,7 @@ fn number(v: f64) -> String {
     if v.fract() == 0.0 { format!("{v:.0}") } else { format!("{v:.1}") }
 }
 
-fn finding(out: &mut String, c: &Compared) {
+pub(crate) fn finding(out: &mut String, c: &Compared) {
     let f = &c.finding;
     let _ = writeln!(out, "  {}:{}  {}", f.path, f.line, f.message);
     if let Some(m) = &f.metric {
@@ -67,7 +67,13 @@ pub fn check(report: &CheckOutput, range: &[String]) -> String {
     for n in &report.notices {
         let _ = writeln!(out, "notice: {}: {}", n.module, n.message);
     }
-    out.push_str(if sel.fails { "FAIL: an enforced rule is new or worse\n" } else { "ok\n" });
+    let shown = sel.groups.iter().flat_map(|g| &g.findings).any(Compared::fails);
+    out.push_str(match (sel.fails, shown) {
+        (true, true) => "FAIL: an enforced rule is new or worse\n",
+        (true, false) => "FAIL: an enforced rule is new or worse, but not shown here: archagent check run --budget 0\n",
+        (false, _) if s.new + s.worsened > s.accepted => "ok: only warnings are new or worse\n",
+        (false, _) => "ok\n",
+    });
     out
 }
 

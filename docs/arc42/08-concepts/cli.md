@@ -21,6 +21,7 @@ Grammar: `archagent <noun> <verb> [--param]`.
 | `view` | `open [--name] [--path <glob>]... [--base] [--extent] [--budget] [--raise <module>=<level>]... [--parent] [--session]`, `close [<id>]`, `show <path>`, `tree [--all]` |
 | `snapshot` | `list`, `compare <a> [<b>]` |
 | `commit` | `report <sha>`, `simulate <sha> --onto <ref>` |
+| `hook` | `claude` (reads a hook event from stdin) |
 | `lsp`, `mcp` | `serve` |
 | `usage` | (none): prints the usage spec |
 
@@ -51,6 +52,32 @@ accept_trailers = true
 ```
 
 See [ADR 16](../../adr/0016-recorded-findings-in-git-notes-and-reviewed-accepts.md).
+
+## Claude Code hooks
+
+In `.claude/settings.json`, the same command for four events:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "archagent hook claude" }] }],
+    "SubagentStart": [{ "hooks": [{ "type": "command", "command": "archagent hook claude" }] }],
+    "PreToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "archagent hook claude" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "archagent hook claude" }] }]
+  }
+}
+```
+
+- `SessionStart`, `SubagentStart`: a short introduction made from `archagent.toml`.
+- `PreToolUse`: refuses an edit that adds an enforced `layers` or `package-paths` finding. Nothing is written; the
+  reason names the fix. An edit to `archagent.toml` goes to the user with the old and new hash; a run without a user
+  refuses it.
+- `Stop`: checks base → worktree with every rule. Enforced findings that this session was not sent yet keep the agent
+  working; each does so once. The user gets a note for new warnings, for a rule that still fails, and when
+  `archagent.toml` differs from the base branch (`git hash-object archagent.toml` starts with the hash shown).
+
+The hook does nothing outside a git repository or without an `archagent.toml`. Its own errors exit 1, never 2, so they
+do not block the agent. Edits made through the shell skip `PreToolUse`; `Stop` finds them.
 
 ## Runtime views
 

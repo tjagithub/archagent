@@ -153,7 +153,7 @@ fn keys(groups: &[BTreeSet<&str>]) -> Vec<String> {
 
 #[hotpath::measure]
 pub fn check(graph: &Graph, policy: &Policy) -> Vec<Finding> {
-    let live = |p: &str| policy.effective(MODULE, p, Level::Warn).level != Level::Off;
+    let live = |p: &str| policy.effective(MODULE, p).level != Level::Off;
     let adj = adjacency(graph, live);
     let groups: Vec<BTreeSet<&str>> = components(&adj).into_iter().map(|g| g.into_iter().collect()).collect();
     let mut out = Vec::new();
@@ -172,7 +172,7 @@ pub fn check(graph: &Graph, policy: &Policy) -> Vec<Finding> {
             line,
             note: Some(format!("imports {}", next(i))),
         });
-        let eff = policy.effective(MODULE, anchor, Level::Warn);
+        let eff = policy.effective(MODULE, anchor);
         out.push(Finding {
             module: MODULE.into(),
             key,

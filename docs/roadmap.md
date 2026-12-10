@@ -40,6 +40,12 @@
 - `check run --accept KEY` and `Archagent-Accept` trailers (when the base allows them), shown with their source (ADR 16).
 - `archagent usage`: a usage spec with read/write effects per command, checked against clap by a test.
 
+## Milestone 2e: Claude Code hooks (done)
+
+- `hook claude`: an introduction at session start, refusal of an edit that breaks a layer, one check when the agent stops.
+- `edit.check`: judges the text a file would have, before it is written.
+- Import rules `enforce` by default. Changes to `archagent.toml` go to the user, by hash.
+
 ## Milestone 3: sessions and views
 
 1. Done: `session register|end|list|tree`, client keys and parent sessions, in a redb store.
@@ -53,6 +59,10 @@
 
 ## Known gaps
 
+- Both sides of a check use the `archagent.toml` of the worktree. A looser file passes its own violations; the Stop
+  hook only tells the user that the file differs from the base.
+- `edit.check` does not read `Archagent-Accept` trailers, so an accepted finding that is gone is refused when written again.
+- The Stop hook repeats its note about a changed `archagent.toml` at every stop until the change is on the base branch.
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
 - Not read as imports: `require()`, `new URL("./w.ts", import.meta.url)` and `import.meta.glob`. An `import()` with a
   computed specifier is skipped.

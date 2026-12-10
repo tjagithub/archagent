@@ -25,6 +25,18 @@ use serde::{Deserialize, Serialize};
 pub use graph::{Graph, resolve};
 pub use unresolved::missing_target;
 
+/// Modules that judge an edit before it is written; see `gate`.
+pub const GATED: [&str; 2] = ["layers", "package-paths"];
+
+/// The modules that are not signatures, and what each reports.
+const BUILT_IN: [(&str, &str); 5] = [
+    ("complexity", "a function that is too complex to read easily"),
+    ("cycles", "files that import each other in a loop"),
+    ("layers", "an import that the layer list does not allow"),
+    ("package-paths", "a relative import into another workspace package"),
+    ("unresolved", "an import of a file that does not exist"),
+];
+
 /// Where an import leads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
@@ -61,6 +73,8 @@ pub struct ModuleInfo {
     pub name: String,
     /// Level at the repository root, before views.
     pub level: Level,
+    /// What the module reports.
+    pub about: String,
     pub requires: Vec<String>,
     /// Why the module produces nothing, when it does not run.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -84,27 +98,34 @@ pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, Conf
     Ok(eval)
 }
 
+/// The rules of `GATED` only: what one edit can settle. A missing file or a cycle may be a step of a larger change.
+#[hotpath::measure]
+pub fn gate(analysis: &Analysis, policy: &Policy) -> Result<Vec<Finding>, ConfigError> {
+    let mut findings = layers::check(&Graph::build(analysis), policy)?;
+    findings.extend(package_paths::check(analysis, policy));
+    Ok(findings)
+}
+
 pub fn modules(policy: &Policy) -> Vec<ModuleInfo> {
-    let root = |name: &str| policy.effective(name, "", Level::Warn).level;
-    let mut out = vec![
-        ModuleInfo { name: "complexity".into(), level: root("complexity"), requires: vec![], inactive: None },
-        ModuleInfo { name: "cycles".into(), level: root("cycles"), requires: vec![], inactive: None },
-        ModuleInfo {
-            name: "layers".into(),
-            level: root("layers"),
+    let root = |name: &str| policy.effective(name, "").level;
+    let mut out: Vec<ModuleInfo> = BUILT_IN
+        .iter()
+        .map(|(name, about)| ModuleInfo {
+            name: (*name).into(),
+            level: root(name),
+            about: (*about).into(),
             requires: vec![],
-            inactive: policy.config.layers.is_empty().then(|| "no [[layer]] blocks in archagent.toml".into()),
-        },
-        ModuleInfo { name: "package-paths".into(), level: root("package-paths"), requires: vec![], inactive: None },
-        ModuleInfo { name: "unresolved".into(), level: root("unresolved"), requires: vec![], inactive: None },
-    ];
+            inactive: (*name == "layers" && policy.config.layers.is_empty())
+                .then(|| "no [[layer]] blocks in archagent.toml".into()),
+        })
+        .collect();
     for sig in signatures::effective_signatures(policy) {
         let name = format!("signature:{}", sig.name);
         let mut requires: Vec<String> = sig.same.iter().chain(&sig.differ).map(|a| format!("axis:{a}")).collect();
         requires.dedup();
         let missing = signatures::missing_axes(&sig);
         let inactive = (!missing.is_empty()).then(|| format!("needs unavailable axes: {}", missing.join(", ")));
-        out.push(ModuleInfo { level: root(&name), name, requires, inactive });
+        out.push(ModuleInfo { level: root(&name), name, about: signatures::about(&sig), requires, inactive });
     }
     out
 }

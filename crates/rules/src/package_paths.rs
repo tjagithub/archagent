@@ -48,7 +48,7 @@ pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
         for i in facts.imports.iter().filter(|i| i.specifier.starts_with('.')) {
             let Some(dir) = entered(&dirs, path, &i.specifier) else { continue };
             let Target::File(to) = resolve(path, &i.specifier, &files) else { continue };
-            let eff = policy.effective(MODULE, path, Level::Warn);
+            let eff = policy.effective(MODULE, path);
             if eff.level == Level::Off || !seen.insert(to.clone()) {
                 continue;
             }

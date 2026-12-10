@@ -121,6 +121,7 @@ dependencies = [
  "hotpath",
  "serde",
  "serde_json",
+ "tempfile",
  "usage-lib",
 ]
 

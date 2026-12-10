@@ -8,6 +8,7 @@ mod notes;
 mod range;
 mod worktrees;
 
+pub use git::blob_id;
 pub use notes::NOTES_REF;
 pub use range::{Spec, parse_range};
 use std::collections::{BTreeMap, BTreeSet};

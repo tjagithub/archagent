@@ -74,8 +74,19 @@ pub(crate) enum Noun {
         #[command(subcommand)]
         verb: BaselineVerb,
     },
+    /// Answer an agent's hook events: introduce the rules, refuse an edit that breaks one, check the finished change.
+    Hook {
+        #[command(subcommand)]
+        verb: HookVerb,
+    },
     /// Print the usage spec (usage.jdx.dev) for completions, docs and agents.
     Usage,
+}
+
+#[derive(Subcommand)]
+pub(crate) enum HookVerb {
+    /// Read a Claude Code hook event from stdin: SessionStart, SubagentStart, PreToolUse or Stop.
+    Claude,
 }
 
 #[derive(Subcommand)]

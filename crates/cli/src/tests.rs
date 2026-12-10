@@ -13,7 +13,7 @@ fn effect(path: &str) -> Option<Effect> {
         | "session tree" | "view tree" | "claim list" | "worktree list" | "baseline show" | "usage" => Effect::Read,
         "daemon start" | "daemon stop" | "session register" | "session end" | "baseline record" | "baseline push"
         | "baseline fetch" | "view open" | "view close" | "findings next" | "findings ack" | "findings defer"
-        | "claim acquire" | "claim release" => Effect::Write,
+        | "claim acquire" | "claim release" | "hook claude" => Effect::Write,
         _ => return None,
     })
 }

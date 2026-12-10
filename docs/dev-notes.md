@@ -482,6 +482,23 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
   hand from `archagent.toml`. The prototype takes 1.3–2.6 s per edit (two debug in-process checks).
 - `unresolved` cannot refuse an edit: an agent may write the import before the file. It belongs at Stop.
 
+## 2026-12-10: `hook claude` (`feat/claude-hook`)
+
+- Same task and model as the hook trial, now with the real hook, release build, three runs each:
+
+  | Setup | Finished clean | Edits per run | Mean cost | Mean output tokens | Mean turns |
+  |---|---|---|---|---|---|
+  | All four events | 3 of 3 | 3, 3, 3 | $0.046 | 1913 | 8.3 |
+  | Without the introduction | 3 of 3 (refused once, then fixed) | 4, 4, 4 | $0.066 | 2807 | 13 |
+
+- The refusal alone went from 0 of 3 to 3 of 3. The difference is its text: it names the layers both sides may import
+  and says that the task can go on. The introduction saves the refused edit.
+- Time per hook in Claude Code's log (psx-music, warm daemon): edit about 70 ms, three outliers of 240 to 440 ms; stop
+  100 to 125 ms; session start about 320 ms with the daemon start. The prototype took 1.3–2.6 s per edit.
+- Hook processes get `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, so `Agent::from_env` works in a hook as it is.
+- An import of a file that does not exist has no layer, so the edit check lets it pass; `unresolved` finds it at the stop.
+- `protocol.rs` passed 300 lines, so its pushed notices are in `protocol/notice.rs`. archunit globs have no `{a,b}`.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

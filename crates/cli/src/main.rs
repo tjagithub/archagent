@@ -5,6 +5,8 @@ mod args;
 mod baseline;
 mod claims;
 mod findings;
+mod hook;
+mod intro;
 mod render;
 #[cfg(test)]
 mod tests;
@@ -165,6 +167,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             print(json, &json!({ "path": path, "modules": rows }), |_| render::view(&path, &rows))?;
             Ok(ExitCode::SUCCESS)
         }
+        Noun::Hook { verb: HookVerb::Claude } => Ok(hook::claude(no_daemon)),
         noun if no_daemon => {
             let name = match noun {
                 Noun::Daemon { .. } => "daemon",

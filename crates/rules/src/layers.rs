@@ -34,12 +34,19 @@ fn layer_of<'a, 'c>(layers: &'a [Layer<'c>], path: &str) -> Option<&'a Layer<'c>
         .map(|(_, l)| l)
 }
 
+/// Layers that both sides may import, the importer's own included: where code they share can live.
+fn shared<'a>(from: &'a Layer, to: &Layer) -> Vec<&'a str> {
+    let open = |n: &&String| **n == to.config.name || to.config.may_import.contains(n);
+    std::iter::once(&from.config.name).chain(&from.config.may_import).filter(open).map(String::as_str).collect()
+}
+
 /// The key target, message and fix when `path` in layer `from` may not import `target`.
 fn violation(layers: &[Layer], from: &Layer, path: &str, target: &Target) -> Option<(String, String, String)> {
     let name = &from.config.name;
     match target {
         Target::File(t) => {
-            let to_name = &layer_of(layers, t)?.config.name;
+            let to = layer_of(layers, t)?;
+            let to_name = &to.config.name;
             if to_name == name || from.config.may_import.contains(to_name) {
                 return None;
             }
@@ -50,7 +57,15 @@ fn violation(layers: &[Layer], from: &Layer, path: &str, target: &Target) -> Opt
             Some((
                 t.clone(),
                 format!("{path} ({name}) imports {t} ({to_name}). Layer {name} may import only: {allowed}"),
-                format!("Depend on an interface owned by {name} and implement it in {to_name}."),
+                match shared(from, to).join(", ") {
+                    homes if homes.is_empty() => {
+                        format!("Depend on an interface owned by {name} and implement it in {to_name}.")
+                    }
+                    homes => format!(
+                        "Move the code it needs into a layer that {name} and {to_name} may both import ({homes}), \
+                         or depend on an interface owned by {name} and implement it in {to_name}."
+                    ),
+                },
             ))
         }
         Target::Package(pkg) if from.deny.iter().any(|m| m.is_match(pkg)) => Some((
@@ -71,7 +86,7 @@ pub fn check(graph: &Graph, policy: &Policy) -> Result<Vec<Finding>, ConfigError
     let mut out = Vec::new();
     for (path, edges) in &graph.imports {
         let Some(from) = layer_of(&layers, path) else { continue };
-        let eff = policy.effective(MODULE, path, Level::Warn);
+        let eff = policy.effective(MODULE, path);
         if eff.level == Level::Off {
             continue;
         }

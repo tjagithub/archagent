@@ -11,6 +11,14 @@ pub enum Level {
 }
 
 impl Level {
+    /// The level of a module that `archagent.toml` does not name: import rules block, the others report.
+    pub fn default_for(module: &str) -> Self {
+        match module {
+            "layers" | "cycles" | "unresolved" | "package-paths" => Level::Enforce,
+            _ => Level::Warn,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Level::Off => "off",

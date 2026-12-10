@@ -23,12 +23,15 @@ fn the_broker_uses_only_the_standard_library() {
 
 #[test]
 fn the_daemon_protocol_does_not_know_the_server_or_client() {
-    let rule = project_files()
-        .in_path("crates/daemon/src/protocol.rs")
-        .should_not()
-        .depend_on_files()
-        .in_path(pattern("crates/daemon/src/**").except("crates/daemon/src/protocol.rs"));
-    assert_passes!(rule);
+    let (root, parts) = ("crates/daemon/src/protocol.rs", "crates/daemon/src/protocol/**");
+    for subject in [root, parts] {
+        let rule = project_files()
+            .in_path(subject)
+            .should_not()
+            .depend_on_files()
+            .in_path(pattern("crates/daemon/src/**").except(root).except(parts));
+        assert_passes!(rule);
+    }
 }
 
 #[test]

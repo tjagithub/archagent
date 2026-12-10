@@ -40,7 +40,7 @@ pub fn check(graph: &Graph, analysis: &Analysis, policy: &Policy) -> Vec<Finding
             if analysis.files.contains_key(to) || exists(to, analysis) || to.ends_with("/$types") {
                 continue;
             }
-            let eff = policy.effective(MODULE, path, Level::Warn);
+            let eff = policy.effective(MODULE, path);
             if eff.level == Level::Off {
                 break;
             }

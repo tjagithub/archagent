@@ -27,7 +27,7 @@ paths = ["src/domain/**"]
 complexity = { level = "enforce", max_cognitive = 10 }
 ```
 
-Built-in rules (default `warn`):
+Built-in rules. The first four judge imports and default to `enforce`; the others default to `warn`:
 
 - `layers`: `[[layer]]` blocks with `may_import` and `deny_packages`. In TypeScript, `import()`, type imports, bundler
   queries (`./w.ts?worker`) and JSON files count like any import, here and in `cycles`.

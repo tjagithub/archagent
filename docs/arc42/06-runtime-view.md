@@ -19,6 +19,28 @@ sequenceDiagram
   Ag->>D: findings next
 ```
 
+## Claude Code hooks
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant CC as Claude Code
+  participant H as archagent hook claude
+  participant D as Daemon
+  CC->>H: SessionStart
+  H->>D: findings.next (marks older findings as sent)
+  H-->>CC: layers, rules, how findings arrive
+  CC->>H: PreToolUse (Edit or Write)
+  H->>D: edit.check (path, proposed text)
+  D->>D: layers and package-paths, with and without the edit
+  H-->>CC: nothing, or deny with the fix
+  CC->>H: PreToolUse on archagent.toml
+  H-->>U: ask (old SHA8 → new SHA8)
+  CC->>H: Stop
+  H->>D: findings.next (base → worktree, every rule)
+  H-->>CC: nothing, or block with the findings not sent yet
+```
+
 ## Pre-commit
 
 ```mermaid

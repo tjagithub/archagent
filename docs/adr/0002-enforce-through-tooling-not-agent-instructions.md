@@ -13,6 +13,8 @@ Rules in prompts, markdown and hook scripts depend on the agent reading and foll
 
 All rules live in a deterministic engine. The same code always gives the same result. The core contains no LLM.
 Agents reach the engine through standard surfaces (LSP, CLI, event stream, MCP).
+A harness hook is one more surface when it only passes engine results on (`archagent hook claude`). A hook script that
+holds a rule of its own stays rejected.
 
 ## Consequences
 

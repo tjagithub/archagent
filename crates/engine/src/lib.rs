@@ -2,6 +2,8 @@
 
 mod accept;
 mod baseline;
+mod edit;
+mod lock;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
@@ -32,8 +34,9 @@ fn analyze(path: &str, src: &str) -> FileFacts {
     }
 }
 pub use accept::TRAILER;
-pub use archagent_rules::{ModuleInfo, Notice};
+pub use archagent_rules::{GATED, ModuleInfo, Notice};
 pub use baseline::{Recorded, tool_id};
+pub use lock::policy_sha;
 
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
@@ -255,7 +258,7 @@ impl Engine {
         self.modules()
             .into_iter()
             .map(|m| {
-                let eff = self.policy.effective(&m.name, path, Level::Warn);
+                let eff = self.policy.effective(&m.name, path);
                 ViewRow { module: m.name, level: eff.level, views: eff.views, params: eff.params }
             })
             .collect()

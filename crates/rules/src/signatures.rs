@@ -53,6 +53,17 @@ pub fn effective_signatures(policy: &Policy) -> Vec<SignatureConfig> {
     out
 }
 
+/// What a signature reports.
+pub fn about(sig: &SignatureConfig) -> String {
+    match sig.name.as_str() {
+        "conflicting-truth" => "one constant with two values".into(),
+        "duplicate-definition" => "the same definition written twice".into(),
+        "shadowing" => "a name that hides another with a different meaning".into(),
+        "homonym" => "one exported name for two different things in a context".into(),
+        _ => format!("definitions with the same {}", sig.same.join(", ")),
+    }
+}
+
 pub fn missing_axes(sig: &SignatureConfig) -> Vec<String> {
     let mut missing: Vec<String> =
         sig.same.iter().chain(&sig.differ).filter(|a| axes::find(a).is_none()).cloned().collect();
@@ -93,7 +104,7 @@ fn orient<'a>(a: DefRef<'a>, b: DefRef<'a>, graph: &Graph) -> (DefRef<'a>, DefRe
 
 fn finding(sig: &SignatureConfig, a: DefRef, b: DefRef, policy: &Policy) -> Option<Finding> {
     let module = format!("signature:{}", sig.name);
-    let eff = policy.effective(&module, b.path, Level::Warn);
+    let eff = policy.effective(&module, b.path);
     if eff.level == Level::Off {
         return None;
     }

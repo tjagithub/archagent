@@ -58,9 +58,9 @@ impl Policy {
     }
 
     /// Settings for `module` at `path`. A key like `signature:x` also reads the `signature` group.
-    pub fn effective(&self, module: &str, path: &str, default: Level) -> Effective {
+    pub fn effective(&self, module: &str, path: &str) -> Effective {
         let keys = setting_keys(module);
-        let mut out = Effective { level: default, params: toml::Table::new(), views: Vec::new() };
+        let mut out = Effective { level: Level::default_for(module), params: toml::Table::new(), views: Vec::new() };
         apply(&mut out, &keys, |k| self.config.modules.get(k));
 
         let mut matching: Vec<(usize, &CompiledView)> = self
@@ -139,7 +139,7 @@ paths = ["src/domain/orders/**"]
 
     #[test]
     fn root_settings_apply_outside_views() {
-        let e = policy().effective("complexity", "src/app/a.ts", Level::Warn);
+        let e = policy().effective("complexity", "src/app/a.ts");
         assert_eq!(e.level, Level::Enforce);
         assert_eq!(e.param_u32("max_cognitive", 0), 15);
         assert!(e.views.is_empty());
@@ -148,8 +148,8 @@ paths = ["src/domain/orders/**"]
     #[test]
     fn views_lower_levels_and_override_params() {
         let p = policy();
-        assert_eq!(p.effective("complexity", "legacy/x.ts", Level::Warn).level, Level::Observe);
-        let domain = p.effective("complexity", "src/domain/orders/o.ts", Level::Warn);
+        assert_eq!(p.effective("complexity", "legacy/x.ts").level, Level::Observe);
+        let domain = p.effective("complexity", "src/domain/orders/o.ts");
         assert_eq!(domain.level, Level::Enforce);
         assert_eq!(domain.param_u32("max_cognitive", 0), 10);
         assert_eq!(domain.views, vec!["domain"]);
@@ -158,15 +158,16 @@ paths = ["src/domain/orders/**"]
     #[test]
     fn group_key_then_specific_key() {
         let p = policy();
-        let other = p.effective("signature:shadowing", "src/domain/orders/o.ts", Level::Observe);
+        let other = p.effective("signature:shadowing", "src/domain/orders/o.ts");
         assert_eq!(other.level, Level::Warn);
-        let ct = p.effective("signature:conflicting-truth", "src/domain/orders/o.ts", Level::Observe);
+        let ct = p.effective("signature:conflicting-truth", "src/domain/orders/o.ts");
         assert_eq!(ct.level, Level::Enforce);
         assert_eq!(ct.views, vec!["orders"]);
     }
 
     #[test]
     fn unconfigured_module_uses_default() {
-        assert_eq!(policy().effective("layers", "a.ts", Level::Warn).level, Level::Warn);
+        assert_eq!(policy().effective("layers", "a.ts").level, Level::Enforce);
+        assert_eq!(Policy::new(Config::default()).unwrap().effective("complexity", "a.ts").level, Level::Warn);
     }
 }

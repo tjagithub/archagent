@@ -45,7 +45,7 @@ may_import = ["core", "lang", "rules", "snapshot"]
 
 [[layer]]
 name = "protocol"
-paths = ["crates/daemon/src/protocol.rs"]
+paths = ["crates/daemon/src/protocol.rs", "crates/daemon/src/protocol/**"]
 may_import = ["core", "store"]
 
 [[layer]]
