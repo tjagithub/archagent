@@ -11,6 +11,8 @@ archagent checks its own code against this vocabulary.
 | Comparison | Two snapshots compared with git diff grammar. | diff |  |
 | Finding | One result of a rule, axis or signature, with a status and original → changed values. | diagnostic | issue, violation |
 | Axis | One dimension of a vector, with a feature extractor and a similarity score. | dimension |  |
+| Context | A part of the code in which a name has one meaning: a [[context]] block, else a package or crate. | bounded context |  |
+| Homonym | One exported name with two meanings in one context. |  |  |
 | Signature | A named pattern of axes that are the same and axes that differ. | overlap pattern |  |
 | Position vector | The place of a definition on the axes, used to find overlap. |  |  |
 | Quality vector | The radar of quality axes for a node, each 0 to 1, higher is better. | radar |  |

@@ -53,7 +53,13 @@ struct Collector<'s> {
 impl Collector<'_> {
     fn def(&mut self, name: &str, kind: DefKind, span: Span, exported: bool, value: Option<String>) {
         let line = self.lines.line(span);
-        self.facts.defs.push(Def { name: name.into(), kind, line, exported, value });
+        self.facts.defs.push(Def { name: name.into(), kind, line, exported, value, members: vec![] });
+    }
+
+    /// A definition that lists its members.
+    fn typed(&mut self, name: &str, kind: DefKind, span: Span, exported: bool, members: Vec<String>) {
+        let line = self.lines.line(span);
+        self.facts.defs.push(Def { name: name.into(), kind, line, exported, value: None, members });
     }
 
     fn import(&mut self, specifier: Option<&str>, span: Span, names: Option<Vec<String>>) {
@@ -84,16 +90,18 @@ impl Collector<'_> {
             }
             Declaration::ClassDeclaration(c) => {
                 if let Some(id) = &c.id {
-                    self.def(id.name.as_str(), DefKind::Class, c.span, exported, None);
+                    self.typed(id.name.as_str(), DefKind::Class, c.span, exported, members::class(c));
                 }
             }
             Declaration::TSInterfaceDeclaration(i) => {
-                self.def(i.id.name.as_str(), DefKind::Interface, i.span, exported, None)
+                self.typed(i.id.name.as_str(), DefKind::Interface, i.span, exported, members::interface(i))
             }
             Declaration::TSTypeAliasDeclaration(t) => {
-                self.def(t.id.name.as_str(), DefKind::Type, t.span, exported, None)
+                self.typed(t.id.name.as_str(), DefKind::Type, t.span, exported, members::alias(&t.type_annotation))
             }
-            Declaration::TSEnumDeclaration(e) => self.def(e.id.name.as_str(), DefKind::Enum, e.span, exported, None),
+            Declaration::TSEnumDeclaration(e) => {
+                self.typed(e.id.name.as_str(), DefKind::Enum, e.span, exported, members::enumeration(e))
+            }
             _ => {}
         }
     }
@@ -119,8 +127,9 @@ impl Collector<'_> {
                     self.def(name, DefKind::Function, f.span, true, None);
                 }
                 ExportDefaultDeclarationKind::ClassDeclaration(c) => {
-                    let name = c.id.as_ref().map_or("default", |id| id.name.as_str());
-                    self.def(name, DefKind::Class, c.span, true, None);
+                    // Unnamed default classes share no name, so their members say nothing about one.
+                    let Some(id) = &c.id else { return self.def("default", DefKind::Class, c.span, true, None) };
+                    self.typed(id.name.as_str(), DefKind::Class, c.span, true, members::class(c));
                 }
                 _ => {}
             },
@@ -192,6 +201,7 @@ pub fn analyze(path: &str, src: &str) -> FileFacts {
 }
 
 mod manifest;
+mod members;
 #[cfg(test)]
 mod tests;
 mod tsconfig;

@@ -87,3 +87,13 @@ fn manifests_name_the_library_crate() {
     assert_eq!(analyze("Cargo.toml", "[workspace]\nmembers = []\n").package, None);
     assert!(is_source("Cargo.toml") && is_source("crates/a/src/x.rs") && !is_source("README.md"));
 }
+
+#[test]
+fn lists_fields_variants_and_trait_items() {
+    let src = "pub struct A { pub y: u8, x: u8 }\npub struct T(u8);\npub enum E { Two, One(u8) }\n\
+               pub trait P { type Out; fn go(&self); }\npub trait Q: P { fn more(&self); }\n";
+    let f = analyze("src/lib.rs", src);
+    let members: Vec<_> = f.defs.iter().map(|d| (d.name.as_str(), d.members.join(","))).collect();
+    let expected = [("A", "x,y"), ("T", ""), ("E", "One,Two"), ("P", "Out,go"), ("Q", "")];
+    assert_eq!(members, expected.map(|(name, list)| (name, list.to_string())));
+}

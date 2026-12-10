@@ -3,7 +3,8 @@
 ## Position vector (overlap)
 
 Every definition has a position on a set of extendable axes.
-Built-in axes: name, scope/visibility, kind, concept, layer/context, value, AST shape, type signature.
+Built-in axes: `name`, `exact-name`, `scope`, `visible-name`, `exported`, `file`, `context`, `kind`, `namespace`, `value`, `members`.
+Planned: concept, AST shape, type signature.
 
 An axis is a trait: extract a feature from a node, and score the similarity of two features.
 Candidate pairs come from indexes (normalised name, concept, AST shape MinHash), never all pairs.
@@ -14,6 +15,7 @@ Candidate pairs come from indexes (normalised name, concept, AST shape MinHash),
 |---|---|---|
 | name, scope, kind, concept | value | conflicting source of truth |
 | exact name, visible by bare name, namespace (type/value) | kind | shadowing |
+| exact name, exported, context, namespace (type/value) | file, members | homonym: one name, two meanings |
 | concept, shape | name | duplication under another name |
 | concept | context, no SKOS mapping | broken context boundary |
 
@@ -23,6 +25,17 @@ name = "conflicting-truth"
 same = ["name", "scope", "kind", "concept"]
 differ = ["value"]
 severity = "error"
+```
+
+**Homonyms.** A name may mean two things in two bounded contexts, not in one. The `context` of a file is the
+`[[context]]` block whose glob has the longest literal prefix, else its nearest package or crate. `members` is the
+shared part of the field, method and variant names. It is unknown, and the pair stays quiet, when a type inherits,
+is a union or has a computed key.
+
+```toml
+[[context]]
+name = "shipping"
+paths = ["src/shipping/**"]
 ```
 
 ## Quality vector (radar)

@@ -1,5 +1,5 @@
 use archagent_core::config::{ConfigError, LayerConfig};
-use archagent_core::view::compile_glob;
+use archagent_core::view::{compile_glob, specificity};
 use archagent_core::{Finding, Level, Policy};
 use globset::GlobMatcher;
 
@@ -19,7 +19,7 @@ fn compile(config: &LayerConfig) -> Result<Layer<'_>, ConfigError> {
     let paths = config
         .paths
         .iter()
-        .map(|p| Ok((compile_glob(p, &owner)?, p.find(['*', '?', '[', '{']).unwrap_or(p.len()))))
+        .map(|p| Ok((compile_glob(p, &owner)?, specificity(p))))
         .collect::<Result<_, ConfigError>>()?;
     let deny = config.deny_packages.iter().map(|p| compile_glob(p, &owner)).collect::<Result<_, _>>()?;
     Ok(Layer { config, paths, deny })

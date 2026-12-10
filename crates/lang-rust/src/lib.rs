@@ -2,6 +2,7 @@
 //! Parsing uses syn, as cccc-rs does for complexity. Cargo manifests give crate names.
 
 mod collect;
+mod members;
 
 use std::path::Path;
 

@@ -1,0 +1,68 @@
+//! Which bounded context a file belongs to. A name should have one meaning inside a context.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use archagent_core::config::{ConfigError, ContextConfig};
+use archagent_core::view::{compile_glob, specificity};
+use globset::GlobMatcher;
+
+use crate::Analysis;
+
+/// File → context: a `[[context]]` name, else the directory of the nearest package or crate, with a final `/`.
+#[derive(Debug, Default)]
+pub struct Contexts(BTreeMap<String, String>);
+
+type Globs<'c> = (&'c str, Vec<(GlobMatcher, usize)>);
+
+fn compile(config: &ContextConfig) -> Result<Globs<'_>, ConfigError> {
+    let owner = format!("context {}", config.name);
+    let globs = config.paths.iter().map(|p| Ok((compile_glob(p, &owner)?, specificity(p))));
+    Ok((&config.name, globs.collect::<Result<_, ConfigError>>()?))
+}
+
+/// The context whose matching glob has the longest literal prefix.
+fn configured<'c>(contexts: &[Globs<'c>], path: &str) -> Option<&'c str> {
+    contexts
+        .iter()
+        .filter_map(|(name, globs)| {
+            let best = globs.iter().filter(|(m, _)| m.is_match(path)).map(|(_, s)| *s).max();
+            best.map(|s| (s, *name))
+        })
+        .max_by_key(|(s, _)| *s)
+        .map(|(_, name)| name)
+}
+
+fn parent(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(dir, _)| dir)
+}
+
+fn package<'p>(packages: &BTreeSet<&str>, path: &'p str) -> &'p str {
+    let mut dir = parent(path);
+    while !dir.is_empty() && !packages.contains(dir) {
+        dir = parent(dir);
+    }
+    dir
+}
+
+fn is_manifest(path: &str) -> bool {
+    matches!(path.rsplit('/').next(), Some("package.json" | "Cargo.toml"))
+}
+
+impl Contexts {
+    pub fn new(analysis: &Analysis, config: &[ContextConfig]) -> Result<Self, ConfigError> {
+        let contexts = config.iter().map(compile).collect::<Result<Vec<_>, _>>()?;
+        let packages = analysis.files.keys().filter(|p| is_manifest(p)).map(|p| parent(p)).collect();
+        let context = |path: &str| match configured(&contexts, path) {
+            Some(name) => name.to_string(),
+            None => format!("{}/", package(&packages, path)),
+        };
+        Ok(Self(analysis.files.keys().map(|p| (p.clone(), context(p))).collect()))
+    }
+
+    pub fn of(&self, path: &str) -> Option<&str> {
+        self.0.get(path).map(String::as_str)
+    }
+}
+
+#[cfg(test)]
+mod tests;

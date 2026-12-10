@@ -24,6 +24,9 @@ pub struct Def {
     pub exported: bool,
     /// Initializer source with whitespace collapsed, for constants and variables.
     pub value: Option<String>,
+    /// Sorted field, method and variant names. Empty when there are none, or when the list would be incomplete.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub members: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

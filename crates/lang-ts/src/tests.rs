@@ -107,3 +107,33 @@ fn tsconfigs_read_extends_base_url_and_paths_through_comments() {
     let pkg = analyze("package.json", r##"{"imports": {"#lib/*": {"types": "./l/*.d.ts", "default": "./l/*.js"}}}"##);
     assert_eq!(pkg.subpath_imports[0].1, ["./l/*.d.ts", "./l/*.js"]);
 }
+
+#[test]
+fn lists_members_only_when_the_list_is_complete() {
+    let src = r#"
+export interface Plain { b: string; "a": number; run(): void; [k: string]: unknown }
+export interface Child extends Plain { c: string }
+export interface Computed { [Symbol.iterator](): void; d: string }
+export type Literal = { x: 1 };
+export type Union = { x: 1 } | { y: 1 };
+export class Service { #secret = 1; static made = 0; constructor(private repo: Repo, plain: number) {} get size() { return 1; } }
+export class Sub extends Service { extra = 1 }
+export enum Color { Red, "Dark-Blue" }
+export default class { x = 1 }
+"#;
+    let f = analyze("src/m.ts", src);
+    assert!(f.parse_errors.is_empty(), "{:?}", f.parse_errors);
+    let members: Vec<_> = f.defs.iter().map(|d| (d.name.as_str(), d.members.join(","))).collect();
+    let expected = [
+        ("Plain", "a,b,run"),
+        ("Child", ""),
+        ("Computed", ""),
+        ("Literal", "x"),
+        ("Union", ""),
+        ("Service", "made,repo,size"),
+        ("Sub", ""),
+        ("Color", "Dark-Blue,Red"),
+        ("default", ""),
+    ];
+    assert_eq!(members, expected.map(|(name, list)| (name, list.to_string())));
+}

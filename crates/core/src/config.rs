@@ -29,6 +29,8 @@ pub struct Config {
     pub views: Vec<ViewConfig>,
     #[serde(default, rename = "layer")]
     pub layers: Vec<LayerConfig>,
+    #[serde(default, rename = "context")]
+    pub contexts: Vec<ContextConfig>,
     #[serde(default, rename = "signature")]
     pub signatures: Vec<SignatureConfig>,
     #[serde(default)]
@@ -112,6 +114,14 @@ pub struct LayerConfig {
     /// Package globs this layer must not import, for example `express` or `@prisma/*`.
     #[serde(default)]
     pub deny_packages: Vec<String>,
+}
+
+/// `[[context]]`: a bounded context, inside which a name has one meaning.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContextConfig {
+    pub name: String,
+    pub paths: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

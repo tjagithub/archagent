@@ -5,7 +5,7 @@
 - Crates: `core` (config, levels, views, findings, delivery), `snapshot` (gix; the git CLI only for notes writes, fetch and push), `lang-ts` (oxc, cccc-es), `rules`, `engine`, `cli`.
 - Snapshots `base`, `head`, `staged`, `worktree` and any revision, compared with git diff grammar.
 - TS extractor: imports, top-level definitions, function complexity.
-- Axes `name`, `exact-name`, `scope`, `visible-name`, `kind`, `namespace`, `value`. Signatures `conflicting-truth`, `duplicate-definition`, `shadowing`, and `[[signature]]` blocks. A signature with an unknown axis is disabled with a notice.
+- Axes `name`, `exact-name`, `scope`, `visible-name`, `kind`, `namespace`, `value`, later `exported`, `file`, `context`, `members`. Signatures `conflicting-truth`, `duplicate-definition`, `shadowing`, later `homonym`, and `[[signature]]` blocks. A signature with an unknown axis is disabled with a notice.
 - Layer rules (`may_import`, `deny_packages`) and `complexity` (`max_cognitive`).
 - Static `[[view]]` blocks. Delivery with extent, budget, grouping and pages.
 - Commands: `check run [RANGE]`, `module list`, `view show <path>`. Exit 1 when an enforced finding is new or worse, exit 2 on usage or config errors.
@@ -45,7 +45,7 @@
 1. Done: `session register|end|list|tree`, client keys and parent sessions, in a redb store.
 2. Done: runtime views, `view open|close|tree` and `check run --view`, with roll-ups of closed views.
 3. Done: `findings next|ack|defer`, once per view or session; claims on layers and path globs.
-   Open: claims on contexts and concepts once the config has them; overlap through imports; `check` warnings on claims.
+   Open: claims on contexts (the config has `[[context]]` now) and on concepts; overlap through imports; `check` warnings on claims.
 4. Done: an event log in redb, `seq` on each event, `events watch --since N` replays, then goes on live.
 5. Done: pushed notifications are `findings.changed` and `view.closed` (with the roll-up), both logged and replayed.
 6. Done: gix reads revisions, trees, the index, untracked files, blobs, worktrees, notes and trailers (ADR 6).
@@ -60,7 +60,8 @@
   `extends` of a package (`@tsconfig/node20`), `references` and `rootDirs`.
 - A cycle is keyed by its members' common directory. A cycle that spreads into a parent directory gets a new key.
 - `shadowing` reads only top-level definitions, so a local that hides an import is not seen.
-- A warm daemon check is barely faster than a cold one on a 500-file repository.
+- `homonym` compares only complete member lists, so a type that inherits is never compared (rollup's two
+  `ImportSpecifier`). `export { X }` after the declaration does not count as exported.
 - Rust paths: `#[path]` attributes, macro bodies and paths inside inline modules are not followed; a path
   through a `pub use` re-export resolves to the re-exporting file.
 - The blob-ID cache never evicts entries.

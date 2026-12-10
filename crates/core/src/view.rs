@@ -30,7 +30,7 @@ pub struct Policy {
 }
 
 /// Length of the literal prefix of a glob, used to order views from outer to inner.
-fn specificity(glob: &str) -> usize {
+pub fn specificity(glob: &str) -> usize {
     glob.find(['*', '?', '[', '{']).unwrap_or(glob.len())
 }
 

@@ -374,6 +374,19 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
   The blob cache does its job: `Engine::analyze` takes about 0.1 ms per side. If larger repositories need it, keep the
   base side's findings per commit and policy, then skip the hash of files whose index stat matches.
 
+## 2026-12-10: homonyms, one name with two meanings
+
+- `Def.members` holds the sorted field, method and variant names. Both adapters fill it in `members.rs`, and leave it
+  empty when the list would be partial (inheritance, unions, computed keys).
+- New axes `exported`, `file`, `context` and `members`, and the signature `homonym`. `file` is there because TypeScript
+  merges interfaces that share a name in one file. `rules/src/contexts.rs` maps files to contexts.
+- Field test, empty base, all findings: pueue 2 (`Client`, `CliArguments`), zod 4.6.7 1 (`ParseContext` in v3 and v4),
+  rxjs, rollup, meriyah and archagent 0. All three are real. `[[context]]` blocks for v3 and v4 clear the zod one.
+- Missed: rollup's two `ImportSpecifier` types, as one inherits.
+- Speed: zod takes 0.31 s cold before and after, on the same clone. That day's machine was slower than in the hotpath
+  entry, so compare builds side by side, not with old numbers.
+- A build from before this change rejects `[[context]]` as an unknown field.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

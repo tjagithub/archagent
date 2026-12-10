@@ -3,6 +3,7 @@
 mod aliases;
 pub mod axes;
 mod complexity;
+mod contexts;
 mod cycles;
 mod graph;
 mod layers;
@@ -61,7 +62,8 @@ pub struct ModuleInfo {
 
 #[hotpath::measure]
 pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, ConfigError> {
-    let graph = Graph::build(analysis);
+    let mut graph = Graph::build(analysis);
+    graph.contexts = contexts::Contexts::new(analysis, &policy.config.contexts)?;
     let mut eval = Evaluation::default();
     eval.findings.extend(complexity::check(analysis, policy));
     eval.findings.extend(layers::check(&graph, policy)?);

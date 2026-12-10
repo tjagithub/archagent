@@ -8,6 +8,8 @@ use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{Attribute, Item, UseTree, Visibility};
 
+use crate::members;
+
 const MAX_VALUE: usize = 200;
 
 pub(crate) fn facts(file: &syn::File, src: &str) -> FileFacts {
@@ -57,7 +59,13 @@ impl Collector<'_> {
             let text = t.split_whitespace().collect::<Vec<_>>().join(" ");
             text.chars().take(MAX_VALUE).collect()
         });
-        self.facts.defs.push(Def { name, kind, line: line(span), exported, value });
+        self.facts.defs.push(Def { name, kind, line: line(span), exported, value, members: vec![] });
+    }
+
+    /// A definition that lists its members.
+    fn typed(&mut self, ident: &syn::Ident, kind: DefKind, span: Span, vis: &Visibility, members: Vec<String>) {
+        let exported = !matches!(vis, Visibility::Inherited);
+        self.facts.defs.push(Def { name: ident.to_string(), kind, line: line(span), exported, value: None, members });
     }
 
     /// Top-level items, and those of inline modules outside tests.
@@ -73,10 +81,10 @@ impl Collector<'_> {
                     }
                 }
                 Item::Fn(f) => self.def(f.sig.ident.to_string(), DefKind::Function, span, &f.vis, None),
-                Item::Struct(s) => self.def(s.ident.to_string(), DefKind::Struct, span, &s.vis, None),
-                Item::Union(u) => self.def(u.ident.to_string(), DefKind::Struct, span, &u.vis, None),
-                Item::Enum(e) => self.def(e.ident.to_string(), DefKind::Enum, span, &e.vis, None),
-                Item::Trait(t) => self.def(t.ident.to_string(), DefKind::Trait, span, &t.vis, None),
+                Item::Struct(s) => self.typed(&s.ident, DefKind::Struct, span, &s.vis, members::fields(&s.fields)),
+                Item::Union(u) => self.typed(&u.ident, DefKind::Struct, span, &u.vis, members::named(&u.fields.named)),
+                Item::Enum(e) => self.typed(&e.ident, DefKind::Enum, span, &e.vis, members::variants(e)),
+                Item::Trait(t) => self.typed(&t.ident, DefKind::Trait, span, &t.vis, members::items(t)),
                 Item::Type(t) => self.def(t.ident.to_string(), DefKind::Type, span, &t.vis, None),
                 Item::Const(c) => self.def(c.ident.to_string(), DefKind::Const, span, &c.vis, Some(&c.expr)),
                 Item::Static(s) => self.def(s.ident.to_string(), DefKind::Variable, span, &s.vis, Some(&s.expr)),

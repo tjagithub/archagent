@@ -32,6 +32,12 @@ fn defaults() -> Vec<SignatureConfig> {
             &["kind"],
             "Rename one of them: the same name has two meanings here.",
         ),
+        sig(
+            "homonym",
+            &["name", "exact-name", "exported", "context", "namespace"],
+            &["file", "members"],
+            "Give one of them its own name, or reuse {a}. If both names are right, put them in separate [[context]] blocks.",
+        ),
     ]
 }
 

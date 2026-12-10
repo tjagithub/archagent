@@ -151,7 +151,68 @@ impl Axis for Namespace {
     }
 }
 
-pub static BUILTIN: &[&dyn Axis] = &[&Name, &ExactName, &Scope, &VisibleName, &Kind, &Namespace, &Value];
+/// Both definitions are offered to other files.
+struct Exported;
+impl Axis for Exported {
+    fn name(&self) -> &'static str {
+        "exported"
+    }
+    fn similarity(&self, a: DefRef, b: DefRef, _: &Graph) -> Option<f32> {
+        Some(score(a.def.exported && b.def.exported))
+    }
+}
+
+/// The same file. TypeScript merges declarations that share a name in one file.
+struct File;
+impl Axis for File {
+    fn name(&self) -> &'static str {
+        "file"
+    }
+    fn similarity(&self, a: DefRef, b: DefRef, _: &Graph) -> Option<f32> {
+        Some(score(a.path == b.path))
+    }
+}
+
+struct Context;
+impl Axis for Context {
+    fn name(&self) -> &'static str {
+        "context"
+    }
+    fn similarity(&self, a: DefRef, b: DefRef, graph: &Graph) -> Option<f32> {
+        Some(score(graph.contexts.of(a.path)? == graph.contexts.of(b.path)?))
+    }
+}
+
+/// Shared share of the field, method and variant names (Jaccard). `None` when either list is unknown.
+struct Members;
+impl Axis for Members {
+    fn name(&self) -> &'static str {
+        "members"
+    }
+    fn similarity(&self, a: DefRef, b: DefRef, _: &Graph) -> Option<f32> {
+        let (a, b) = (&a.def.members, &b.def.members);
+        if a.is_empty() || b.is_empty() {
+            return None;
+        }
+        let shared = a.iter().filter(|m| b.binary_search(m).is_ok()).count();
+        Some(shared as f32 / (a.len() + b.len() - shared) as f32)
+    }
+    fn describe(&self, a: DefRef, b: DefRef) -> Option<String> {
+        Some(format!("{} → {}", only(&a.def.members, &b.def.members), only(&b.def.members, &a.def.members)))
+    }
+}
+
+const SHOWN_MEMBERS: usize = 4;
+
+/// The first members that `of` has and `other` does not.
+fn only(of: &[String], other: &[String]) -> String {
+    let own: Vec<&str> = of.iter().filter(|m| !other.contains(m)).map(String::as_str).collect();
+    let more = if own.len() > SHOWN_MEMBERS { ", …" } else { "" };
+    if own.is_empty() { "none of its own".into() } else { own[..own.len().min(SHOWN_MEMBERS)].join(", ") + more }
+}
+
+pub static BUILTIN: &[&dyn Axis] =
+    &[&Name, &ExactName, &Scope, &VisibleName, &Kind, &Namespace, &Value, &Exported, &File, &Context, &Members];
 
 pub fn find(name: &str) -> Option<&'static dyn Axis> {
     BUILTIN.iter().copied().find(|a| a.name() == name)

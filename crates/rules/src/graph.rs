@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::aliases::Aliases;
+use crate::contexts::Contexts;
 use crate::packages::Packages;
 use crate::rust_paths::{self, Crates};
 use crate::specifier::{package_name, probe};
@@ -14,6 +15,7 @@ pub struct Graph {
     pub file_edges: BTreeSet<(String, String)>,
     /// (importer, file) → the names the importer binds from it unqualified; `None` for all.
     names: BTreeMap<(String, String), Option<BTreeSet<String>>>,
+    pub contexts: Contexts,
 }
 
 impl Graph {
