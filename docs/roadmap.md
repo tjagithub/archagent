@@ -5,7 +5,7 @@
 - Crates: `core` (config, levels, views, findings, delivery), `snapshot` (gix; the git CLI only for notes writes, fetch and push), `lang-ts` (oxc, cccc-es), `rules`, `engine`, `cli`.
 - Snapshots `base`, `head`, `staged`, `worktree` and any revision, compared with git diff grammar.
 - TS extractor: imports, top-level definitions, function complexity.
-- Axes `name`, `exact-name`, `scope`, `visible-name`, `kind`, `namespace`, `value`, later `exported`, `file`, `context`, `members`. Signatures `conflicting-truth`, `duplicate-definition`, `shadowing`, later `homonym`, and `[[signature]]` blocks. A signature with an unknown axis is disabled with a notice.
+- Axes `name`, `exact-name`, `scope`, `visible-name`, `kind`, `namespace`, `value`, later `exported`, `file`, `context`, `members`, `fixed`. Signatures `conflicting-truth`, `duplicate-definition`, `shadowing`, later `homonym`, and `[[signature]]` blocks. A signature with an unknown axis is disabled with a notice.
 - Layer rules (`may_import`, `deny_packages`) and `complexity` (`max_cognitive`).
 - Static `[[view]]` blocks. Delivery with extent, budget, grouping and pages.
 - Commands: `check run [RANGE]`, `module list`, `view show <path>`. Exit 1 when an enforced finding is new or worse, exit 2 on usage or config errors.
@@ -60,7 +60,8 @@
   followed. Other data files (`.css`, `.wasm`, `.svg`) stay unresolved.
 - Findings follow a moved file, not code moved between files: a function split into another file is `new` there.
   An `Archagent-Accept` trailer names the old key, so it stops matching when the file moves later in the branch.
-- `conflicting-truth` ignores case and compares computed values, so `r` and `R` in one script conflict.
+- `conflicting-truth` misses one fact under two spellings (`maxRetries = 3`, `MAX_RETRIES = 5`), and a value that uses an
+  imported constant (`5 * SECOND`), as each file is read on its own.
 - No rule makes other packages be imported by name instead of by relative path, or finds orphan files.
 - Bare imports of workspace packages resolve through `package.json` `exports` (or `source`/`module`/`main`).
   tsconfig `paths` and `baseUrl` come from the nearest `tsconfig.json`/`jsconfig.json`, and `#x` imports from the

@@ -21,7 +21,7 @@ fn defaults() -> Vec<SignatureConfig> {
     vec![
         sig(
             "conflicting-truth",
-            &["name", "scope", "kind"],
+            &["name", "exact-name", "scope", "kind", "fixed"],
             &["value"],
             "Import and reuse {a}, or rename this if it is a different concept.",
         ),

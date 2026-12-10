@@ -78,6 +78,28 @@ fn collects_imports_and_definitions() {
 }
 
 #[test]
+fn tells_fixed_values_from_computed_ones() {
+    let src = r#"import { IMPORTED } from "./m";
+enum Level { High = 1 }
+const base = -(60 * 1000) as number;
+let moving = 1;
+const yes = [base * 2, `${base}ms`, { a: [1, , /x/g], ["k" + 1]: null, ...{ b: Level.High } }, undefined] as const;
+const frozen = Object.freeze({ kinds: new Set(["a", "b"]) });
+const no1 = load();
+const no2 = [1, moving];
+const no3 = { run: () => 1 };
+const no4 = IMPORTED * 2;
+const no5 = new Float32Array(16);
+const no6 = `${process.env.HOME}/x`;
+const no7 = await 1;
+"#;
+    let f = analyze("src/x.ts", src);
+    assert!(f.parse_errors.is_empty(), "{:?}", f.parse_errors);
+    let fixed: Vec<&str> = f.defs.iter().filter(|d| d.fixed).map(|d| d.name.as_str()).collect();
+    assert_eq!(fixed, ["base", "moving", "yes", "frozen"]);
+}
+
+#[test]
 fn measures_complexity() {
     let f = analyze("src/x.ts", SRC);
     let handle = f.functions.iter().find(|m| m.name == "handle").expect("handle measured");

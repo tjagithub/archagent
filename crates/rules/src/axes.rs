@@ -96,6 +96,17 @@ impl Axis for Value {
     }
 }
 
+/// Both values are the same on every run, so they can state a fact. A computed one states how to get it.
+struct Fixed;
+impl Axis for Fixed {
+    fn name(&self) -> &'static str {
+        "fixed"
+    }
+    fn similarity(&self, a: DefRef, b: DefRef, _: &Graph) -> Option<f32> {
+        Some(score(a.def.fixed && b.def.fixed))
+    }
+}
+
 /// One definition is usable by its bare name where the other is: same file, or imported by name, not through a
 /// namespace (`import * as ns`).
 struct VisibleName;
@@ -212,7 +223,7 @@ fn only(of: &[String], other: &[String]) -> String {
 }
 
 pub static BUILTIN: &[&dyn Axis] =
-    &[&Name, &ExactName, &Scope, &VisibleName, &Kind, &Namespace, &Value, &Exported, &File, &Context, &Members];
+    &[&Name, &ExactName, &Scope, &VisibleName, &Kind, &Namespace, &Value, &Fixed, &Exported, &File, &Context, &Members];
 
 pub fn find(name: &str) -> Option<&'static dyn Axis> {
     BUILTIN.iter().copied().find(|a| a.name() == name)

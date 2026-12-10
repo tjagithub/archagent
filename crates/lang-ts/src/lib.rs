@@ -52,15 +52,23 @@ struct Collector<'s> {
 }
 
 impl Collector<'_> {
-    fn def(&mut self, name: &str, kind: DefKind, span: Span, exported: bool, value: Option<String>) {
+    fn def(&mut self, name: &str, kind: DefKind, span: Span, exported: bool, init: Option<&Expression>) {
         let line = self.lines.line(span);
-        self.facts.defs.push(Def { name: name.into(), kind, line, exported, value, members: vec![] });
+        let known = |n: &str| {
+            self.facts
+                .defs
+                .iter()
+                .any(|d| d.name == n && (d.kind == DefKind::Enum || d.kind == DefKind::Const && d.fixed))
+        };
+        let fixed = init.is_some_and(|e| fixed::fixed(e, &known));
+        let value = init.and_then(|e| value_text(self.src, e));
+        self.facts.defs.push(Def { name: name.into(), kind, line, exported, value, fixed, members: vec![] });
     }
 
     /// A definition that lists its members.
     fn typed(&mut self, name: &str, kind: DefKind, span: Span, exported: bool, members: Vec<String>) {
         let line = self.lines.line(span);
-        self.facts.defs.push(Def { name: name.into(), kind, line, exported, value: None, members });
+        self.facts.defs.push(Def { name: name.into(), kind, line, exported, value: None, fixed: false, members });
     }
 
     /// Without a bundler query: `./w.ts?worker` depends on `./w.ts`.
@@ -80,8 +88,7 @@ impl Collector<'_> {
                 };
                 for d in &v.declarations {
                     if let BindingPattern::BindingIdentifier(id) = &d.id {
-                        let value = d.init.as_ref().and_then(|e| value_text(self.src, e));
-                        self.def(id.name.as_str(), kind, d.span, exported, value);
+                        self.def(id.name.as_str(), kind, d.span, exported, d.init.as_ref());
                     }
                 }
             }
@@ -208,6 +215,7 @@ pub fn analyze(path: &str, src: &str) -> FileFacts {
     facts
 }
 
+mod fixed;
 mod manifest;
 mod members;
 mod nested;

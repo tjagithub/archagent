@@ -59,13 +59,23 @@ impl Collector<'_> {
             let text = t.split_whitespace().collect::<Vec<_>>().join(" ");
             text.chars().take(MAX_VALUE).collect()
         });
-        self.facts.defs.push(Def { name, kind, line: line(span), exported, value, members: vec![] });
+        // The compiler evaluates every `const` and `static`.
+        let fixed = value.is_some();
+        self.facts.defs.push(Def { name, kind, line: line(span), exported, value, fixed, members: vec![] });
     }
 
     /// A definition that lists its members.
     fn typed(&mut self, ident: &syn::Ident, kind: DefKind, span: Span, vis: &Visibility, members: Vec<String>) {
         let exported = !matches!(vis, Visibility::Inherited);
-        self.facts.defs.push(Def { name: ident.to_string(), kind, line: line(span), exported, value: None, members });
+        self.facts.defs.push(Def {
+            name: ident.to_string(),
+            kind,
+            line: line(span),
+            exported,
+            value: None,
+            fixed: false,
+            members,
+        });
     }
 
     /// Top-level items, and those of inline modules outside tests.

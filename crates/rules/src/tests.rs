@@ -35,6 +35,18 @@ fn conflicting_truth_across_an_import() {
 }
 
 #[test]
+fn only_fixed_values_under_one_spelling_conflict() {
+    let a = analysis(&[
+        ("src/a.ts", "export const RATE = 3;\nexport const MODES = ['a'];\nexport const tempo = 5;\n"),
+        ("src/b.ts", "import { x } from './a';\nexport const RATE = load();\nexport const MODES = ['b'];\n"),
+        ("src/c.ts", "import { x } from './a';\nconst TEMPO = 6;\nconst r = 1;\nconst R = 2;\n"),
+    ]);
+    let findings = evaluate(&a, &policy("")).unwrap().findings;
+    let keys: Vec<&str> = findings.iter().map(|f| f.key.as_str()).collect();
+    assert_eq!(keys, ["signature:conflicting-truth:src/b.ts:MODES:src/a.ts:MODES"], "{findings:#?}");
+}
+
+#[test]
 fn no_overlap_without_visibility() {
     let a = analysis(&[("src/a.ts", "export const LIMIT = 1;\n"), ("src/b.ts", "export const LIMIT = 2;\n")]);
     let eval = evaluate(&a, &policy("")).unwrap();

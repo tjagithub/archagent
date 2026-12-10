@@ -439,6 +439,15 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - The 59 commits of psx-music again: all 35 `complexity` findings on moved files are gone, and one false
   `conflicting-truth`. The two enforced failures stay. `git diff -M` served as the reference.
 
+## 2026-12-10: conflicting-truth compares fixed values
+
+- `conflicting-truth` now needs one spelling (`exact-name`) and two fixed values (`fixed`, a new axis). The TS side
+  reads that from the syntax tree in `lang-ts/src/fixed.rs`, as the value text cannot tell `load()` from a constant.
+- The 59 commits of psx-music: the 9 false findings are gone and nothing else changed. `fixed` alone removes 8;
+  the ninth was `t = 0` next to `T = ['vib', …]` in one script.
+- `duplicate-definition` keeps its loose names: two copies of one computed value are still copies.
+- vectors.md showed a `concept` axis in this signature that does not exist yet; corrected.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
