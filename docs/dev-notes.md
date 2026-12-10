@@ -419,6 +419,16 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
   findings are false, mostly one-letter script variables that differ by case.
 - The remaining gaps are in the roadmap.
 
+## 2026-12-10: dynamic, worker and JSON imports
+
+- `lang-ts/src/nested.rs` walks the whole program with `oxc_ast_visit` (already in the lockfile through cccc-es) for
+  `import()`, `import("./x").T` and `import x = require()`. The collector still reads module statements itself.
+- A bundler query is cut in the adapter, so the rules only see plain specifiers.
+- `import d from "./x.json" with { type: "json" }` needed no parser work, but data files are not in the snapshot. Their
+  path is enough for `layers`, so they resolve without being read.
+- psx-music again, with a stub JSON import on a scratch branch: 8 of the 11 seeds caught (was 6). The JSON and lazy-cycle
+  seeds match depcruise. The 59-commit replay gives the same 135 findings, and the clean head stays clean.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

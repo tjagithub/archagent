@@ -29,6 +29,28 @@ fn namespace_and_renamed_imports_bind_no_source_names() {
 }
 
 #[test]
+fn imports_in_expressions_and_types_are_read_without_their_query() {
+    let src = r#"import W from "./w.ts?worker&url";
+const lazy = () => import("./lazy");
+import data from "./d.json" with { type: "json" };
+type T = import("./t").T<typeof import("./u")>;
+async function f(name: string) {
+  await import(`./plain`);
+  await import(`./${name}`);
+  return import("./e.json", { with: { type: "json" } });
+}
+import legacy = require("./legacy");
+"#;
+    let f = analyze("src/x.ts", src);
+    assert!(f.parse_errors.is_empty(), "{:?}", f.parse_errors);
+    let imports: Vec<(&str, u32)> = f.imports.iter().map(|i| (i.specifier.as_str(), i.line)).collect();
+    let expected = [("./w.ts", 1), ("./lazy", 2), ("./d.json", 3), ("./t", 4), ("./u", 4), ("./plain", 6)];
+    assert_eq!(imports[..6], expected);
+    assert_eq!(imports[6..], [("./e.json", 8), ("./legacy", 10)]);
+    assert_eq!(f.imports[1].names, Some(vec![]), "a dynamic import binds no names");
+}
+
+#[test]
 fn collects_imports_and_definitions() {
     let f = analyze("src/x.ts", SRC);
     assert!(f.parse_errors.is_empty(), "{:?}", f.parse_errors);

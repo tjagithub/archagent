@@ -2,6 +2,9 @@
 
 use std::collections::BTreeSet;
 
+#[cfg(test)]
+mod tests;
+
 const RESOLVE_EXTS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
 pub(crate) fn normalize(path: &str) -> Option<String> {
@@ -42,6 +45,11 @@ pub(crate) fn package_name(spec: &str) -> String {
         (Some(first), _) => first.to_string(),
         _ => spec.to_string(),
     }
+}
+
+/// A JSON data file by its path alone. The snapshot does not hold data files, so nothing checks that it exists.
+pub(crate) fn data_file(base: &str) -> Option<String> {
+    if base.ends_with(".json") { normalize(base) } else { None }
 }
 
 /// The file `base` names: itself, its TypeScript twin for a `.js` name, with an extension, or its index.

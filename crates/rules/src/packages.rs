@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use archagent_core::facts::FileFacts;
 
-use crate::specifier::{capture, join, package_name, probe};
+use crate::specifier::{capture, data_file, join, package_name, probe};
 use crate::{Analysis, Target};
 
 /// Workspace packages by name: manifest directory (`""` at the root) and its facts.
@@ -35,7 +35,7 @@ impl<'a> Packages<'a> {
         let mut candidates: Vec<String> =
             exported.flat_map(|(star, targets)| targets.iter().map(move |t| join(&t.replace('*', star)))).collect();
         candidates.push(join(&subpath));
-        let found = candidates.iter().find_map(|c| probe(c, files));
+        let found = candidates.iter().find_map(|c| probe(c, files)).or_else(|| data_file(candidates.first()?));
         Some(found.map_or(Target::Package(name), Target::File))
     }
 }

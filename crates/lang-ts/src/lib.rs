@@ -10,6 +10,7 @@ use oxc_ast::ast::{
     BindingPattern, Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier,
     ModuleDeclaration, Statement, VariableDeclarationKind,
 };
+use oxc_ast_visit::Visit;
 use oxc_parser::Parser;
 use oxc_span::{GetSpan, SourceType, Span};
 
@@ -62,8 +63,9 @@ impl Collector<'_> {
         self.facts.defs.push(Def { name: name.into(), kind, line, exported, value: None, members });
     }
 
+    /// Without a bundler query: `./w.ts?worker` depends on `./w.ts`.
     fn import(&mut self, specifier: Option<&str>, span: Span, names: Option<Vec<String>>) {
-        if let Some(specifier) = specifier {
+        if let Some(specifier) = specifier.and_then(|s| s.split('?').next()) {
             let line = self.lines.line(span);
             self.facts.imports.push(Import { specifier: specifier.into(), line, names });
         }
@@ -166,6 +168,12 @@ fn collect(allocator: &Allocator, path: &str, src: &str) -> FileFacts {
     for stmt in &ret.program.body {
         c.statement(stmt);
     }
+    let mut nested = nested::Nested::default();
+    nested.visit_program(&ret.program);
+    for (specifier, span) in nested.0 {
+        c.import(Some(&specifier), span, Some(vec![]));
+    }
+    c.facts.imports.sort_by_key(|i| i.line);
     c.facts.parse_errors = ret.diagnostics.iter().map(|e| e.to_string()).collect();
     c.facts
 }
@@ -202,6 +210,7 @@ pub fn analyze(path: &str, src: &str) -> FileFacts {
 
 mod manifest;
 mod members;
+mod nested;
 #[cfg(test)]
 mod tests;
 mod tsconfig;

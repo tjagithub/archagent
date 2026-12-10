@@ -29,7 +29,8 @@ complexity = { level = "enforce", max_cognitive = 10 }
 
 Built-in rules (default `warn`):
 
-- `layers`: `[[layer]]` blocks with `may_import` and `deny_packages`.
+- `layers`: `[[layer]]` blocks with `may_import` and `deny_packages`. In TypeScript, `import()`, type imports, bundler
+  queries (`./w.ts?worker`) and JSON files count like any import, here and in `cycles`.
 - `cycles`: one finding per group of files that import each other. It shows the shortest loop and counts the
   group's files, so a growing group is worse. A Rust module that uses its parent or crate root is no cycle edge.
   Files where `cycles` is `off` leave the graph.

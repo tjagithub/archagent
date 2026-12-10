@@ -54,8 +54,10 @@
 ## Known gaps
 
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
-- `import("x")` is not read, so it escapes `layers` and `cycles`. A specifier with a query (`./w.ts?worker`) does not
-  resolve, so it escapes too. An unresolvable relative import gives no notice.
+- Not read as imports: `require()`, `new URL("./w.ts", import.meta.url)` and `import.meta.glob`. An `import()` with a
+  computed specifier is skipped. An unresolvable relative import gives no notice.
+- A JSON import resolves by its path alone: nothing checks that the file exists, and one through `baseUrl` is not
+  followed. Other data files (`.css`, `.wasm`, `.svg`) stay unresolved.
 - A moved file's findings are `new`: keys hold the path, and nothing follows renames. An enforced `complexity` would
   fail a commit that only moves files.
 - `conflicting-truth` ignores case and compares computed values, so `r` and `R` in one script conflict.

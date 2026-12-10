@@ -5,7 +5,7 @@ use archagent_core::contexts::Contexts;
 use crate::aliases::Aliases;
 use crate::packages::Packages;
 use crate::rust_paths::{self, Crates};
-use crate::specifier::{package_name, probe};
+use crate::specifier::{data_file, package_name, probe};
 use crate::{Analysis, Target};
 
 /// Import edges between files of one snapshot.
@@ -102,5 +102,6 @@ pub fn resolve(importer: &str, spec: &str, files: &BTreeSet<&str>) -> Target {
         return if spec.starts_with('/') { Target::Unresolved } else { Target::Package(package_name(spec)) };
     }
     let dir = importer.rsplit_once('/').map_or("", |(d, _)| d);
-    probe(&format!("{dir}/{spec}"), files).map_or(Target::Unresolved, Target::File)
+    let base = format!("{dir}/{spec}");
+    probe(&base, files).or_else(|| data_file(&base)).map_or(Target::Unresolved, Target::File)
 }

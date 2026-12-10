@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use archagent_core::facts::FileFacts;
 
-use crate::specifier::{capture, join, normalize, parent, probe};
+use crate::specifier::{capture, data_file, join, normalize, parent, probe};
 
 type Subpaths = [(String, Vec<String>)];
 /// Extends chains longer than this are cut, which also stops a loop.
@@ -93,7 +93,9 @@ impl<'a> Aliases<'a> {
             && let Some((star, targets)) = best(paths, spec)
         {
             let base = eff.base_url.as_deref().unwrap_or(dir);
-            if let Some(found) = targets.iter().find_map(|t| probe(&join(base, &t.replace('*', star)), files)) {
+            let bases: Vec<String> = targets.iter().map(|t| join(base, &t.replace('*', star))).collect();
+            let found = bases.iter().find_map(|b| probe(b, files));
+            if let Some(found) = found.or_else(|| data_file(bases.first()?)) {
                 return Some(found);
             }
         }
