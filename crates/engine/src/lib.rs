@@ -11,6 +11,7 @@ use archagent_core::config::{ConfigError, FILE_NAME};
 use archagent_core::delivery::{self, Extent, Selection};
 use archagent_core::facts::FileFacts;
 use archagent_core::finding::compare;
+use archagent_core::moves::follow;
 use archagent_core::runtime::Resolved;
 use archagent_core::{Compared, Config, Level, Policy};
 use archagent_rules::{Analysis, evaluate};
@@ -188,7 +189,7 @@ impl Engine {
         let (before, after) = (self.snapshot(original)?, self.snapshot(changed)?);
         let base = self.repo.resolve(original)?.map(|(sha, _)| sha);
         let mut label = before.label.clone();
-        let old = match base.as_deref().and_then(|sha| self.reuse(sha)) {
+        let mut old = match base.as_deref().and_then(|sha| self.reuse(sha)) {
             Some(recorded) => {
                 label.push_str(" (recorded)");
                 recorded
@@ -196,6 +197,9 @@ impl Engine {
             None => evaluate(&self.analyze(&before)?, &self.policy)?.findings,
         };
         let new = evaluate(&self.analyze(&after)?, &self.policy)?;
+        if !old.is_empty() && !new.findings.is_empty() {
+            follow(&mut old, &new.findings, &self.repo.moves(&before, &after)?);
+        }
         let mut compared = compare(&old, &new.findings);
         let mut notices = new.notices;
         notices.extend(accept::apply(&mut compared, &self.acceptances(base.as_deref(), changed, accept)?));

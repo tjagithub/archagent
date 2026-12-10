@@ -8,6 +8,7 @@ pub mod facts;
 pub mod finding;
 pub mod inbox;
 pub mod level;
+pub mod moves;
 pub mod runtime;
 #[cfg(test)]
 mod tests;

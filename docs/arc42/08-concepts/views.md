@@ -60,6 +60,8 @@ Every view holds two snapshots of its nodes. Comparison is part of every result,
 
 - The two sides are snapshots ([snapshots.md](snapshots.md)). The defaults are `base` → `worktree`.
 - Each finding has a status: `new`, `worsened`, `improved`, `resolved` or `unchanged`.
+- A finding follows its file when the file moves (at least half the text is the same, as in `git diff -M`). It is `new`
+  when the new place is stricter: a higher level, a lower budget, or a break between other layers.
 - Each finding shows the values before and after, for example `cognitive 8 → 14 (budget 10)`.
 - Quality vectors compare axis by axis. `vector show --compare` draws both radar polygons on top of each other.
 - Position vectors compare a new definition with the original definitions it overlaps.

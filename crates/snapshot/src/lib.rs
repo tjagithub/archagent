@@ -3,6 +3,7 @@
 
 mod cli;
 mod git;
+mod moves;
 mod notes;
 mod range;
 mod worktrees;

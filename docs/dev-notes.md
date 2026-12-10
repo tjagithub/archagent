@@ -429,6 +429,16 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - psx-music again, with a stub JSON import on a scratch branch: 8 of the 11 seeds caught (was 6). The JSON and lazy-cycle
   seeds match depcruise. The 59-commit replay gives the same 135 findings, and the clean head stays clean.
 
+## 2026-12-10: findings follow moved files
+
+- `snapshot/src/moves.rs` pairs removed and added files, by blob ID first and then by shared lines. `core/src/moves.rs`
+  gives each original finding the key it has at the new path, so `compare` did not change.
+- Keys are matched by their parts in any order, as a move can swap the two sides of an overlap. A cycle's key is a
+  directory, so cycles match by their files instead.
+- Strict on purpose: a move to a stricter place stays `new` (higher level, lower budget, other layers).
+- The 59 commits of psx-music again: all 35 `complexity` findings on moved files are gone, and one false
+  `conflicting-truth`. The two enforced failures stay. `git diff -M` served as the reference.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

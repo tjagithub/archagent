@@ -58,8 +58,8 @@
   computed specifier is skipped. An unresolvable relative import gives no notice.
 - A JSON import resolves by its path alone: nothing checks that the file exists, and one through `baseUrl` is not
   followed. Other data files (`.css`, `.wasm`, `.svg`) stay unresolved.
-- A moved file's findings are `new`: keys hold the path, and nothing follows renames. An enforced `complexity` would
-  fail a commit that only moves files.
+- Findings follow a moved file, not code moved between files: a function split into another file is `new` there.
+  An `Archagent-Accept` trailer names the old key, so it stops matching when the file moves later in the branch.
 - `conflicting-truth` ignores case and compares computed values, so `r` and `R` in one script conflict.
 - No rule makes other packages be imported by name instead of by relative path, or finds orphan files.
 - Bare imports of workspace packages resolve through `package.json` `exports` (or `source`/`module`/`main`).
