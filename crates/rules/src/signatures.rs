@@ -127,6 +127,7 @@ fn finding(sig: &SignatureConfig, a: DefRef, b: DefRef, policy: &Policy) -> Opti
     })
 }
 
+#[hotpath::measure]
 pub fn check(analysis: &Analysis, graph: &Graph, policy: &Policy) -> (Vec<Finding>, Vec<Notice>) {
     let defs: Vec<DefRef> = analysis
         .files

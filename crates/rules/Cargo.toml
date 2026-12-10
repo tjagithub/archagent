@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 archagent-core = { version = "0.1.0", path = "../core" }
 globset = "0.4.22"
+hotpath = { version = "0.33.3", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
 
 [dev-dependencies]

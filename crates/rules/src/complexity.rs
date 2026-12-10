@@ -8,6 +8,7 @@ use crate::Analysis;
 const MODULE: &str = "complexity";
 const DEFAULT_MAX_COGNITIVE: u32 = 15;
 
+#[hotpath::measure]
 pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
     let mut out = Vec::new();
     for (path, facts) in &analysis.files {

@@ -17,6 +17,7 @@ pub struct Graph {
 }
 
 impl Graph {
+    #[hotpath::measure]
     pub fn build(analysis: &Analysis) -> Self {
         let files: BTreeSet<&str> = analysis.files.keys().map(String::as_str).collect();
         let crates = Crates::new(analysis);

@@ -22,6 +22,7 @@ pub fn is_source(path: &str) -> bool {
     archagent_lang_ts::is_source(path) || archagent_lang_rust::is_source(path)
 }
 
+#[hotpath::measure]
 fn analyze(path: &str, src: &str) -> FileFacts {
     if archagent_lang_rust::is_source(path) {
         archagent_lang_rust::analyze(path, src)
@@ -136,6 +137,7 @@ impl Engine {
         Self::open_with(dir, Cache::default())
     }
 
+    #[hotpath::measure]
     pub fn open_with(dir: &Path, cache: Cache) -> Result<Self> {
         let mut repo = Repo::discover(dir, "main")?;
         let config = Config::load(&repo.root)?;
@@ -149,6 +151,7 @@ impl Engine {
     }
 
     /// Facts for every file of `snap`. Text is read only for cache misses and dropped after its parse.
+    #[hotpath::measure]
     pub fn analyze(&self, snap: &Snapshot) -> Result<Analysis> {
         let mut files = BTreeMap::new();
         let mut missing = Vec::new();
@@ -176,6 +179,7 @@ impl Engine {
 
     /// Evaluates both snapshots against the current policy and compares the findings. The original side
     /// comes from a recorded set when this build recorded one under this policy. `accept` holds finding keys.
+    #[hotpath::measure]
     pub fn check(&self, original: &Spec, changed: &Spec, accept: &[String]) -> Result<Report> {
         let (before, after) = (self.snapshot(original)?, self.snapshot(changed)?);
         let base = self.repo.resolve(original)?.map(|(sha, _)| sha);
@@ -202,6 +206,7 @@ impl Engine {
 
     /// `check run`: `range` uses git diff grammar; `budget` defaults to the config.
     /// A check seen through a runtime view: its paths, raised levels, and its base, extent and budget as defaults.
+    #[hotpath::measure]
     pub fn run(&self, req: &Request, view: Option<&Resolved>) -> Result<CheckOutput> {
         let p = self.prepare(req, view)?;
         Ok(p.report.output(p.extent, p.budget, req.page))

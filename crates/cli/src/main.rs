@@ -36,6 +36,7 @@ const USAGE_SPEC: &str = include_str!("../archagent.usage.kdl");
 #[global_allocator]
 static ALLOC: dhat::Alloc = dhat::Alloc;
 
+#[hotpath::main]
 fn main() -> ExitCode {
     #[cfg(feature = "dhat-heap")]
     let _profiler = dhat::Profiler::new_heap();
@@ -54,6 +55,7 @@ fn env_no_daemon() -> bool {
 }
 
 /// Connects, and registers the calling agent once so the daemon lives as long as the agent does.
+#[hotpath::measure]
 fn connect(dir: &Path) -> Result<Client, ClientError> {
     let mut client = Client::ensure(dir, &std::env::current_exe()?)?;
     if std::env::var_os("ARCHAGENT_SESSION").is_none()

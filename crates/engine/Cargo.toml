@@ -11,6 +11,7 @@ archagent-lang-rust = { version = "0.1.0", path = "../lang-rust" }
 archagent-lang-ts = { version = "0.1.0", path = "../lang-ts" }
 archagent-rules = { version = "0.1.0", path = "../rules" }
 archagent-snapshot = { version = "0.1.0", path = "../snapshot" }
+hotpath = { version = "0.33.3", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 thiserror = "2.0.21"

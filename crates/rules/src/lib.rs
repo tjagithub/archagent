@@ -59,6 +59,7 @@ pub struct ModuleInfo {
     pub inactive: Option<String>,
 }
 
+#[hotpath::measure]
 pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, ConfigError> {
     let graph = Graph::build(analysis);
     let mut eval = Evaluation::default();

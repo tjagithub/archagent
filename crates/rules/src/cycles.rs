@@ -151,6 +151,7 @@ fn keys(groups: &[BTreeSet<&str>]) -> Vec<String> {
     dirs.iter().zip(groups).map(key).collect()
 }
 
+#[hotpath::measure]
 pub fn check(graph: &Graph, policy: &Policy) -> Vec<Finding> {
     let live = |p: &str| policy.effective(MODULE, p, Level::Warn).level != Level::Off;
     let adj = adjacency(graph, live);

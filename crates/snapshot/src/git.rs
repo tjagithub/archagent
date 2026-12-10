@@ -15,6 +15,7 @@ pub fn err(e: impl std::fmt::Display) -> SnapshotError {
     SnapshotError::Gix(e.to_string())
 }
 
+#[hotpath::measure]
 pub fn open(root: &Path) -> Result<gix::Repository> {
     gix::open(root).map_err(err)
 }
@@ -50,6 +51,7 @@ pub fn text_at(repo: &gix::Repository, rev: &str, path: &str) -> Result<Option<S
     Ok(Some(String::from_utf8_lossy(&entry.object().map_err(err)?.data).into_owned()))
 }
 
+#[hotpath::measure]
 pub fn tree(repo: &gix::Repository, sha: &str, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
     let tree = repo.find_commit(oid(sha)?).map_err(err)?.tree().map_err(err)?;
     let mut rec = gix::traverse::tree::Recorder::default();
@@ -78,6 +80,7 @@ pub fn staged(repo: &gix::Repository, keep: &dyn Fn(&str) -> bool) -> Result<Sna
 }
 
 /// Tracked and untracked, not ignored, files, as `git ls-files --cached --others --exclude-standard`.
+#[hotpath::measure]
 pub fn worktree(repo: &gix::Repository, root: &Path, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
     let index = repo.index_or_empty().map_err(err)?;
     let mut paths: BTreeSet<String> =
@@ -104,6 +107,7 @@ pub fn worktree(repo: &gix::Repository, root: &Path, keep: &dyn Fn(&str) -> bool
     Ok(Snapshot { label: "worktree".into(), files, source: Source::Worktree })
 }
 
+#[hotpath::measure]
 pub fn read_files(root: &Path, paths: &[&str], each: &mut dyn FnMut(&str, &str, &str)) -> Result<()> {
     for path in paths {
         let Ok(bytes) = std::fs::read(root.join(path)) else { continue };
@@ -113,6 +117,7 @@ pub fn read_files(root: &Path, paths: &[&str], each: &mut dyn FnMut(&str, &str, 
 }
 
 /// Reads blobs from the object database one at a time; missing blobs are skipped.
+#[hotpath::measure]
 pub fn cat_blobs(root: &Path, blobs: Vec<(&str, &str)>, each: &mut dyn FnMut(&str, &str, &str)) -> Result<()> {
     if blobs.is_empty() {
         return Ok(());

@@ -62,6 +62,7 @@ fn violation(layers: &[Layer], from: &Layer, path: &str, target: &Target) -> Opt
     }
 }
 
+#[hotpath::measure]
 pub fn check(graph: &Graph, policy: &Policy) -> Result<Vec<Finding>, ConfigError> {
     let layers = policy.config.layers.iter().map(compile).collect::<Result<Vec<_>, _>>()?;
     if layers.is_empty() {

@@ -51,6 +51,7 @@ pub struct Snapshot {
 
 impl Snapshot {
     /// Paths whose blob differs between `self` and `other`, including added and removed files.
+    #[hotpath::measure]
     pub fn changed_paths(&self, other: &Snapshot) -> Vec<String> {
         let mut out: Vec<String> = other
             .files
@@ -71,6 +72,7 @@ pub struct Repo {
 }
 
 impl Repo {
+    #[hotpath::measure]
     pub fn discover(dir: &Path, target: &str) -> Result<Self> {
         let not_a_repo = || SnapshotError::NotARepo(dir.display().to_string());
         let repo = gix::discover(dir).map_err(|_| not_a_repo())?;
@@ -117,6 +119,7 @@ impl Repo {
     }
 
     /// Resolves a commit spec to a SHA and a label. `None` means the empty tree.
+    #[hotpath::measure]
     pub fn resolve(&self, spec: &Spec) -> Result<Option<(String, String)>> {
         let found = match spec {
             Spec::Head => self.rev("HEAD"),

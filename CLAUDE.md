@@ -14,6 +14,7 @@ Keep `docs/dev-notes.md` current as you work: add a dated entry per milestone or
 - Lint: `jouet test --cmd -- cargo clippy --manifest-path Cargo.toml --workspace --all-targets -- -D warnings`
 - Format: `cargo fmt --manifest-path Cargo.toml --all` (`rustfmt.toml`: 120 columns, `use_small_heuristics = "Max"`)
 - Self-check: `target/debug/archagent -C . --no-daemon check run` (rules in `archagent.toml`; exit 1 on an enforced finding).
+- Profile: build with `--release --features hotpath`; environment and reading notes in `docs/dev-notes.md` (hotpath).
 - Binary: `target/debug/archagent`. Smoke tests use a `mktemp -d` git repo; stop any daemon they start (`archagent -C <dir> daemon stop`).
 
 ## Conventions

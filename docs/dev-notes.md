@@ -231,7 +231,7 @@ Read `Nukesor/pueue@main` (0abe603, clone in lib-docs). Ideas worth taking, none
 zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales` as layers, other packages may import nothing.
 
 - Speed: a cold `--no-daemon` check took 1.55 s and 40 MB peak. The daemon with three worktrees held 96 MB.
-  A warm daemon check took 1.4 s, so the blob cache saves little here; where the time goes is not measured yet.
+  A warm daemon check took 1.4 s. That was a debug build before gix; see the 2026-12-10 hotpath entry for release times.
 - Worktrees: isolated. A bad import in one worktree showed there 1.7 s after the edit; the others stayed at 0 new.
 - Cross-package imports: about 280 bare imports (`zod/v4`, `zod/v4/core`) resolve to nothing, so they give no
   layer, cycle or claim edges. Only relative `../zod/src/...` imports gave findings (3).
@@ -359,6 +359,20 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - Field test on zod: only `packages/docs` uses aliases (`@/*` with no `baseUrl`, 26 files). A component that
   imported `@/app/layout.config` gave a new layer finding; before, the import resolved to nothing.
 - Gaps: a file is not matched to the config that `include`s it; package `extends` and `references` are not read.
+
+## 2026-12-10: profile with hotpath
+
+- hotpath 0.33.3 (https://hotpath.rs) times the functions marked `#[hotpath::measure]`, behind the cli feature `hotpath`.
+  With the feature off only `hotpath` and `hotpath-macros` are built, and the macros expand to nothing.
+- Run: `HOTPATH_METRICS_SERVER_OFF=true HOTPATH_OUTPUT_PATH=<file> HOTPATH_REPORT=functions-timing archagent …`. Without
+  these it serves metrics on localhost:6770 and prints the report to stdout, after the `--json` output.
+- The daemon writes its report when it stops. Run `daemon run` with its own output path, as the client writes one too.
+- zod at 9758cb6, wall time without the profiler: cold 0.84 s debug, 0.08 s release; warm daemon 0.19 s debug,
+  0.03 to 0.04 s release. Quote release times: debug is five to ten times slower.
+- Cold release (87 ms): parsing 41 ms, both `evaluate` calls 18 ms, reading and hashing the worktree 15 ms.
+- Warm check in the daemon (about 32 ms): both `evaluate` calls 18 ms, the worktree 10 ms, 11 repository opens 2 ms.
+  The blob cache does its job: `Engine::analyze` takes about 0.1 ms per side. If larger repositories need it, keep the
+  base side's findings per commit and policy, then skip the hash of files whose index stat matches.
 
 ## Tooling gotchas
 

@@ -113,6 +113,7 @@ impl Engine {
     }
 
     /// The findings this build recorded on `commit` under this policy.
+    #[hotpath::measure]
     pub(crate) fn reuse(&self, commit: &str) -> Option<Vec<Finding>> {
         let tool = tool_id();
         parse(&self.repo.note(commit)?).into_iter().find(|(t, p, _)| *t == tool && *p == self.policy_id).map(|s| s.2)
