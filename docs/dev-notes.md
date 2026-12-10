@@ -406,6 +406,19 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - Touched paths of a branch are base → worktree, so committed edits count until the branch is merged.
 - `findings next` repeats the notice on each call: notices have no delivery marks.
 
+## 2026-12-10: trial on psx-music
+
+- A scratch clone of a real TS project (179 files, 4 workspace packages), picked with tokei and cccc. Its
+  dependency-cruiser rules became `[[layer]]` blocks, so depcruise and cccc could serve as references.
+- Clean head: both tools find no layer or cycle violation. `complexity` equals cccc on all 67 functions over 15.
+- Seeded violations, one at a time: 6 of 11 caught. Missed: dynamic import, `?worker` import, unresolvable import,
+  relative path into another package, orphan file. The first two are holes in `layers`; the rest are rules we lack.
+- Replay of 59 commits (`X^!`, 76 s in-process): 2 enforced findings, a layer break (7154c34) and a cycle (bf3199c).
+  Both were real: a610aa7 fixed them by hand four days later, just before depcruise was added.
+- Noise: 35 of 113 new `complexity` findings are moved files, 24 of them in one commit. All 10 `conflicting-truth`
+  findings are false, mostly one-letter script variables that differ by case.
+- The remaining gaps are in the roadmap.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

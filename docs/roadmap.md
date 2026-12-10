@@ -54,6 +54,12 @@
 ## Known gaps
 
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
+- `import("x")` is not read, so it escapes `layers` and `cycles`. A specifier with a query (`./w.ts?worker`) does not
+  resolve, so it escapes too. An unresolvable relative import gives no notice.
+- A moved file's findings are `new`: keys hold the path, and nothing follows renames. An enforced `complexity` would
+  fail a commit that only moves files.
+- `conflicting-truth` ignores case and compares computed values, so `r` and `R` in one script conflict.
+- No rule makes other packages be imported by name instead of by relative path, or finds orphan files.
 - Bare imports of workspace packages resolve through `package.json` `exports` (or `source`/`module`/`main`).
   tsconfig `paths` and `baseUrl` come from the nearest `tsconfig.json`/`jsconfig.json`, and `#x` imports from the
   nearest `package.json`. Not read: `include`/`files` (a file in a named config such as `tsconfig.app.json`),
