@@ -470,6 +470,17 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
   ended with 0 findings.
 - Output to improve: a `warn` finding still ends in `ok`; a clean edit still sends a full report; a repeated `FAIL` does
   not name the finding that is still open.
+- Follow-up, three runs each with `layers` at `enforce` (same task and model; prototype hooks, not in the repo):
+
+  | Hook | Finished clean | Edits per run | Mean cost | Mean output tokens |
+  |---|---|---|---|---|
+  | PostToolUse report | 2 of 3 (1 left the violation in and asked) | 4, 4, 1 | $0.060 | 2615 |
+  | PreToolUse refusal | 0 of 3 (all wrote nothing and asked) | 1 refused | $0.041 | 1772 |
+  | Layer summary at SessionStart + PreToolUse | 3 of 3 | 3, 3, 3 | $0.041 | 1762 |
+
+- The summary did the work: with it the refusal never fired. The refusal is the safety net. The summary was written by
+  hand from `archagent.toml`. The prototype takes 1.3–2.6 s per edit (two debug in-process checks).
+- `unresolved` cannot refuse an edit: an agent may write the import before the file. It belongs at Stop.
 
 ## Tooling gotchas
 
