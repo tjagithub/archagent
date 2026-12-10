@@ -34,6 +34,9 @@ Built-in rules (default `warn`):
 - `cycles`: one finding per group of files that import each other. It shows the shortest loop and counts the
   group's files, so a growing group is worse. A Rust module that uses its parent or crate root is no cycle edge.
   Files where `cycles` is `off` leave the graph.
+- `unresolved`: a TypeScript import of a file that does not exist, relative or through an alias such as `@/x`. A file that
+  git ignores counts as generated, so it is not reported. Rust is left to its compiler.
+- `package-paths`: a relative import into another named package. Import the package by its name.
 - `signature:<name>`: overlap signatures (see [Vectors](vectors.md)). `signature:homonym` reads `[[context]]` blocks.
 - `complexity`: cognitive complexity per function against `max_cognitive` (15).
 

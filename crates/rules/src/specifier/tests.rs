@@ -6,7 +6,7 @@ use crate::{Analysis, Graph, Target, evaluate};
 
 fn analysis(files: &[(&str, &str)]) -> Analysis {
     let facts = |p: &str, s: &str| Arc::new(archagent_lang_ts::analyze(p, s));
-    Analysis { files: files.iter().map(|(p, s)| (p.to_string(), facts(p, s))).collect() }
+    Analysis { files: files.iter().map(|(p, s)| (p.to_string(), facts(p, s))).collect(), ..Analysis::default() }
 }
 
 const LAYERS: &str = r#"
@@ -61,5 +61,5 @@ fn json_resolves_by_path_through_aliases_and_workspace_packages() {
     let got: Vec<_> = g.imports["src/a.ts"].iter().map(|(t, _)| t.clone()).collect();
     let file = |f: &str| Target::File(f.into());
     let other = Target::Package("other".into());
-    assert_eq!(got, [file("src/x.json"), file("packages/d/data/y.json"), other, Target::Unresolved]);
+    assert_eq!(got, [file("src/x.json"), file("packages/d/data/y.json"), other, Target::Missing("src/gone".into())]);
 }

@@ -4,7 +4,7 @@ use crate::{Analysis, Graph, Target};
 
 fn analysis(files: &[(&str, &str)]) -> Analysis {
     let facts = |p: &str, s: &str| Arc::new(archagent_lang_ts::analyze(p, s));
-    Analysis { files: files.iter().map(|(p, s)| (p.to_string(), facts(p, s))).collect() }
+    Analysis { files: files.iter().map(|(p, s)| (p.to_string(), facts(p, s))).collect(), ..Analysis::default() }
 }
 
 #[test]

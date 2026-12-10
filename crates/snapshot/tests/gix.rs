@@ -1,6 +1,6 @@
 //! The gix reads match what the git CLI reports for the same repository.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
 
@@ -70,6 +70,31 @@ fn snapshots_match_the_git_cli() {
     repo.contents(&head, &["src/a.ts", "missing.ts"], &mut |p, _, t| texts.push((p.to_string(), t.to_string())))
         .unwrap();
     assert_eq!(texts, [("src/a.ts".to_string(), "export const a = 1;\n".to_string())]);
+}
+
+#[test]
+fn files_that_are_not_kept_and_ignored_paths_are_known() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    write(dir, ".gitignore", "out/\n*.gen.ts\n");
+    write(dir, "a.ts", "");
+    write(dir, "a.css", "");
+    write(dir, "gone.css", "");
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "-q", "-m", "first"]);
+    write(dir, "new.svg", "");
+    std::fs::remove_file(dir.join("gone.css")).unwrap();
+
+    let repo = Repo::discover(dir, "main").unwrap();
+    let others = |spec: Spec| repo.snapshot(&spec, &|p| p.ends_with(".ts")).unwrap().others;
+    let set = |paths: &[&str]| paths.iter().map(|p| p.to_string()).collect::<BTreeSet<_>>();
+    assert_eq!(*others(Spec::Head), set(&[".gitignore", "a.css", "gone.css"]));
+    assert_eq!(*others(Spec::Staged), set(&[".gitignore", "a.css", "gone.css"]));
+    assert_eq!(*others(Spec::Worktree), set(&[".gitignore", "a.css", "new.svg"]));
+
+    let ignored = repo.ignored(&BTreeSet::from(["out", "out/x", "b.gen", "b.gen.js", "gone", "src/c"])).unwrap();
+    assert_eq!(ignored, set(&["out", "out/x", "b.gen", "b.gen.js"]));
 }
 
 #[test]

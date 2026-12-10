@@ -58,7 +58,7 @@ fn violation(layers: &[Layer], from: &Layer, path: &str, target: &Target) -> Opt
             format!("{path} ({name}) imports package {pkg}, which layer {name} must not use"),
             format!("Move the {pkg} code to an outer layer behind an interface owned by {name}."),
         )),
-        Target::Package(_) | Target::Unresolved => None,
+        Target::Package(_) | Target::Missing(_) | Target::Unresolved => None,
     }
 }
 

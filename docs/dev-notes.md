@@ -448,6 +448,18 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - `duplicate-definition` keeps its loose names: two copies of one computed value are still copies.
 - vectors.md showed a `concept` axis in this signature that does not exist yet; corrected.
 
+## 2026-12-10: missing files and cross-package paths
+
+- Two new modules, `unresolved` and `package-paths`. psx-music seeds: 10 of 11 caught (was 8); only the orphan file is
+  left. The 59 commits: 46 new findings, all `unresolved`, in 4 commits. In each, git has no such file at that commit.
+  psx-music's main still has two (`scripts/re/fft/fftcopy` was never committed).
+- Real libraries found three false positives that the unit tests missed: `./App.js` for `App.tsx` (an old resolver bug
+  that also lost edges), `./config.d` for `config.d.ts`, and an ignored `x.generated.ts` imported as `.js`.
+- After the fixes, copies of playwright, rollup, rxjs and zod have no false `unresolved`. zod has 6 `package-paths`
+  findings and playwright 24, all real relative paths into another package.
+- Do not run a check in `~/lib/<owner>/<repo>`: those folders share one git repository (174,759 files in ten of them),
+  so archagent reads all of it, for over 20 minutes. Copy one library to a temporary folder and `git init` it.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

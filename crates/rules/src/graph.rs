@@ -5,7 +5,7 @@ use archagent_core::contexts::Contexts;
 use crate::aliases::Aliases;
 use crate::packages::Packages;
 use crate::rust_paths::{self, Crates};
-use crate::specifier::{data_file, package_name, probe};
+use crate::specifier::{data_file, normalize, package_name, probe};
 use crate::{Analysis, Target};
 
 /// Import edges between files of one snapshot.
@@ -91,6 +91,7 @@ fn resolve_ts(
             .resolve(importer, spec, files)
             .map(Target::File)
             .or_else(|| packages.resolve(spec, files))
+            .or_else(|| aliases.missing(importer, spec).map(Target::Missing))
             .unwrap_or(Target::Package(p)),
         t => t,
     }
@@ -103,5 +104,8 @@ pub fn resolve(importer: &str, spec: &str, files: &BTreeSet<&str>) -> Target {
     }
     let dir = importer.rsplit_once('/').map_or("", |(d, _)| d);
     let base = format!("{dir}/{spec}");
-    probe(&base, files).or_else(|| data_file(&base)).map_or(Target::Unresolved, Target::File)
+    match probe(&base, files).or_else(|| data_file(&base)) {
+        Some(file) => Target::File(file),
+        None => normalize(&base).map_or(Target::Unresolved, Target::Missing),
+    }
 }

@@ -102,6 +102,29 @@ impl<'a> Aliases<'a> {
         probe(&join(eff.base_url.as_deref()?, spec), files)
     }
 
+    /// Where an alias leads when no file is there. Only an alias that cannot name an npm package (`@/x`, `~/x`, `#x`)
+    /// and has one target must lead to a file.
+    pub fn missing(&self, importer: &str, spec: &str) -> Option<String> {
+        if spec.strip_prefix('@').unwrap_or(spec).starts_with(|c: char| c.is_ascii_alphanumeric()) {
+            return None;
+        }
+        let eff;
+        let (patterns, base) = if spec.starts_with('#') {
+            let manifest = self.nearest(importer, &["package.json"])?;
+            (self.files.get(manifest)?.subpath_imports.as_slice(), parent(manifest))
+        } else {
+            eff = self.effective(self.nearest(importer, &["tsconfig.json", "jsconfig.json"])?);
+            let (paths, dir) = eff.paths.as_ref()?;
+            (*paths, eff.base_url.as_deref().unwrap_or(dir))
+        };
+        let (star, targets) = best(patterns, spec)?;
+        let [target] = targets else { return None };
+        if spec.starts_with('#') && !target.starts_with("./") {
+            return None;
+        }
+        normalize(&join(base, &target.replace('*', star)))
+    }
+
     /// Node reads `imports` from the nearest `package.json` only; targets that name packages are skipped.
     fn subpath_import(&self, importer: &str, spec: &str, files: &BTreeSet<&str>) -> Option<String> {
         let manifest = self.nearest(importer, &["package.json"])?;

@@ -14,7 +14,7 @@ use archagent_core::finding::compare;
 use archagent_core::moves::follow;
 use archagent_core::runtime::Resolved;
 use archagent_core::{Compared, Config, Level, Policy};
-use archagent_rules::{Analysis, evaluate};
+use archagent_rules::{Analysis, Evaluation, evaluate, missing_target};
 use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, parse_range};
 use serde::{Deserialize, Serialize};
 
@@ -179,7 +179,15 @@ impl Engine {
             cache.insert(key, facts.clone());
             files.insert(path, facts);
         }
-        Ok(Analysis { files })
+        Ok(Analysis { files, others: snap.others.clone() })
+    }
+
+    /// Findings of one snapshot. A missing file that git ignores is generated, so importing it is no finding.
+    fn evaluate(&self, snap: &Snapshot) -> Result<Evaluation> {
+        let mut eval = evaluate(&self.analyze(snap)?, &self.policy)?;
+        let ignored = self.repo.ignored(&eval.findings.iter().filter_map(missing_target).collect())?;
+        eval.findings.retain(|f| missing_target(f).is_none_or(|t| !ignored.contains(t)));
+        Ok(eval)
     }
 
     /// Evaluates both snapshots against the current policy and compares the findings. The original side
@@ -194,9 +202,9 @@ impl Engine {
                 label.push_str(" (recorded)");
                 recorded
             }
-            None => evaluate(&self.analyze(&before)?, &self.policy)?.findings,
+            None => self.evaluate(&before)?.findings,
         };
-        let new = evaluate(&self.analyze(&after)?, &self.policy)?;
+        let new = self.evaluate(&after)?;
         if !old.is_empty() && !new.findings.is_empty() {
             follow(&mut old, &new.findings, &self.repo.moves(&before, &after)?);
         }

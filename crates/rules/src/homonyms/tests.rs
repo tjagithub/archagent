@@ -15,7 +15,7 @@ fn facts(path: &str, src: &str) -> FileFacts {
 fn homonyms(toml: &str, files: &[(&str, &str)]) -> Vec<(String, String)> {
     let files = files.iter().map(|(p, s)| (p.to_string(), facts(p, s).into())).collect();
     let policy = Policy::new(Config::parse(toml, "test").unwrap()).unwrap();
-    let eval = evaluate(&Analysis { files }, &policy).unwrap();
+    let eval = evaluate(&Analysis { files, ..Analysis::default() }, &policy).unwrap();
     eval.findings
         .into_iter()
         .filter(|f| f.module == "signature:homonym")

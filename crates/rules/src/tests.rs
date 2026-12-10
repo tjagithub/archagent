@@ -13,7 +13,10 @@ fn analyze(path: &str, src: &str) -> archagent_core::facts::FileFacts {
 }
 
 fn analysis(files: &[(&str, &str)]) -> Analysis {
-    Analysis { files: files.iter().map(|(p, s)| (p.to_string(), Arc::new(analyze(p, s)))).collect() }
+    Analysis {
+        files: files.iter().map(|(p, s)| (p.to_string(), Arc::new(analyze(p, s)))).collect(),
+        ..Analysis::default()
+    }
 }
 
 fn policy(toml: &str) -> Policy {

@@ -56,27 +56,32 @@ pub fn tree(repo: &gix::Repository, sha: &str, keep: &dyn Fn(&str) -> bool) -> R
     let tree = repo.find_commit(oid(sha)?).map_err(err)?.tree().map_err(err)?;
     let mut rec = gix::traverse::tree::Recorder::default();
     tree.traverse().breadthfirst(&mut rec).map_err(err)?;
-    let files = rec
-        .records
-        .into_iter()
-        .filter(|e| e.mode.is_blob_or_symlink())
-        .map(|e| (e.filepath.to_str_lossy().into_owned(), e.oid))
-        .filter(|(path, _)| keep(path))
-        .map(|(path, id)| (path, File { blob: id.to_string() }))
-        .collect();
-    Ok(Snapshot { label: String::new(), files, source: Source::Objects })
+    let mut files = BTreeMap::new();
+    let mut others = BTreeSet::new();
+    for e in rec.records.into_iter().filter(|e| !e.mode.is_tree()) {
+        let path = e.filepath.to_str_lossy().into_owned();
+        if e.mode.is_blob_or_symlink() && keep(&path) {
+            files.insert(path, File { blob: e.oid.to_string() });
+        } else {
+            others.insert(path);
+        }
+    }
+    Ok(Snapshot { label: String::new(), files, others: others.into(), source: Source::Objects })
 }
 
 pub fn staged(repo: &gix::Repository, keep: &dyn Fn(&str) -> bool) -> Result<Snapshot> {
     let index = repo.index_or_empty().map_err(err)?;
     let mut files = BTreeMap::new();
-    for e in index.entries().iter().filter(|e| e.stage_raw() == 0 && !e.mode.is_submodule()) {
-        let path = e.path(&index).to_str_lossy();
-        if keep(&path) {
-            files.insert(path.into_owned(), File { blob: e.id.to_string() });
+    let mut others = BTreeSet::new();
+    for e in index.entries().iter().filter(|e| e.stage_raw() == 0) {
+        let path = e.path(&index).to_str_lossy().into_owned();
+        if !e.mode.is_submodule() && keep(&path) {
+            files.insert(path, File { blob: e.id.to_string() });
+        } else {
+            others.insert(path);
         }
     }
-    Ok(Snapshot { label: "staged".into(), files, source: Source::Objects })
+    Ok(Snapshot { label: "staged".into(), files, others: others.into(), source: Source::Objects })
 }
 
 /// Tracked and untracked, not ignored, files, as `git ls-files --cached --others --exclude-standard`.
@@ -100,11 +105,42 @@ pub fn worktree(repo: &gix::Repository, root: &Path, keep: &dyn Fn(&str) -> bool
     });
     paths.extend(untracked.map(|e| e.rela_path.to_str_lossy().into_owned()));
     let mut files = BTreeMap::new();
-    for path in paths.into_iter().filter(|p| keep(p)) {
+    let (kept, mut others): (BTreeSet<String>, BTreeSet<String>) = paths.into_iter().partition(|p| keep(p));
+    others.retain(|p| root.join(p).symlink_metadata().is_ok());
+    for path in kept {
         let Ok(bytes) = std::fs::read(root.join(&path)) else { continue };
         files.insert(path, File { blob: blob_id(&bytes) });
     }
-    Ok(Snapshot { label: "worktree".into(), files, source: Source::Worktree })
+    Ok(Snapshot { label: "worktree".into(), files, others: others.into(), source: Source::Worktree })
+}
+
+pub fn ignored(repo: &gix::Repository, paths: &BTreeSet<&str>) -> Result<BTreeSet<String>> {
+    use gix::index::entry::Mode;
+    let index = repo.index_or_empty().map_err(err)?;
+    let source = gix::worktree::stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped;
+    let mut stack = repo.excludes(&index, None, source).map_err(err)?;
+    let mut out = BTreeSet::new();
+    for path in paths {
+        let mut excluded = |p: String, mode| -> Result<bool> {
+            Ok(stack.at_entry(p.as_str(), Some(mode)).map_err(err)?.is_excluded())
+        };
+        let mut hit = excluded(path.to_string(), Mode::DIR)?;
+        // `./x.js` may name the TypeScript source `x.ts`.
+        let stem = path.strip_suffix(".js").unwrap_or(path);
+        for name in [
+            path.to_string(),
+            format!("{stem}.ts"),
+            format!("{stem}.tsx"),
+            format!("{stem}.d.ts"),
+            format!("{stem}.js"),
+        ] {
+            hit = hit || excluded(name, Mode::FILE)?;
+        }
+        if hit {
+            out.insert(path.to_string());
+        }
+    }
+    Ok(out)
 }
 
 #[hotpath::measure]

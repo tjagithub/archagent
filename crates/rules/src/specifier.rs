@@ -47,7 +47,7 @@ pub(crate) fn package_name(spec: &str) -> String {
     }
 }
 
-/// A JSON data file by its path alone. The snapshot does not hold data files, so nothing checks that it exists.
+/// A JSON data file by its path alone, as it has no facts. The `unresolved` rule checks that it exists.
 pub(crate) fn data_file(base: &str) -> Option<String> {
     if base.ends_with(".json") { normalize(base) } else { None }
 }
@@ -56,12 +56,14 @@ pub(crate) fn data_file(base: &str) -> Option<String> {
 pub(crate) fn probe(base: &str, files: &BTreeSet<&str>) -> Option<String> {
     let base = normalize(base)?;
     let mut candidates = vec![base.clone()];
-    for (js, ts) in [(".js", ".ts"), (".jsx", ".tsx"), (".mjs", ".mts"), (".cjs", ".cts")] {
+    for (js, ts) in
+        [(".js", ".ts"), (".js", ".tsx"), (".js", ".jsx"), (".jsx", ".tsx"), (".mjs", ".mts"), (".cjs", ".cts")]
+    {
         if let Some(stem) = base.strip_suffix(js) {
             candidates.push(format!("{stem}{ts}"));
         }
     }
     candidates.extend(RESOLVE_EXTS.iter().map(|e| format!("{base}.{e}")));
-    candidates.extend(RESOLVE_EXTS.iter().map(|e| format!("{base}/index.{e}")));
+    candidates.extend(RESOLVE_EXTS.iter().map(|e| join(&base, &format!("index.{e}"))));
     candidates.into_iter().find(|c| files.contains(c.as_str()))
 }

@@ -10,8 +10,10 @@ mod worktrees;
 
 pub use notes::NOTES_REF;
 pub use range::{Spec, parse_range};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
 pub use worktrees::Worktree;
 
 #[derive(Debug, thiserror::Error)]
@@ -47,6 +49,8 @@ pub enum Source {
 pub struct Snapshot {
     pub label: String,
     pub files: BTreeMap<String, File>,
+    /// Every other path of the tree: files that were not kept, submodules and links to directories.
+    pub others: Arc<BTreeSet<String>>,
     pub source: Source,
 }
 
@@ -105,6 +109,12 @@ impl Repo {
                 None => Ok(Snapshot { label: format!("{} (empty)", spec.name()), ..Default::default() }),
             },
         }
+    }
+
+    /// Those of `paths` that git ignores, as a file, as a directory or with a script extension.
+    /// Reads the ignore files of the worktree.
+    pub fn ignored(&self, paths: &BTreeSet<&str>) -> Result<BTreeSet<String>> {
+        if paths.is_empty() { Ok(BTreeSet::new()) } else { git::ignored(&git::open(&self.root)?, paths) }
     }
 
     /// Calls `each(path, blob, text)` for `paths` of `snap`, one file at a time. Worktree files are read

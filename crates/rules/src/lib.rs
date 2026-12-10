@@ -6,12 +6,14 @@ mod complexity;
 mod cycles;
 mod graph;
 mod layers;
+mod package_paths;
 mod packages;
 mod rust_paths;
 mod signatures;
 mod specifier;
+mod unresolved;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use archagent_core::config::ConfigError;
@@ -21,12 +23,15 @@ use archagent_core::{Finding, Level, Policy};
 use serde::{Deserialize, Serialize};
 
 pub use graph::{Graph, resolve};
+pub use unresolved::missing_target;
 
 /// Where an import leads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
     File(String),
     Package(String),
+    /// A path in the repository where no source file is.
+    Missing(String),
     Unresolved,
 }
 
@@ -34,6 +39,8 @@ pub enum Target {
 #[derive(Debug, Clone, Default)]
 pub struct Analysis {
     pub files: BTreeMap<String, Arc<FileFacts>>,
+    /// Every path that no language adapter reads.
+    pub others: Arc<BTreeSet<String>>,
 }
 
 /// Something the user should know about the configuration, sent once.
@@ -68,6 +75,8 @@ pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, Conf
     eval.findings.extend(complexity::check(analysis, policy));
     eval.findings.extend(layers::check(&graph, policy)?);
     eval.findings.extend(cycles::check(&graph, policy));
+    eval.findings.extend(unresolved::check(&graph, analysis, policy));
+    eval.findings.extend(package_paths::check(analysis, policy));
     let (findings, notices) = signatures::check(analysis, &graph, policy);
     eval.findings.extend(findings);
     eval.notices.extend(notices);
@@ -86,6 +95,8 @@ pub fn modules(policy: &Policy) -> Vec<ModuleInfo> {
             requires: vec![],
             inactive: policy.config.layers.is_empty().then(|| "no [[layer]] blocks in archagent.toml".into()),
         },
+        ModuleInfo { name: "package-paths".into(), level: root("package-paths"), requires: vec![], inactive: None },
+        ModuleInfo { name: "unresolved".into(), level: root("unresolved"), requires: vec![], inactive: None },
     ];
     for sig in signatures::effective_signatures(policy) {
         let name = format!("signature:{}", sig.name);

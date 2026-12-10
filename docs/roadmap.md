@@ -55,14 +55,17 @@
 
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
 - Not read as imports: `require()`, `new URL("./w.ts", import.meta.url)` and `import.meta.glob`. An `import()` with a
-  computed specifier is skipped. An unresolvable relative import gives no notice.
-- A JSON import resolves by its path alone: nothing checks that the file exists, and one through `baseUrl` is not
-  followed. Other data files (`.css`, `.wasm`, `.svg`) stay unresolved.
+  computed specifier is skipped.
+- `unresolved` is silent where the target could be something else: a missing file in a workspace package imported by
+  name (`@w/util/src/gone`), an alias with several targets or one that could be an npm name (`lib/*`), and a JSON
+  file through `baseUrl`.
+- `unresolved` reads git's ignore rules as they are now. The daemon does not recheck when only a data file or
+  `.gitignore` changes.
 - Findings follow a moved file, not code moved between files: a function split into another file is `new` there.
   An `Archagent-Accept` trailer names the old key, so it stops matching when the file moves later in the branch.
 - `conflicting-truth` misses one fact under two spellings (`maxRetries = 3`, `MAX_RETRIES = 5`), and a value that uses an
   imported constant (`5 * SECOND`), as each file is read on its own.
-- No rule makes other packages be imported by name instead of by relative path, or finds orphan files.
+- No rule finds orphan files (files that nothing imports). It needs a list of entry points first.
 - Bare imports of workspace packages resolve through `package.json` `exports` (or `source`/`module`/`main`).
   tsconfig `paths` and `baseUrl` come from the nearest `tsconfig.json`/`jsconfig.json`, and `#x` imports from the
   nearest `package.json`. Not read: `include`/`files` (a file in a named config such as `tsconfig.app.json`),
