@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::aliases::Aliases;
 use crate::packages::Packages;
 use crate::rust_paths::{self, Crates};
 use crate::specifier::{package_name, probe};
@@ -20,6 +21,7 @@ impl Graph {
         let files: BTreeSet<&str> = analysis.files.keys().map(String::as_str).collect();
         let crates = Crates::new(analysis);
         let packages = Packages::new(analysis);
+        let aliases = Aliases::new(&analysis.files);
         let mut g = Graph::default();
         for (path, facts) in &analysis.files {
             let rust = path.ends_with(".rs");
@@ -28,7 +30,7 @@ impl Graph {
                 let t = if rust {
                     rust_paths::resolve(path, &i.specifier, &files, &crates)
                 } else {
-                    resolve_ts(path, &i.specifier, &files, &packages)
+                    resolve_ts(path, &i.specifier, &files, (&aliases, &packages))
                 };
                 g.link(path, &t, i.names.as_deref());
                 // One edge per target: Rust names a module in many paths. An item of this file is no edge.
@@ -73,10 +75,19 @@ impl Graph {
     }
 }
 
-/// A relative specifier, or a bare one that names a workspace package; other bare ones stay packages.
-fn resolve_ts(importer: &str, spec: &str, files: &BTreeSet<&str>, packages: &Packages) -> Target {
+/// A relative specifier, then for a bare one an alias, then a workspace package; other bare ones stay packages.
+fn resolve_ts(
+    importer: &str,
+    spec: &str,
+    files: &BTreeSet<&str>,
+    (aliases, packages): (&Aliases, &Packages),
+) -> Target {
     match resolve(importer, spec, files) {
-        Target::Package(p) => packages.resolve(spec, files).unwrap_or(Target::Package(p)),
+        Target::Package(p) => aliases
+            .resolve(importer, spec, files)
+            .map(Target::File)
+            .or_else(|| packages.resolve(spec, files))
+            .unwrap_or(Target::Package(p)),
         t => t,
     }
 }

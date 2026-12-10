@@ -86,3 +86,24 @@ fn package_manifests_give_name_and_exports_in_condition_order() {
     assert_eq!(analyze("package.json", "{").parse_errors.len(), 1);
     assert!(is_source("package.json") && is_source("a/package.json") && !is_source("a/package.json5"));
 }
+
+#[test]
+fn tsconfigs_read_extends_base_url_and_paths_through_comments() {
+    let src = r#"{
+        // the base
+        "extends": ["./a.json", "../b"], /* two */
+        "compilerOptions": {
+            "baseUrl": ".",
+            "paths": { "@x/*": ["src/x/*", "//not-a-comment"], },
+        },
+    }"#;
+    let cfg = analyze("pkg/tsconfig.build.json", src).tsconfig.expect("a tsconfig");
+    assert_eq!(cfg.extends, ["./a.json", "../b"]);
+    assert_eq!(cfg.base_url.as_deref(), Some("."));
+    assert_eq!(cfg.paths.unwrap(), [("@x/*".to_string(), vec!["src/x/*".to_string(), "//not-a-comment".to_string()])]);
+    assert!(analyze("tsconfig.json", "{}").tsconfig.unwrap().paths.is_none());
+    assert_eq!(analyze("tsconfig.json", "{").parse_errors.len(), 1);
+    assert!(is_source("tsconfig.json") && is_source("a/jsconfig.json") && !is_source("a/tsconfig"));
+    let pkg = analyze("package.json", r##"{"imports": {"#lib/*": {"types": "./l/*.d.ts", "default": "./l/*.js"}}}"##);
+    assert_eq!(pkg.subpath_imports[0].1, ["./l/*.d.ts", "./l/*.js"]);
+}

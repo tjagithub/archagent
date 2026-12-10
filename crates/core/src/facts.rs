@@ -35,6 +35,15 @@ pub struct Import {
     pub names: Option<Vec<String>>,
 }
 
+/// tsconfig settings that move imports: `extends`, `compilerOptions.baseUrl` and `compilerOptions.paths`.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct TsConfig {
+    pub extends: Vec<String>,
+    pub base_url: Option<String>,
+    /// `None` when unset, so an extended config's mapping applies.
+    pub paths: Option<Vec<(String, Vec<String>)>>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct FnMetric {
     pub name: String,
@@ -56,4 +65,10 @@ pub struct FileFacts {
     /// For a `package.json`: each export subpath (`.`, `./mini`, `./*`) with its targets in condition order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub exports: Vec<(String, Vec<String>)>,
+    /// For a `package.json`: each `imports` subpath (`#x`, `#x/*`) with its targets in condition order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub subpath_imports: Vec<(String, Vec<String>)>,
+    /// For a `tsconfig.json` or `jsconfig.json`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tsconfig: Option<TsConfig>,
 }

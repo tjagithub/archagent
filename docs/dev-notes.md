@@ -348,6 +348,18 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - Branches: `main` now holds milestones 1 to 3 step 5; the old stack is kept as labels (`feat/daemon`,
   `feat/sessions`, `feat/zod-fixes`, `feat/events`). Each roadmap step gets its own branch from here on.
 
+## 2026-12-10: tsconfig paths, baseUrl and `#` imports
+
+- lang-ts reads `tsconfig*.json` and `jsconfig.json` as sources: a small stripper turns JSONC into JSON (comments,
+  trailing commas), then `extends`, `baseUrl` and `paths` go into `FileFacts.tsconfig`. `package.json` also gives
+  its `imports` map.
+- `rules/src/aliases.rs` resolves a bare specifier through the nearest config with its `extends` chain: the first
+  `baseUrl` and the first `paths` win, child before parent. `paths` targets are relative to `baseUrl` if set, else
+  to the config that holds `paths` (TS 4.1 and later). An exact key beats a `*` key; then the longest prefix wins.
+- Field test on zod: only `packages/docs` uses aliases (`@/*` with no `baseUrl`, 26 files). A component that
+  imported `@/app/layout.config` gave a new layer finding; before, the import resolved to nothing.
+- Gaps: a file is not matched to the config that `include`s it; package `extends` and `references` are not read.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

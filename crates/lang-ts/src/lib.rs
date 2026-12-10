@@ -17,6 +17,7 @@ pub const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs",
 
 pub fn is_source(path: &str) -> bool {
     manifest::is_manifest(path)
+        || tsconfig::is_tsconfig(path)
         || !path.ends_with(".d.ts")
             && Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| EXTENSIONS.contains(&e))
 }
@@ -164,6 +165,9 @@ pub fn analyze(path: &str, src: &str) -> FileFacts {
     if manifest::is_manifest(path) {
         return manifest::analyze(src);
     }
+    if tsconfig::is_tsconfig(path) {
+        return tsconfig::analyze(src);
+    }
     let mut facts = ARENA.with_borrow_mut(|arena| {
         let facts = collect(arena, path, src);
         if arena.capacity() > KEEP_ARENA {
@@ -190,3 +194,4 @@ pub fn analyze(path: &str, src: &str) -> FileFacts {
 mod manifest;
 #[cfg(test)]
 mod tests;
+mod tsconfig;

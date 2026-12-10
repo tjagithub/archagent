@@ -1,5 +1,6 @@
 //! Rules over the facts of one snapshot: layers, import cycles, complexity and overlap signatures.
 
+mod aliases;
 pub mod axes;
 mod complexity;
 mod cycles;

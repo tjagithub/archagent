@@ -18,6 +18,23 @@ pub(crate) fn normalize(path: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
+/// The `*` capture when `subpath` matches the pattern `key`, or `""` for an exact match.
+pub(crate) fn capture<'s>(key: &str, subpath: &'s str) -> Option<&'s str> {
+    match key.split_once('*') {
+        None => (key == subpath).then_some(""),
+        Some((pre, post)) => subpath.strip_prefix(pre)?.strip_suffix(post),
+    }
+}
+
+/// `path` under `dir`, where `""` is the repository root.
+pub(crate) fn join(dir: &str, path: &str) -> String {
+    if dir.is_empty() { path.to_string() } else { format!("{dir}/{path}") }
+}
+
+pub(crate) fn parent(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(d, _)| d)
+}
+
 pub(crate) fn package_name(spec: &str) -> String {
     let mut segs = spec.split('/');
     match (segs.next(), segs.next()) {

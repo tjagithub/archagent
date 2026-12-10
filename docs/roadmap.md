@@ -55,7 +55,9 @@
 
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
 - Bare imports of workspace packages resolve through `package.json` `exports` (or `source`/`module`/`main`).
-  tsconfig `paths` and `baseUrl` are not read yet; nor are `imports` (`#x`) subpaths.
+  tsconfig `paths` and `baseUrl` come from the nearest `tsconfig.json`/`jsconfig.json`, and `#x` imports from the
+  nearest `package.json`. Not read: `include`/`files` (a file in a named config such as `tsconfig.app.json`),
+  `extends` of a package (`@tsconfig/node20`), `references` and `rootDirs`.
 - A cycle is keyed by its members' common directory. A cycle that spreads into a parent directory gets a new key.
 - `shadowing` reads only top-level definitions, so a local that hides an import is not seen.
 - A warm daemon check is barely faster than a cold one on a 500-file repository.

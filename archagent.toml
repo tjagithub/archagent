@@ -7,7 +7,7 @@ cycles = { level = "enforce" }
 
 [[view]]
 name = "tests"
-paths = ["crates/*/src/tests.rs", "crates/*/tests/**"]
+paths = ["crates/*/src/**/tests.rs", "crates/*/tests/**"]
 layers = "off"
 
 [[layer]]
