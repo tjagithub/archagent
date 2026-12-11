@@ -46,6 +46,7 @@
 - `edit.check`: judges the text a file would have, before it is written.
 - Import rules `enforce` by default. Changes to `archagent.toml` go to the user, by hash.
 - `findings.hidden`: what a changed `archagent.toml` lets pass and the rules of the base refuse.
+- `session watch` and the mod in `plugin/`: live state above the prompt, the `/archagent` pane, toasts.
 
 ## Milestone 3: sessions and views
 

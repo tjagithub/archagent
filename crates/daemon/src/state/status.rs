@@ -15,7 +15,7 @@ impl State {
             socket: self.socket.clone(),
             uptime_secs: self.started.elapsed().as_secs(),
             idle_secs: self.idle().as_secs(),
-            subscribers: self.subscribers.count(),
+            subscribers: self.observers(),
             connections: self.connections.load(Ordering::SeqCst),
             workers: self.pool.workers(),
             limit: self.pool.limit(),

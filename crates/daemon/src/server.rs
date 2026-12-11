@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::client::{ClientError, locate};
 use crate::options::Options;
 use crate::protocol::*;
-use crate::rpc::{engine_for, ok, params, rpc_error};
+use crate::rpc::{engine_for, ok, params, rpc_error, store_error};
 use crate::state::State;
 use crate::{liveness, sessions, watch};
 
@@ -107,6 +107,12 @@ fn reply(out: &mut UnixStream, id: Value, result: Result<Value, RpcError>) -> bo
     out.write_all(line.as_bytes()).is_ok()
 }
 
+/// What a connection receives besides replies.
+enum Subscription {
+    Events(u64),
+    Session(u64),
+}
+
 fn connection(state: &Arc<State>, stream: UnixStream) {
     let Ok(read) = stream.try_clone() else { return };
     let mut out = stream;
@@ -117,14 +123,18 @@ fn connection(state: &Arc<State>, stream: UnixStream) {
             break;
         }
     }
-    if let Some(id) = subscription {
-        state.subscribers.remove(id);
-        state.unsubscribed();
+    match subscription {
+        Some(Subscription::Events(id)) => {
+            state.subscribers.remove(id);
+            state.unsubscribed();
+        }
+        Some(Subscription::Session(id)) => state.leave(id),
+        None => {}
     }
 }
 
 /// Answers one request line. `false` when the connection is gone.
-fn message(state: &Arc<State>, out: &mut UnixStream, line: &str, subscription: &mut Option<u64>) -> bool {
+fn message(state: &Arc<State>, out: &mut UnixStream, line: &str, subscription: &mut Option<Subscription>) -> bool {
     state.touch();
     let msg: Message = match serde_json::from_str(line) {
         Ok(m) => m,
@@ -135,6 +145,9 @@ fn message(state: &Arc<State>, out: &mut UnixStream, line: &str, subscription: &
     };
     if msg.method == "events.watch" {
         return subscribe(state, out, msg, subscription);
+    }
+    if msg.method == "session.watch" {
+        return watch_session(state, out, msg, subscription);
     }
     let id = msg.id.clone().unwrap_or(Value::Null);
     let result = dispatch(state, &msg.method, msg.params);
@@ -148,7 +161,7 @@ fn message(state: &Arc<State>, out: &mut UnixStream, line: &str, subscription: &
 }
 
 /// `events.watch`: replies, then this connection receives events.
-fn subscribe(state: &State, out: &mut UnixStream, msg: Message, subscription: &mut Option<u64>) -> bool {
+fn subscribe(state: &State, out: &mut UnixStream, msg: Message, subscription: &mut Option<Subscription>) -> bool {
     let watch = |raw| -> Result<(WatchParams, Option<PathBuf>), RpcError> {
         let p: WatchParams = params(raw)?;
         let root = p.dir.as_deref().map(|d| state.resolve_root(d)).transpose();
@@ -161,7 +174,25 @@ fn subscribe(state: &State, out: &mut UnixStream, msg: Message, subscription: &m
     }
     if let (Ok((p, root)), Ok(stream)) = (result, out.try_clone()) {
         let filter = crate::outbox::Filter { root, budget: p.budget };
-        *subscription = Some(state.subscribers.add(stream, filter, p.since, &state.store));
+        *subscription = Some(Subscription::Events(state.subscribers.add(stream, filter, p.since, &state.store)));
+    }
+    true
+}
+
+/// `session.watch`: replies, then this connection receives the session's state.
+fn watch_session(
+    state: &Arc<State>,
+    out: &mut UnixStream,
+    msg: Message,
+    subscription: &mut Option<Subscription>,
+) -> bool {
+    let known = params::<SessionParams>(msg.params).and_then(|p| state.store.session(&p.id).map_err(store_error));
+    let ok = known.as_ref().map(|_| Value::Bool(true)).map_err(Clone::clone);
+    if !reply(out, msg.id.unwrap_or(Value::Null), ok) {
+        return false;
+    }
+    if let (Ok(session), Ok(stream)) = (known, out.try_clone()) {
+        *subscription = Some(Subscription::Session(crate::overview::watch(state, stream, session.id)));
     }
     true
 }

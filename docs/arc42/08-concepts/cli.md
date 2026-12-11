@@ -8,7 +8,7 @@ Grammar: `archagent <noun> <verb> [--param]`.
 | `check` | `run [<range>] [--view] [--extent change\|touched\|global] [--accept <key>]... [--no-daemon]` |
 | `findings` | `next [<range>] [--view] [--session] [--extent] [--budget]`, `ack <key>...`, `defer <key>... [--reason]` |
 | `events` | `watch [--view]` |
-| `session` | `register [--parent] [--client] [--label]`, `end [<id>]`, `list [--all]`, `tree [--all]` |
+| `session` | `register [--parent] [--client] [--label]`, `end [<id>]`, `list [--all]`, `tree [--all]`, `watch [<id>]` |
 | `claim` | `acquire <context:name, layer:name or glob> [--reason] [--force]`, `release <id>...`, `list [--all]` |
 | `worktree` | `list`, `status`, `conflicts` |
 | `merge` | `order` |
@@ -33,7 +33,7 @@ every command, so agents can tell inspection from change. Completions: `usage ge
 -f <(archagent usage)`. The spec is `crates/cli/archagent.usage.kdl`; a unit test keeps it equal to the clap
 definitions, and `UPDATE_USAGE=1 cargo test -p archagent` rewrites it.
 
-Exit codes: 0 ok, 1 an enforced finding is new or worse, 2 usage or configuration error, 3 no daemon (`daemon status`).
+Exit codes: 0 ok, 1 an enforced finding is new or worse, 2 usage or configuration error, 3 no daemon (`daemon status`) or nothing to watch (`session watch`).
 
 Snapshot names and ranges follow `git diff`: `base`, `head`, `staged`, `worktree`, any ref,
 `A..B`, `A...B` and `<sha>^!`. See [snapshots.md](snapshots.md).

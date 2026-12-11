@@ -3,6 +3,7 @@
 //! Work goes through bounded mailboxes and a fixed worker pool (ADR 15).
 
 pub mod agent;
+mod board;
 mod changes;
 mod claims;
 pub mod client;
@@ -15,6 +16,7 @@ pub mod machine;
 mod memory;
 mod options;
 mod outbox;
+mod overview;
 pub mod protocol;
 mod rpc;
 mod server;

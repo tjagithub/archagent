@@ -1,6 +1,5 @@
 //! What the daemon knows: worktrees, their engines and last checks, and subscribers.
 
-use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
@@ -10,12 +9,12 @@ use std::time::Instant;
 
 use archagent_broker::{Pool, PoolError, Serial, Signal};
 use archagent_core::Compared;
-use archagent_core::delivery::{Extent, Summary};
 use archagent_engine::{Cache, Engine, EngineError};
 use archagent_snapshot::{Repo, SnapshotError, Spec, Worktree};
 use archagent_store::Store;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
+use crate::board::Board;
 use crate::changes::Changes;
 use crate::exits::Exits;
 use crate::life::Life;
@@ -25,13 +24,10 @@ use crate::outbox::Subscribers;
 use crate::protocol::{Event, Notice, WorktreeState};
 
 mod activity;
+mod last;
 mod status;
 
-struct LastCheck {
-    findings: BTreeMap<String, Compared>,
-    summary: Summary,
-    fails: bool,
-}
+pub(crate) use last::{LastCheck, severe_first};
 
 struct Tracked {
     info: Worktree,
@@ -47,6 +43,7 @@ pub(crate) struct State {
     pub watcher: Mutex<Option<RecommendedWatcher>>,
     pub changes: Signal<Changes>,
     pub subscribers: Subscribers,
+    pub board: Signal<Board>,
     pub pool: Arc<Pool>,
     pub connections: AtomicUsize,
     pub store: Store,
@@ -69,6 +66,7 @@ impl State {
             let rechecks = Serial::new(pool.clone(), move |root: &PathBuf| {
                 if let Some(state) = me.upgrade() {
                     state.recheck(root);
+                    state.changed();
                 }
             });
             Self::with(common, socket, opts, store, exits, pool, rechecks)
@@ -94,6 +92,7 @@ impl State {
             watcher: Mutex::new(None),
             changes: Signal::default(),
             subscribers: Subscribers::default(),
+            board: Signal::default(),
             pool,
             connections: AtomicUsize::new(0),
             rechecks,
@@ -115,6 +114,7 @@ impl State {
             let _ = UnixStream::connect(&self.socket);
             self.life.update(|_| true);
             self.changes.update(|_| true);
+            self.board.update(Board::close);
         }
     }
 
@@ -174,7 +174,7 @@ impl State {
     pub fn resolve_root(&self, dir: &Path) -> Result<PathBuf, EngineError> {
         let root = std::fs::canonicalize(Repo::discover(dir, "main")?.root).map_err(SnapshotError::from)?;
         if !lock(&self.worktrees).contains_key(&root) {
-            self.rediscover()?;
+            self.rediscover()?.iter().for_each(|r| self.request_recheck(r));
         }
         Ok(root)
     }
@@ -218,36 +218,31 @@ impl State {
             }
         };
         t.error = None;
-        let sel = report.select(Extent::Change, 0, 1);
-        let now: BTreeMap<String, Compared> =
-            sel.groups.into_iter().flat_map(|g| g.findings).map(|c| (c.finding.key.clone(), c)).collect();
+        let last = LastCheck::of(&report);
+        let (summary, fails) = (last.summary.clone(), last.fails);
         let notify = t.last.is_some();
         let prev = t.last.take().map(|l| l.findings).unwrap_or_default();
         let mut appeared: Vec<Compared> =
-            now.iter().filter(|(k, _)| !prev.contains_key(*k)).map(|(_, c)| c.clone()).collect();
-        let cleared: Vec<Compared> = prev.into_iter().filter(|(k, _)| !now.contains_key(k)).map(|(_, c)| c).collect();
-        t.last = Some(LastCheck { findings: now, summary: sel.summary.clone(), fails: sel.fails });
+            last.findings.iter().filter(|(k, _)| !prev.contains_key(*k)).map(|(_, c)| c.clone()).collect();
+        let gone = |(k, _): &(String, Compared)| !last.findings.contains_key(k);
+        let cleared: Vec<Compared> = prev.into_iter().filter(gone).map(|(_, c)| c).collect();
+        t.last = Some(last);
         let branch = t.info.branch.clone();
         drop(map);
         if !notify || (appeared.is_empty() && cleared.is_empty()) {
             return;
         }
-        appeared.sort_by(|a, b| {
-            let rank = |c: &Compared| (Reverse(c.finding.level), c.finding.path.clone(), c.finding.line);
-            rank(a).cmp(&rank(b))
-        });
-        let event = Event {
-            seq: 0,
-            worktree: root.into(),
-            branch,
-            appeared,
-            cleared,
-            more: 0,
-            missed: 0,
-            summary: sel.summary,
-            fails: sel.fails,
-        };
+        severe_first(&mut appeared);
+        let event =
+            Event { seq: 0, worktree: root.into(), branch, appeared, cleared, more: 0, missed: 0, summary, fails };
         self.subscribers.publish(&self.store, Notice::FindingsChanged(event), budget);
+    }
+
+    /// The last check of a worktree, or why it failed. None until the first one ends.
+    pub fn last(&self, root: &Path) -> Result<Option<LastCheck>, String> {
+        let map = lock(&self.worktrees);
+        let Some(t) = map.get(root) else { return Ok(None) };
+        t.error.clone().map_or_else(|| Ok(t.last.clone()), Err)
     }
 
     pub fn worktree_states(&self) -> Vec<WorktreeState> {

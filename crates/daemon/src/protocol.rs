@@ -1,6 +1,7 @@
 //! Messages between clients and the daemon.
 
 mod notice;
+mod overview;
 
 use std::path::PathBuf;
 
@@ -11,6 +12,7 @@ use serde_json::Value;
 
 pub use archagent_store::{Claim, Closed, EndReason, Session, View};
 pub use notice::{Event, Notice, ViewClosed};
+pub use overview::{Change, Open, Overview, Place, Rules};
 
 pub const PARSE_ERROR: i64 = -32700;
 pub const METHOD_NOT_FOUND: i64 = -32601;

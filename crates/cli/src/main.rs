@@ -8,6 +8,7 @@ mod findings;
 mod finish;
 mod hook;
 mod intro;
+mod overview;
 mod render;
 #[cfg(test)]
 mod tests;
@@ -246,8 +247,12 @@ fn daemon(dir: &Path, verb: DaemonVerb, json: bool) -> anyhow::Result<ExitCode> 
 }
 
 fn session(dir: &Path, verb: SessionVerb, json: bool) -> anyhow::Result<ExitCode> {
+    if let SessionVerb::Watch { id } = verb {
+        return overview::watch(dir, id, json);
+    }
     let mut client = Client::ensure(dir, &std::env::current_exe()?)?;
     match verb {
+        SessionVerb::Watch { .. } => {}
         SessionVerb::Register { parent, client: key, label } => {
             let parent = parent.filter(|p| !p.is_empty());
             let params = register_params(dir, Agent::from_env().as_ref(), parent, key, label);

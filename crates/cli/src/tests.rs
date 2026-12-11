@@ -9,8 +9,9 @@ use crate::args::Cli;
 /// What each command does to state; a new command must be listed here.
 fn effect(path: &str) -> Option<Effect> {
     Some(match path {
-        "daemon status" | "check run" | "events watch" | "module list" | "view show" | "session list"
-        | "session tree" | "view tree" | "claim list" | "worktree list" | "baseline show" | "usage" => Effect::Read,
+        "daemon status" | "check run" | "events watch" | "session watch" | "module list" | "view show"
+        | "session list" | "session tree" | "view tree" | "claim list" | "worktree list" | "baseline show"
+        | "usage" => Effect::Read,
         "daemon start" | "daemon stop" | "session register" | "session end" | "baseline record" | "baseline push"
         | "baseline fetch" | "view open" | "view close" | "findings next" | "findings ack" | "findings defer"
         | "claim acquire" | "claim release" | "hook claude" => Effect::Write,

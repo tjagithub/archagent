@@ -72,3 +72,15 @@ after N for its worktree (or all, with `--all`), then goes on live. Logging and 
 subscribing, hold the same lock, so a watcher gets no event twice and none is lost between replay and live.
 A logged event holds at most the config budget of findings; the rest count in `more`. When the log no longer
 holds the events after N, the first replayed event counts the gap in `missed`, events of other worktrees included.
+
+## Session state
+
+`session.watch` is for displays. It pushes `session.state`: the session's worktrees (rules, changed files, counts and
+the 20 most severe open findings each) and the open claims, whole each time. It is not logged and has no `seq`, since
+each state replaces the one before. One thread per watcher waits on the `Board` signal, which each recheck, worktree
+change, session change and claim raises. Changes that come while a state is built or written merge into the next one,
+and an equal state is not sent again. The counts use the range of the end-of-turn check. The stream ends with the
+session, the daemon or its reader.
+
+`plugin/` is such a display, a Claude Code mod. It starts `archagent --json session watch`, draws a band above the
+prompt and the `/archagent` pane, and raises a toast for a new finding. It decides nothing: the hooks refuse and check.

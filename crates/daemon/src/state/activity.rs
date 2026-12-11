@@ -5,6 +5,7 @@ use std::time::Duration;
 use archagent_broker::{Headroom, Look, allowed};
 
 use super::State;
+use crate::board::Board;
 use crate::life::Due;
 use crate::{headroom, memory};
 
@@ -51,6 +52,29 @@ impl State {
         });
     }
 
+    /// What a session's watchers see may differ now.
+    pub fn changed(&self) {
+        self.board.update(|b| b.changed());
+    }
+
+    pub fn join(&self) -> u64 {
+        let mut id = 0;
+        self.board.update(|b| {
+            id = b.join();
+            false
+        });
+        id
+    }
+
+    pub fn leave(&self, id: u64) {
+        self.board.update(|b| b.leave(id));
+        self.unsubscribed();
+    }
+
+    pub fn observers(&self) -> usize {
+        self.subscribers.count() + self.board.get(Board::watchers)
+    }
+
     /// The last subscriber may have left.
     pub fn unsubscribed(&self) {
         self.life.update(|_| true);
@@ -63,7 +87,7 @@ impl State {
                 if self.is_stopping() {
                     return Look::Done(Due::Closed);
                 }
-                life.next(now, self.subscribers.count(), &self.opts)
+                life.next(now, self.observers(), &self.opts)
             });
             match due {
                 // A job that still runs or waits sets this deadline again when it ends.

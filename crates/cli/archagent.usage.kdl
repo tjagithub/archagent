@@ -169,6 +169,9 @@ cmd session subcommand_required=#true help="Register agent sessions and show the
     cmd tree help="Show sessions as a tree of agents and subagents" effect=read {
         flag --all
     }
+    cmd watch help="Print a session's worktrees, open findings and claims now and after each change, until it ends. Exits 3 when there is nothing to watch: no archagent.toml here, and no daemon runs" effect=read {
+        arg "[ID]" help="Default: the calling agent's session" required=#false
+    }
 }
 cmd worktree subcommand_required=#true help="Inspect the worktrees the daemon watches" {
     cmd list help="List worktrees with their last base → worktree summary" effect=read

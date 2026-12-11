@@ -66,6 +66,7 @@ fn end(state: &State, id: &str, pid: u32) {
     {
         eprintln!("archagent: pid {pid} exited; ended sessions {ids:?}");
         crate::views::abandon(state, &ids);
+        state.changed();
         state.touch();
     }
 }

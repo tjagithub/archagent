@@ -1,0 +1,3 @@
+# Claude Code writes these for editors when it loads the folder.
+/tsconfig.json
+/.claude-plugin/types/

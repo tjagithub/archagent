@@ -38,6 +38,7 @@ pub(crate) fn enter(state: &State, session: &str, dir: &Path) -> Result<usize, R
     if !state.store.enter(session, &dir).map_err(store_error)? {
         return Ok(0);
     }
+    state.changed();
     let all = || FindingsParams {
         dir: dir.clone(),
         budget: Some(0),

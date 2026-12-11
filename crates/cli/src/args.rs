@@ -209,4 +209,10 @@ pub(crate) enum SessionVerb {
         #[arg(long)]
         all: bool,
     },
+    /// Print a session's worktrees, open findings and claims now and after each change, until it ends.
+    /// Exits 3 when there is nothing to watch: no archagent.toml here, and no daemon runs.
+    Watch {
+        /// Default: the calling agent's session.
+        id: Option<String>,
+    },
 }

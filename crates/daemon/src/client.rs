@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::protocol::{Message, Notice, Response, Status, WatchParams};
+use crate::protocol::{Message, Notice, Overview, Response, Status, WatchParams};
 use crate::{build_id, socket_path};
 
 const START_TIMEOUT: Duration = Duration::from_secs(5);
@@ -157,8 +157,22 @@ impl Client {
     }
 
     /// Streams notices until `on` returns false or the daemon goes away. Unknown methods are skipped.
-    pub fn watch(mut self, params: &WatchParams, mut on: impl FnMut(Notice) -> bool) -> Result<(), ClientError> {
-        let id = self.send("events.watch", serde_json::to_value(params)?)?;
+    pub fn watch(self, params: &WatchParams, mut on: impl FnMut(Notice) -> bool) -> Result<(), ClientError> {
+        self.stream("events.watch", serde_json::to_value(params)?, |msg| {
+            let tagged = json!({ "method": msg.method, "params": msg.params });
+            serde_json::from_value::<Notice>(tagged).map_or(true, &mut on)
+        })
+    }
+
+    /// Streams the state of a session, whole each time, until `on` returns false, it ends or the daemon goes away.
+    pub fn watch_session(self, id: &str, mut on: impl FnMut(Overview) -> bool) -> Result<(), ClientError> {
+        self.stream("session.watch", json!({ "id": id }), |msg| {
+            serde_json::from_value(msg.params).map_or(true, &mut on)
+        })
+    }
+
+    fn stream(mut self, method: &str, params: Value, mut on: impl FnMut(Message) -> bool) -> Result<(), ClientError> {
+        let id = self.send(method, params)?;
         self.response(id)?;
         loop {
             let line = match self.read_line() {
@@ -167,10 +181,7 @@ impl Client {
                 Err(e) => return Err(e),
             };
             let Ok(msg) = serde_json::from_str::<Message>(&line) else { continue };
-            let tagged = json!({ "method": msg.method, "params": msg.params });
-            if let Ok(notice) = serde_json::from_value::<Notice>(tagged)
-                && !on(notice)
-            {
+            if !on(msg) {
                 return Ok(());
             }
         }

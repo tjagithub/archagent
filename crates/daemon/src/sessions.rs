@@ -26,6 +26,7 @@ pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, Rpc
         "session.end" => {
             let ended = state.store.end(&params::<SessionParams>(p)?.id, EndReason::Request).map_err(store_error)?;
             crate::views::abandon(state, &ended);
+            state.changed();
             crate::liveness::recount(state);
             ok(ended)
         }

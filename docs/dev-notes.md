@@ -555,6 +555,18 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - Gaps: marks are per session and finding key, so the same finding in two worktrees is sent once. A worktree that is
   edited only through the shell is not recorded.
 
+## 2026-12-11: live state in Claude Code (`feat/state-mod`)
+
+- `session.watch` pushes a session's whole state after each change, `session watch` prints it, and the mod in
+  `plugin/` draws it. In a real session the band changed 0.4 s after a bad import; 300 ms of that is the watcher's quiescence.
+- Tried in a throwaway repo with a pseudo-terminal and pyte as the screen. Only that showed that a pane can be under
+  40 columns wide, so the pane uses headings instead of a label column.
+- A new folder asks for workspace trust first, with "No" as the default, and no mod loads before the answer.
+- `claude plugin test`: while a `process.spawn` stub still runs, each call on a mounted site takes 0.5 s, and a test
+  ends at 5 s. A streaming stub yields chunks and returns `{ value: { code, signal } }`.
+- The child inherits no `CLAUDE_PID`. Without the hooks, a session that only the mod registered has no pid and no
+  `SessionEnd`, so it stays open in `session list`. The mod's README asks for the hooks first.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

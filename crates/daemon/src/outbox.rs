@@ -19,7 +19,7 @@ use crate::protocol::{Message, Notice};
 /// Events held for one subscriber.
 pub(crate) const OUTBOX: usize = 32;
 /// A reader that takes no bytes for this long is dropped.
-const STALLED: Duration = Duration::from_secs(10);
+pub(crate) const STALLED: Duration = Duration::from_secs(10);
 
 /// What one subscriber receives: events of one worktree or all, cut to a budget.
 pub(crate) struct Filter {

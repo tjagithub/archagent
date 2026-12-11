@@ -122,6 +122,7 @@ pub(crate) fn acquire(state: &State, p: Value) -> Result<Value, RpcError> {
     } else {
         None
     };
+    state.changed();
     ok(Claimed { claim, files: covered.len(), conflicts })
 }
 
@@ -130,6 +131,7 @@ pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, Rpc
         "claim.release" => {
             let ids = params::<IdsParams>(p)?.ids;
             let released: Result<Vec<_>, _> = ids.iter().map(|id| state.store.release(id)).collect();
+            state.changed();
             ok(released.map_err(store_error)?)
         }
         "claim.list" => ok(state.store.claims(params::<ListParams>(p)?.all).map_err(store_error)?),
