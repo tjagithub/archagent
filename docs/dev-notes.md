@@ -518,6 +518,15 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - The daemon now decides whether the rules changed, as only it knows the session. The stop asks it only when the repository
   has rules or a daemon already runs; otherwise a global hook would start a daemon in every repository.
 
+## 2026-12-11: the hook is set up in psx-music
+
+- Branch `feat/archagent` there has `archagent.toml` (the seven layers of its dependency-cruiser config, default levels)
+  and the four hook events in `.claude/settings.json`. The first project with the hook on.
+- Checked with the command from its settings, without the daemon: introduction, refusal of a `ui` import from
+  `src/export`, silence on a legal edit and on a clean stop. 69 older warnings stay unchanged. No real session yet.
+- The base needs an `archagent.toml` before `findings.hidden` has rules to compare with. So a looser file is only caught at
+  the stop once that branch is on its `main`, or when the session began with the file committed and works on `main`.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
