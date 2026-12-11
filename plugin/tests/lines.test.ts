@@ -1,20 +1,39 @@
 import { expect, test } from 'claude-code/testing'
-import { band, news, pane } from '../hooks/lines.js'
+import { card, news, pane } from '../hooks/lines.js'
 import { change, finding, MAIN, overview, place, SIDE } from './state'
 
 const text = (parts: { text: string }[] | null) => parts && parts.map((p) => p.text).join('')
 const lines = (state: unknown) => pane(state).flatMap((s) => [s.title, ...s.rows.map((r) => '  ' + text(r))]).join('\n')
 
-test('the band names only the worktrees with work in them', async () => {
-  expect(band(null)).toBe(null)
-  expect(band(overview([place(MAIN, null, { rules: null })]))).toBe(null)
-  expect(text(band(overview([place(MAIN, null)])))).toBe('archagent  ● shop  checking')
-  expect(text(band(overview([place(MAIN, change(0)), place(SIDE, change(0))])))).toBe('archagent  ● shop  clean')
+const rows = (state: unknown) => {
+  const shown = card(state)
+  return shown && [text([shown.status]), ...shown.rows.map(text)]
+}
+
+test('the card has a status, the rules, each worktree and the top findings', async () => {
+  expect(card(null)).toBe(null)
+  expect(card(overview([place(MAIN, null, { rules: null })]))).toBe(null)
+  expect(rows(overview([place(MAIN, null)]))).toEqual(['◐ checking', 'rules  4 must pass · 5 warn  45e450fd', '● shop  checking'])
   const busy = overview([place(MAIN, change(0)), place(SIDE, change(15, [], 69))])
-  expect(text(band(busy))).toBe('archagent  ● cart  15 changed · nothing new · 69 from before')
-  const open = overview([place(MAIN, change(2, [finding('pg'), finding('fs', false)]))])
-  expect(text(band(open))).toBe('archagent  ● shop  2 changed · 1 must be fixed · 1 warning')
-  expect(text(band(overview([place(MAIN, null, { error: 'bad rule' })])))).toBe('archagent  ● shop  not checked')
+  expect(rows(busy)).toEqual([
+    '● clean',
+    'rules  4 must pass · 5 warn  45e450fd',
+    '● shop  clean',
+    '● cart  15 changed · nothing new · 69 from before',
+  ])
+  const many = ['pg', 'fs', 'os', 'net'].map((k) => finding(k))
+  const claims = [{ scope: 'layer:ui', session: 's1' }]
+  expect(rows(overview([place(MAIN, change(2, [...many, finding('io', false)]))], claims))).toEqual([
+    '✗ 4 must be fixed',
+    'rules  4 must pass · 5 warn  45e450fd',
+    '● shop  2 changed · 4 must be fixed · 1 warning',
+    '✗ domain must not import pg  cart.ts:3',
+    '✗ domain must not import fs  cart.ts:3',
+    '✗ domain must not import os  cart.ts:3',
+    'and 2 more · /archagent',
+    'claims layer:ui (yours)',
+  ])
+  expect(rows(overview([place(MAIN, null, { error: 'bad rule' })]))?.[0]).toBe('! not checked')
 })
 
 test('the pane lists rules, worktrees, findings and claims', async () => {

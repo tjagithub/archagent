@@ -82,5 +82,5 @@ change, session change and claim raises. Changes that come while a state is buil
 and an equal state is not sent again. The counts use the range of the end-of-turn check. The stream ends with the
 session, the daemon or its reader.
 
-`plugin/` is such a display, a Claude Code mod. It starts `archagent --json session watch`, draws a band above the
+`plugin/` is such a display, a Claude Code mod. It starts `archagent --json session watch`, draws a card above the
 prompt and the `/archagent` pane, and raises a toast for a new finding. It decides nothing: the hooks refuse and check.

@@ -567,6 +567,13 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - The child inherits no `CLAUDE_PID`. Without the hooks, a session that only the mod registered has no pid and no
   `SessionEnd`, so it stays open in `session list`. The mod's README asks for the hooks first.
 
+## 2026-12-11: the state as a card (`feat/state-card`)
+
+- The user wanted a floating card like claude-statuspane, not a line. The band now holds a rounded box at the right
+  edge, sized to its longest row (34 to 64 columns), with a `▾ hide` button. It hides when the band is under 70 columns.
+- A `Button` with `hover` needs a Box with a `key` around it, or AbovePrompt refuses the whole tree.
+- Claude Code draws its own `[-]` band toggle at the top right, so the hidden button keeps 5 columns clear of it.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

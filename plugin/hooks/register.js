@@ -1,6 +1,11 @@
-import { band, news, pane } from './lines.js'
+import { card, news, pane } from './lines.js'
 
 const PANE = 'archagent'
+const MIN_COLUMNS = 70 // narrower than this the card would cover too much: draw nothing
+const CARD_WIDTH = 34 // inside the border, at least; a longer row widens the card up to MAX_CARD_WIDTH
+const MAX_CARD_WIDTH = 64
+const HIDDEN_RIGHT_PAD = 5 // clear of Claude Code's own panel toggle at the band's top right
+const HIDE = '▾ hide'
 const TONES = {
   plain: {},
   bold: { bold: true },
@@ -15,9 +20,43 @@ let state = null
 let live = 0
 let runs = 0
 let child = null
+let hidden = false
 
 const draw = (Text, parts, props) =>
   Text({ ...props, children: parts.map((p) => Text({ ...TONES[p.tone], children: [p.text] })) })
+
+function toggle($) {
+  hidden = !hidden
+  $.ui.invalidate('ui.render')
+}
+
+const width = (parts) => parts.reduce((n, p) => n + p.text.length, 0)
+
+// A rounded card at the right edge, sized to its longest row.
+function drawCard({ Box, Text, Button }, { status, rows }, columns, onHide) {
+  const head = 'archagent'.length + 2 + status.text.length + 1 + HIDE.length
+  const inner = Math.min(Math.max(CARD_WIDTH, head, ...rows.map(width)), MAX_CARD_WIDTH, columns - 8)
+  const header = Box({
+    key: 'head',
+    flexDirection: 'row',
+    children: [
+      Text({ bold: true, color: 'claude', children: ['archagent'] }),
+      Box({ flexGrow: 1 }),
+      draw(Text, [status, { text: ' ', tone: 'plain' }], {}),
+      Button({ key: 'hide', label: HIDE, plain: true, dimColor: true, hover: { color: 'claude' }, onPress: onHide }),
+    ],
+  })
+  const body = rows.map((r) => draw(Text, r, { wrap: 'truncate-end' }))
+  const inside = Box({ width: inner + 4, flexDirection: 'column', borderStyle: 'round', borderColor: 'claude', paddingX: 1, children: [header, ...body] })
+  return Box({ justifyContent: 'flex-end', paddingRight: 1, children: [inside] })
+}
+
+function drawHidden({ Box, Button }, { status }, onShow) {
+  const bad = status.tone === 'bad' || status.tone === 'warn'
+  const label = '▴ archagent' + (bad ? ' ' + status.text : '')
+  const button = Button({ key: 'show', label, plain: true, dimColor: !bad, hover: { color: 'claude' }, onPress: onShow })
+  return Box({ key: 'shown', justifyContent: 'flex-end', paddingRight: HIDDEN_RIGHT_PAD, children: [button] })
+}
 
 function show($, next) {
   const text = state && next && news(state, next)
@@ -92,11 +131,13 @@ export function register(on) {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const others = await next(e)
-    const parts = band(state)
-    if (!parts) return others
-    const { Box, Text } = $.ui.resolve(e)
-    return Box({ flexDirection: 'column', children: [others, draw(Text, parts, { wrap: 'truncate-end' })].filter(Boolean) })
+    const below = await next(e).catch(() => null)
+    const shown = card(state)
+    if (!shown || e.surface === 'desktop' || e.props.hasSurvey || e.props.bodyColumns < MIN_COLUMNS) return below
+    const ui = $.ui.resolve(e)
+    const onPress = () => toggle($)
+    const ours = hidden ? drawHidden(ui, shown, onPress) : drawCard(ui, shown, e.props.bodyColumns, onPress)
+    return ui.Box({ flexDirection: 'column', children: [below, ours].filter(Boolean) })
   })
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {

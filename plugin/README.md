@@ -2,7 +2,8 @@
 
 Shows the architecture state of a Claude Code session while it works:
 
-- a line above the prompt: changed files, open findings and findings from before, per worktree
+- a card at the right edge above the prompt, as in statuspane: a status, the rules, each worktree with its changed
+  files and findings, the first new findings and the claims. `▾ hide` folds it to one button; under 70 columns it hides
 - `/archagent`: a pane with the rules, worktrees, new findings and claims
 - a toast when an edit brings a new finding
 

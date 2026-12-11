@@ -40,16 +40,49 @@ function counts(p) {
 
 const dotted = (parts) => parts.flatMap((p, i) => (i ? [part(' · '), p] : [p]))
 
-/** The band: one line, or null when there is nothing to show. */
-export function band(state) {
+// The header's status: the worst of all worktrees.
+function status(places) {
+  const sum = (key) => places.reduce((n, p) => n + (p.change?.[key] ?? 0), 0)
+  const [enforce, warn] = [sum('enforce'), sum('warn')]
+  if (enforce) return part('✗ ' + enforce + ' must be fixed', 'bad')
+  if (warn) return part('▲ ' + plural(warn, 'warning'), 'warn')
+  if (places.some((p) => p.error)) return part('! not checked', 'warn')
+  return places.some((p) => !p.change) ? part('◐ checking') : part('● clean', 'good')
+}
+
+const CARD_PLACES = 4
+const CARD_FINDINGS = 3
+const label = (text) => part(text.padEnd(7))
+const first = (message) => message.split('. ')[0].replace(/\.$/, '')
+
+/** The card above the prompt: a status for its header and rows of parts, or null when nothing is checked. */
+export function card(state) {
   const places = state ? ruled(state) : []
   if (!places.length) return null
-  const busy = places.filter((p) => p.error || p.change?.files || tone(p) !== 'good')
-  const shown = busy.length ? busy : places.slice(0, 1)
-  return [
-    part('archagent', 'plain'),
-    ...shown.flatMap((p) => [part('  '), part('● ', tone(p)), part(p.name + '  ', 'bold'), ...dotted(counts(p))]),
+  const seen = new Set()
+  const rules = places
+    .filter((p) => p.rules && !seen.has(p.rules.sha) && seen.add(p.rules.sha))
+    .map(({ rules: r }) => [label('rules'), part(r.enforce + ' must pass · ' + r.warn + ' warn', 'plain'), part('  ' + r.sha)])
+  const shown = places.slice(0, CARD_PLACES).map((p) => [part('● ', tone(p)), part(p.name + '  ', 'bold'), ...dotted(counts(p))])
+  const hidden = places.length - shown.length
+  const open = places.flatMap((p) => p.change?.open ?? [])
+  const findings = open.slice(0, CARD_FINDINGS).map((f) => [
+    part(f.enforce ? '✗ ' : '▲ ', f.enforce ? 'bad' : 'warn'),
+    part(first(f.message), 'plain'),
+    part('  ' + base(f.path) + ':' + f.line),
+  ])
+  const all = places.reduce((n, p) => n + (p.change?.enforce ?? 0) + (p.change?.warn ?? 0), 0)
+  const owner = (c) => (c.session === state.session ? 'yours' : c.session)
+  const claims = state.claims.map((c) => c.scope + ' (' + owner(c) + ')')
+  const rows = [
+    ...rules,
+    ...shown,
+    ...(hidden > 0 ? [[part('and ' + hidden + ' more worktrees')]] : []),
+    ...findings,
+    ...(all > findings.length ? [[part('and ' + (all - findings.length) + ' more · /archagent')]] : []),
+    ...(claims.length ? [[label('claims'), part(claims.join(', '), 'plain')]] : []),
   ]
+  return { status: status(places), rows }
 }
 
 const section = (title, rows) => ({ title, rows: rows.length ? rows : [[part('none')]] })

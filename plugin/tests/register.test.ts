@@ -68,7 +68,7 @@ const shows = async ($: any, text: RegExp, site: object = BAND) => {
   return Boolean(await ui.find({ type: 'Text', text }))
 }
 
-test('the band follows the state, and a new finding raises a toast', async ($, on) => {
+test('the card follows the state, and a new finding raises a toast', async ($, on) => {
   const { spawned, toasts } = world(on)
   await $.session.start(START)
   await settle()
@@ -94,7 +94,7 @@ test('the band follows the state, and a new finding raises a toast', async ($, o
   expect(await shows($, /4 must pass/, PANE)).toBe(true)
 })
 
-test('a stopped daemon clears the band until the next prompt', async ($, on) => {
+test('a stopped daemon clears the card until the next prompt', async ($, on) => {
   const { spawned } = world(on)
   await $.session.start(START)
   await settle()
@@ -108,7 +108,7 @@ test('a stopped daemon clears the band until the next prompt', async ($, on) => 
   expect(spawned.length).toBe(2)
 })
 
-test('after a clear the band follows the new session', async ($, on) => {
+test('after a clear the card follows the new session', async ($, on) => {
   const { spawned, toasts, become } = world(on)
   await $.session.start(START)
   await settle()
@@ -123,6 +123,30 @@ test('after a clear the band follows the new session', async ($, on) => {
   await settle()
   expect(await shows($, /3 changed/)).toBe(true)
   expect(toasts).toEqual([])
+})
+
+test('the card hides to one button and comes back', async ($, on) => {
+  const { spawned } = world(on)
+  await $.session.start(START)
+  await settle()
+  spawned[0].say(line(overview([place(MAIN, change(1, [finding('pg')]))])))
+  await settle()
+  const ui = await $.ui.mount(BAND)
+  expect(Boolean(await ui.find({ type: 'Text', text: /domain must not import pg/ }))).toBe(true)
+  await ui.press({ key: 'hide' })
+  expect(await ui.find({ type: 'Text', text: /domain must not import pg/ })).toBeUndefined()
+  expect((await ui.find({ key: 'show' }))?.props.label).toBe('▴ archagent ✗ 1 must be fixed')
+  await ui.press({ key: 'show' })
+  expect(Boolean(await ui.find({ key: 'hide' }))).toBe(true)
+})
+
+test('a narrow terminal gets no card', async ($, on) => {
+  const { spawned } = world(on)
+  await $.session.start(START)
+  await settle()
+  spawned[0].say(line(overview([place(MAIN, change(0))])))
+  await settle()
+  expect(await shows($, /clean/, { ...BAND, props: { ...BAND.props, bodyColumns: 60 } })).toBe(false)
 })
 
 test('a run without a person starts nothing', async ($, on) => {
