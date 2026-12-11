@@ -10,7 +10,7 @@ impl State {
         let headroom = self.sample_headroom();
         Status {
             pid: std::process::id(),
-            build: crate::build_id(),
+            build: crate::build_id().into(),
             common_dir: self.common.clone(),
             socket: self.socket.clone(),
             uptime_secs: self.started.elapsed().as_secs(),

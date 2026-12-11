@@ -16,7 +16,7 @@ use crate::state::State;
 const SKIP_DIRS: &[&str] = &[".git", "node_modules", "target", "dist", "build"];
 
 enum Change {
-    Worktree { root: PathBuf, config: bool },
+    Worktree(PathBuf),
     Worktrees,
 }
 
@@ -46,20 +46,12 @@ fn classify(state: &State, path: &Path) -> Option<Change> {
         return None;
     }
     let rel = rel.to_str()?;
-    if rel == FILE_NAME {
-        return Some(Change::Worktree { root, config: true });
-    }
-    is_source(rel).then_some(Change::Worktree { root, config: false })
+    (rel == FILE_NAME || is_source(rel)).then_some(Change::Worktree(root))
 }
 
 fn note(state: &State, path: &Path) {
     match classify(state, path) {
-        Some(Change::Worktree { root, config }) => {
-            if config {
-                state.drop_engine(&root);
-            }
-            state.changes.update(|c| c.changed(root));
-        }
+        Some(Change::Worktree(root)) => state.changes.update(|c| c.changed(root)),
         Some(Change::Worktrees) => state.changes.update(|c| c.rediscover()),
         None => {}
     }

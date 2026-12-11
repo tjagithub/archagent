@@ -28,7 +28,15 @@ pub(crate) fn findings(dir: &Path, verb: FindingsVerb, json: bool) -> anyhow::Re
         FindingsVerb::Next { range, extent, budget, to } => {
             let (view, session) = recipient(dir, &mut client, to)?;
             let extent = extent.map(Into::into);
-            let params = FindingsParams { dir: dir.to_path_buf(), range: range.clone(), extent, budget, view, session };
+            let params = FindingsParams {
+                dir: dir.to_path_buf(),
+                range: range.clone(),
+                extent,
+                budget,
+                view,
+                session,
+                turn_end: false,
+            };
             let out: CheckOutput = client.call("findings.next", &params)?;
             print(json, &out, |o| {
                 let mut text = render::check(o, &range);

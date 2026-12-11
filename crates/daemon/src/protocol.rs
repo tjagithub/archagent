@@ -72,10 +72,11 @@ pub struct CheckParams {
     pub session: Option<String>,
 }
 
-/// `edit.check`: the text a file would have, judged before it is written.
+/// `edit.check`: the text a file would have, judged before it is written. The session then works in that worktree too.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct EditParams {
     pub dir: PathBuf,
+    pub session: Option<String>,
     /// Relative to the worktree root.
     pub path: String,
     pub text: String,
@@ -92,6 +93,16 @@ pub struct FindingsParams {
     pub budget: Option<usize>,
     pub view: Option<String>,
     pub session: Option<String>,
+    /// A turn of the session ends here: the answer tells if the files are those of the turn before.
+    #[serde(default)]
+    pub turn_end: bool,
+}
+
+/// `session.enter`: the session works in the worktree of `dir`.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct EnterParams {
+    pub dir: PathBuf,
+    pub session: String,
 }
 
 /// `findings.ack` and `findings.defer`.

@@ -39,6 +39,7 @@ pub enum DaemonError {
 
 /// Runs the daemon of the repository that contains `dir` until it is stopped or idle.
 pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
+    crate::build_id();
     let (socket, common) = locate(dir)?;
     if let Some(parent) = socket.parent() {
         std::fs::create_dir_all(parent)?;
@@ -175,6 +176,7 @@ fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcErro
             | "findings.hidden"
             | "findings.next"
             | "module.list"
+            | "session.enter"
             | "view.show"
             | "view.close"
     ) {
@@ -226,14 +228,21 @@ fn work(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
         }
         "edit.check" => {
             let p: EditParams = params(p)?;
+            if let Some(Err(e)) = p.session.as_deref().map(|s| crate::findings::enter(state, s, &p.dir)) {
+                eprintln!("archagent daemon: {}: {}", p.dir.display(), e.message);
+            }
             let engine = engine_for(state, &p.dir)?;
             let _permit = crate::machine::hold();
             ok(engine.check_edit(&p.path, &p.text).map_err(|e| rpc_error(ENGINE_ERROR, e))?)
         }
         "module.list" => ok(engine_for(state, &params::<DirParams>(p)?.dir)?.modules()),
         "view.close" => crate::views::close(state, p),
-        "findings.hidden" => crate::findings::hidden(state, p),
-        "findings.next" => crate::findings::next(state, p),
+        "findings.hidden" => ok(crate::findings::hidden(state, params(p)?)?),
+        "findings.next" => ok(crate::findings::next(state, params(p)?)?),
+        "session.enter" => {
+            let p: EnterParams = params(p)?;
+            ok(crate::findings::enter(state, &p.session, &p.dir)?)
+        }
         "claim.acquire" => crate::claims::acquire(state, p),
         "view.show" => {
             let p: ViewParams = params(p)?;

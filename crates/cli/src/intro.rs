@@ -7,6 +7,8 @@ use archagent_core::Level;
 use archagent_core::config::{Config, FILE_NAME};
 use archagent_engine::{GATED, ModuleInfo};
 
+use crate::finish::count;
+
 fn layers(out: &mut String, config: &Config) {
     if config.layers.is_empty() {
         return;
@@ -33,6 +35,14 @@ fn rules(out: &mut String, modules: &[ModuleInfo]) {
             let _ = writeln!(out, "- {}: {}", m.name, m.about);
         }
     }
+}
+
+/// What the user sees when the session starts.
+pub(crate) fn line(config: &Config, modules: &[ModuleInfo], sha: &str) -> String {
+    let at = |level| modules.iter().filter(|m| m.level == level && m.inactive.is_none()).count();
+    let (pass, warn) = (count(at(Level::Enforce), "rule"), at(Level::Warn));
+    let layers = count(config.layers.len(), "layer");
+    format!("archagent: {layers}, {pass} must pass, {warn} only warn ({FILE_NAME} {sha})")
 }
 
 pub(crate) fn text(config: &Config, modules: &[ModuleInfo], sha: &str) -> String {

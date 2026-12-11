@@ -77,7 +77,7 @@ fn serves_checks_pushes_events_and_tracks_worktrees() {
     let mut client = wait_for("the socket", || Client::for_dir(d).ok());
 
     let status = client.status().unwrap();
-    assert_eq!((status.build, status.worktrees.len()), (build_id(), 1));
+    assert_eq!((status.build.as_str(), status.worktrees.len()), (build_id(), 1));
     assert!(status.workers > 0 && status.queue_capacity >= status.workers);
     assert!((1..=status.workers).contains(&status.limit), "limit {} of {}", status.limit, status.workers);
     let params = CheckParams {
@@ -92,6 +92,13 @@ fn serves_checks_pushes_events_and_tracks_worktrees() {
     };
     let out: CheckOutput = client.call("check.run", &params).unwrap();
     assert!(!out.selection.fails);
+
+    for _ in 0..5 {
+        put(d, "archagent.toml", "[[layer");
+        assert!(client.call::<_, CheckOutput>("check.run", &params).is_err(), "the rules before this change are used");
+        put(d, "archagent.toml", CONFIG);
+        client.call::<_, CheckOutput>("check.run", &params).unwrap();
+    }
 
     let (tx, rx) = mpsc::channel::<Event>();
     let watcher = Client::for_dir(d).unwrap();

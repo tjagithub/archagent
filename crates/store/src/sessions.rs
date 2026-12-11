@@ -1,7 +1,8 @@
 //! Sessions: one agent or subagent, bound to a worktree. Child IDs extend the parent's: 7, 7.1, 7.1.1.
 
 use std::cmp::Reverse;
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use redb::{ReadableDatabase, ReadableTable, Table};
 use serde::{Deserialize, Serialize};
@@ -28,6 +29,9 @@ pub struct Session {
     /// HEAD when the session was first registered: its work is what came after.
     #[serde(default)]
     pub start_commit: Option<String>,
+    /// Every worktree it worked in, with a hash of the work there when its last turn ended. Empty before that.
+    #[serde(default)]
+    pub worktrees: BTreeMap<PathBuf, String>,
     /// Unix seconds.
     pub started: i64,
     pub last_seen: i64,
@@ -148,6 +152,7 @@ impl Store {
                         pid,
                         pid_start,
                         start_commit,
+                        worktrees: BTreeMap::new(),
                         started: t,
                         last_seen,
                         ended,
@@ -174,18 +179,37 @@ impl Store {
         self.with(|db| get(&db.begin_read()?.open_table(SESSIONS)?, id))
     }
 
-    /// Records activity of a session.
-    pub fn seen(&self, id: &str) -> Result<(), StoreError> {
+    fn update<T>(&self, id: &str, change: impl FnOnce(&mut Session) -> T) -> Result<T, StoreError> {
         self.with(|db| {
             let tx = db.begin_write()?;
-            {
+            let out = {
                 let mut sessions = tx.open_table(SESSIONS)?;
-                let s = Session { last_seen: now(), ..get(&sessions, id)? };
+                let mut s = get(&sessions, id)?;
+                let out = change(&mut s);
                 put(&mut sessions, &s)?;
-            }
+                out
+            };
             tx.commit()?;
-            Ok(())
+            Ok(out)
         })
+    }
+
+    /// Records activity of a session.
+    pub fn seen(&self, id: &str) -> Result<(), StoreError> {
+        self.update(id, |s| s.last_seen = now())
+    }
+
+    /// Adds a worktree to those the session works in. False when it is one of them already.
+    pub fn enter(&self, id: &str, worktree: &Path) -> Result<bool, StoreError> {
+        if self.session(id)?.worktrees.contains_key(worktree) {
+            return Ok(false);
+        }
+        self.update(id, |s| s.worktrees.insert(worktree.into(), String::new()).is_none())
+    }
+
+    /// Keeps the hash of the work in `worktree` at the end of a turn. False when it is still the same.
+    pub fn turn_ended(&self, id: &str, worktree: &Path, work: &str) -> Result<bool, StoreError> {
+        self.update(id, |s| s.worktrees.insert(worktree.into(), work.into()).as_deref() != Some(work))
     }
 
     /// Ends a session and its open descendants. Returns their IDs, innermost first.

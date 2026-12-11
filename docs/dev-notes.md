@@ -541,6 +541,20 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - A file lock has no timeout, so the client blocks on `daemon.lock` in a thread and waits for that thread with one.
 - The Linux part of `exits.rs` is type-checked (`-Zbuild-std`, that file alone) but has not run on Linux yet.
 
+## 2026-12-11: the hook tells the user what it does (`feat/hook-feedback`)
+
+- The first real session (psx-music): 11 stops, and the user read one line, "2 new warnings". The hook worked; nobody could
+  see it. Claude Code shows `systemMessage` to the user only, so a line per turn costs the agent nothing.
+- That session ran in `main` while the agent edited a worktree beside it. The stop checked `main` only. Now `edit.check`
+  records the worktree of each edit (`Session.worktrees`), with a hash of the changed files to tell if a turn changed any.
+- `build_id` read the time of the file on disk at each call. After `cargo install` over the same path the old daemon named
+  the new build, so no client replaced it. The earlier replacement test used two paths and missed it. The ID is now
+  `version-time`, not `version+time`, so a daemon from before the fix never matches and is replaced as well.
+- The daemon kept a worktree's rules until the watcher told it that `archagent.toml` changed. A check right after the
+  write used the old rules; it showed as a claims test that failed at times. The engine now compares the file at each use.
+- Gaps: marks are per session and finding key, so the same finding in two worktrees is sent once. A worktree that is
+  edited only through the shell is not recorded.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

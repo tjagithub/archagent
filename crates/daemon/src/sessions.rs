@@ -29,6 +29,7 @@ pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, Rpc
             crate::liveness::recount(state);
             ok(ended)
         }
+        "session.show" => ok(state.store.session(&params::<SessionParams>(p)?.id).map_err(store_error)?),
         "session.list" => ok(state.store.sessions(params::<ListParams>(p)?.all).map_err(store_error)?),
         _ => Err(rpc_error(METHOD_NOT_FOUND, format!("unknown method {method}"))),
     }

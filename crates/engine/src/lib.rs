@@ -17,7 +17,7 @@ use archagent_core::moves::follow;
 use archagent_core::runtime::Resolved;
 use archagent_core::{Compared, Config, Level, Policy};
 use archagent_rules::{Analysis, Evaluation, evaluate, missing_target};
-use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, parse_range};
+use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, blob_id, parse_range};
 use serde::{Deserialize, Serialize};
 
 /// Files some language adapter reads: TypeScript and JavaScript, Rust, and Cargo manifests.
@@ -99,11 +99,24 @@ pub struct CheckOutput {
     pub changed: String,
     pub extent: Extent,
     pub selection: Selection,
+    /// How many source files differ between the two sides.
+    #[serde(default)]
+    pub files: usize,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notices: Vec<Notice>,
     /// `findings next`: keys sent before that changed since.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub redelivered: Vec<String>,
+    /// `findings next` at the end of a turn: the files are those of the turn before.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub repeat: bool,
+}
+
+impl CheckOutput {
+    /// The findings on this page that must pass.
+    pub fn failing(&self) -> usize {
+        self.selection.groups.iter().flat_map(|g| &g.findings).filter(|c| c.fails()).count()
+    }
 }
 
 /// The effective level of one module at one path.
@@ -128,9 +141,18 @@ impl Report {
             changed: self.changed.clone(),
             extent,
             selection: self.select(extent, budget, page),
+            files: self.touched.len(),
             notices: self.notices.clone(),
             redelivered: vec![],
+            repeat: false,
         }
+    }
+
+    /// A hash of the changed files and their content.
+    pub fn work(&self) -> String {
+        let blob = |p: &String| self.after.files.get(p).map_or("-", |f| f.blob.as_str());
+        let files: Vec<String> = self.touched.iter().map(|p| format!("{p} {}", blob(p))).collect();
+        blob_id(files.join("\n").as_bytes())
     }
 }
 
@@ -148,10 +170,16 @@ impl Engine {
     #[hotpath::measure]
     pub fn open_with(dir: &Path, cache: Cache) -> Result<Self> {
         let mut repo = Repo::discover(dir, "main")?;
+        // Read before the config: a write in between then makes this engine outdated, not wrong.
+        let policy_id = baseline::policy_id(&std::fs::read(repo.root.join(FILE_NAME)).unwrap_or_default());
         let config = Config::load(&repo.root)?;
         repo.target = config.repo.target.clone();
-        let policy_id = baseline::policy_id(&std::fs::read(repo.root.join(FILE_NAME)).unwrap_or_default());
         Ok(Self { repo, policy: Policy::new(config)?, policy_id, cache })
+    }
+
+    /// False once `archagent.toml` has another text than this engine was opened with.
+    pub fn is_current(&self) -> bool {
+        self.policy_id == baseline::policy_id(&std::fs::read(self.repo.root.join(FILE_NAME)).unwrap_or_default())
     }
 
     pub fn snapshot(&self, spec: &Spec) -> Result<Snapshot> {

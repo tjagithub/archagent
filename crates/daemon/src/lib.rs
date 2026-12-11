@@ -25,7 +25,7 @@ mod watch;
 
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::UNIX_EPOCH;
 
 pub use client::{Client, ClientError};
@@ -69,12 +69,16 @@ fn open_lock(path: &Path) -> std::io::Result<File> {
 }
 
 /// Version plus the binary's modification time, so a rebuilt client replaces an old daemon.
-pub fn build_id() -> String {
-    let modified = std::env::current_exe()
-        .and_then(|exe| exe.metadata())
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_secs());
-    format!("{}+{modified}", env!("CARGO_PKG_VERSION"))
+/// Read once, as an install puts another file at the path of a process that still runs the old one.
+pub fn build_id() -> &'static str {
+    static ID: OnceLock<String> = OnceLock::new();
+    ID.get_or_init(|| {
+        let modified = std::env::current_exe()
+            .and_then(|exe| exe.metadata())
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_secs());
+        format!("{}-{modified}", env!("CARGO_PKG_VERSION"))
+    })
 }

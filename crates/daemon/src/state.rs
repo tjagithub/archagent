@@ -179,9 +179,11 @@ impl State {
         Ok(root)
     }
 
-    /// The engine of a tracked worktree, or a fresh untracked one.
+    /// The engine of a tracked worktree, or a fresh untracked one. The file is compared at each use, as an agent can ask
+    /// for a check before the watcher tells that `archagent.toml` changed.
     pub fn engine(&self, root: &Path) -> Result<Arc<Engine>, EngineError> {
-        if let Some(engine) = lock(&self.worktrees).get(root).and_then(|t| t.engine.clone()) {
+        let known = lock(&self.worktrees).get(root).and_then(|t| t.engine.clone());
+        if let Some(engine) = known.filter(|e| e.is_current()) {
             return Ok(engine);
         }
         let engine = Arc::new(Engine::open_with(root, self.cache.clone())?);
@@ -189,13 +191,6 @@ impl State {
             t.engine = Some(engine.clone());
         }
         Ok(engine)
-    }
-
-    /// Forgets the engine so the next check reloads `archagent.toml`.
-    pub fn drop_engine(&self, root: &Path) {
-        if let Some(t) = lock(&self.worktrees).get_mut(root) {
-            t.engine = None;
-        }
     }
 
     /// Queues a recheck on the worktree's actor; requests merge while one is queued or running.

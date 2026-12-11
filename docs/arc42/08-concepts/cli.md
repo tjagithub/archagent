@@ -68,20 +68,32 @@ In `.claude/settings.json`, the same command for four events:
 }
 ```
 
-- `SessionStart`, `SubagentStart`: a short introduction made from `archagent.toml`.
+- `SessionStart`, `SubagentStart`: a short introduction made from `archagent.toml`. The user gets one line at the session
+  start: `archagent: 7 layers, 4 rules must pass, 6 only warn (archagent.toml 1a2b3c4d)`.
 - `PreToolUse`: refuses an edit that adds an enforced `layers` or `package-paths` finding. Nothing is written; the
   reason names the fix. An edit to `archagent.toml` goes to the user with the old and new hash; a run without a user
   refuses it.
 - `Stop`: checks base → worktree with every rule. Enforced findings that this session was not sent yet keep the agent
-  working; each does so once. The user gets a note for new warnings, for a rule that still fails, and when
+  working; each does so once. The user gets a note when
   `archagent.toml` differs from the rules the work began with (`git hash-object archagent.toml` starts with the hash
   shown). A file that differs, is broken or is gone gets a second check under those rules. What only that check refuses
   also keeps the agent working, once. `check run` uses the worktree's rules alone.
+- The stop checks the session's directory and every other worktree it edited a file in. What was open in a worktree
+  before the first edit there is not held against the agent.
+- After a turn with changes the user gets one line per worktree, and the new findings by name (at most 5):
+
+  ```text
+  archagent: feature: 2 source files changed, 1 new warning, 69 from before
+    src/shared/b.ts:1  tangled has cognitive complexity 36
+  ```
+
+  A turn that changed no source file adds nothing. These lines go to the user only and cost the agent no tokens.
 - The base is the merge-base with the target branch. When the work is already on that branch, the base is the commit the
   session began at, so a commit or merge to `main` does not hide it. That needs the daemon, which keeps the session.
 
 The hook does nothing outside a git repository or without an `archagent.toml`. Its own errors exit 1, never 2, so they
-do not block the agent. Edits made through the shell skip `PreToolUse`; `Stop` finds them.
+do not block the agent. Edits made through the shell skip `PreToolUse`; `Stop` finds them, but only in a worktree it
+checks.
 
 ## Runtime views
 

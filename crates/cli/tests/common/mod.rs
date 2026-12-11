@@ -1,0 +1,90 @@
+//! A small repository with layers, and the hook run on it.
+#![allow(dead_code, reason = "each test binary uses some of it")]
+
+use std::io::Write;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+use serde_json::{Value, json};
+
+pub const CONFIG: &str = r#"
+[[layer]]
+name = "shared"
+paths = ["src/shared/**"]
+
+[[layer]]
+name = "export"
+paths = ["src/export/**"]
+may_import = ["shared"]
+
+[[layer]]
+name = "ui"
+paths = ["src/ui/**"]
+may_import = ["shared", "export"]
+"#;
+pub const LEAK: &str = "import { time } from '../ui/time';\nexport const track = time;\n";
+pub const CLEAN: &str = "export const track = 1;\n";
+
+pub fn git(dir: &Path, args: &[&str]) {
+    let user = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"];
+    let out = Command::new("git").current_dir(dir).args(user).args(args).output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+}
+
+pub fn put(dir: &Path, path: &str, text: &str) {
+    let p = dir.join(path);
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(p, text).unwrap();
+}
+
+pub fn repo() -> tempfile::TempDir {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    git(d, &["init", "-q", "-b", "main"]);
+    put(d, "archagent.toml", CONFIG);
+    put(d, "src/ui/time.ts", "export const time = 1;\n");
+    put(d, "src/export/track.ts", CLEAN);
+    git(d, &["add", "archagent.toml", "src"]);
+    git(d, &["commit", "-q", "-m", "base"]);
+    tmp
+}
+
+pub fn archagent(dir: &Path, args: &[&str], stdin: &str) -> std::process::Output {
+    run(Path::new(env!("CARGO_BIN_EXE_archagent")), dir, args, stdin)
+}
+
+pub fn run(exe: &Path, dir: &Path, args: &[&str], stdin: &str) -> std::process::Output {
+    let mut child = Command::new(exe)
+        .args(args)
+        .current_dir(dir)
+        .env_remove("ARCHAGENT_SESSION")
+        .env_remove("ARCHAGENT_NO_DAEMON")
+        .env("CLAUDE_CODE_SESSION_ID", "hook-test")
+        .env("CLAUDE_PID", std::process::id().to_string())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    child.wait_with_output().unwrap()
+}
+
+/// The hook's answer; null when it prints nothing.
+pub fn hook(dir: &Path, daemon: bool, event: &str, more: Value) -> Value {
+    let mut input = json!({ "hook_event_name": event, "session_id": "hook-test", "cwd": dir });
+    input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    let args: &[&str] = if daemon { &["hook", "claude"] } else { &["--no-daemon", "hook", "claude"] };
+    let out = archagent(dir, args, &input.to_string());
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    if out.stdout.is_empty() { Value::Null } else { serde_json::from_slice(&out.stdout).unwrap() }
+}
+
+pub fn write_call(dir: &Path, path: &str, text: &str) -> Value {
+    json!({ "tool_name": "Write", "tool_input": { "file_path": dir.join(path), "content": text } })
+}
+
+pub fn decision(answer: &Value) -> (&str, &str) {
+    let out = &answer["hookSpecificOutput"];
+    (out["permissionDecision"].as_str().unwrap(), out["permissionDecisionReason"].as_str().unwrap())
+}
