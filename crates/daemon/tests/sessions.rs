@@ -94,12 +94,7 @@ fn an_agent_keeps_the_daemon_until_its_process_exits() {
     let tmp = repo();
     let d = tmp.path();
     let mut agent = Command::new("sleep").arg("60").spawn().unwrap();
-    let opts = Options {
-        idle: Duration::from_secs(120),
-        linger: Duration::from_millis(300),
-        reap: Duration::from_millis(50),
-        ..Options::default()
-    };
+    let opts = Options { idle: Duration::from_secs(120), linger: Duration::from_millis(300), ..Options::default() };
     let (server, mut c) = start_with(d, opts);
     let p = RegisterParams { dir: d.into(), pid: Some(agent.id()), ..RegisterParams::default() };
     let s: Session = c.call("session.register", &p).unwrap();

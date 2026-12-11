@@ -3,10 +3,13 @@
 //! Work goes through bounded mailboxes and a fixed worker pool (ADR 15).
 
 pub mod agent;
+mod changes;
 mod claims;
 pub mod client;
+mod exits;
 mod findings;
 mod headroom;
+mod life;
 mod liveness;
 pub mod machine;
 mod memory;

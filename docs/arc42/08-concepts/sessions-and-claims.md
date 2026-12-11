@@ -13,7 +13,7 @@
 - Agents register themselves: any CLI call that connects to the daemon registers the caller when the harness
   says who it is (`CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, or `CODEX_THREAD_ID` and the nearest `codex`
   process). The client key is `<harness>:<id>`; the call is skipped when `ARCHAGENT_SESSION` is set.
-- A session with a PID records the process start time. The daemon checks every 15 s and ends the sessions of
+- A session with a PID records the process start time. The kernel tells the daemon when one exits; it then ends the sessions of
   exited processes with the reason `process_exited`; a reused PID does not count, since its start time differs.
 - A subagent shares its parent's process, so `register --parent` takes the PID but not the client key.
 - Sessions live in `<common>/archagent/store.redb` and survive daemon restarts. They need the daemon:

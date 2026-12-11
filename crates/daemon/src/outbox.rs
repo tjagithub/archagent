@@ -2,6 +2,7 @@
 //! delays only itself. When the outbox is full the oldest event goes; the next one counts it.
 
 use std::io::Write;
+use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -132,6 +133,8 @@ fn write_all(mut stream: UnixStream, outbox: &Mailbox<Notice>) {
         let Ok(mut line) = serde_json::to_string(&msg) else { continue };
         line.push('\n');
         if stream.write_all(line.as_bytes()).is_err() {
+            // The connection thread then reads the end of the stream and removes the subscriber.
+            let _ = stream.shutdown(Shutdown::Both);
             break;
         }
     }

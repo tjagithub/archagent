@@ -6,9 +6,9 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use archagent_broker::{Headroom, Pool, PoolError, Serial};
+use archagent_broker::{Pool, PoolError, Serial, Signal};
 use archagent_core::Compared;
 use archagent_core::delivery::{Extent, Summary};
 use archagent_engine::{Cache, Engine, EngineError};
@@ -16,20 +16,16 @@ use archagent_snapshot::{Repo, SnapshotError, Spec, Worktree};
 use archagent_store::Store;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
-use crate::agent::Agents;
+use crate::changes::Changes;
+use crate::exits::Exits;
+use crate::life::Life;
 use crate::lock;
 use crate::options::Options;
 use crate::outbox::Subscribers;
 use crate::protocol::{Event, Notice, WorktreeState};
 
+mod activity;
 mod status;
-
-/// Pending file changes, merged at the source; see `watch`.
-#[derive(Default)]
-pub(crate) struct Changes {
-    pub roots: BTreeMap<PathBuf, Instant>,
-    pub rediscover: bool,
-}
 
 struct LastCheck {
     findings: BTreeMap<String, Compared>,
@@ -49,35 +45,34 @@ pub(crate) struct State {
     pub socket: PathBuf,
     pub opts: Options,
     pub watcher: Mutex<Option<RecommendedWatcher>>,
-    pub changes: Mutex<Changes>,
+    pub changes: Signal<Changes>,
     pub subscribers: Subscribers,
     pub pool: Arc<Pool>,
     pub connections: AtomicUsize,
-    /// The latest sample; see `headroom::control`.
-    pub headroom: Mutex<Headroom>,
     pub store: Store,
-    pub agents: Agents,
+    pub life: Signal<Life>,
+    pub exits: Arc<Exits>,
     rechecks: Serial<PathBuf>,
     started: Instant,
     pub(crate) cache: Cache,
-    last_activity: Mutex<Instant>,
     stopping: AtomicBool,
     worktrees: Mutex<BTreeMap<PathBuf, Tracked>>,
     watched: Mutex<BTreeSet<PathBuf>>,
 }
 
 impl State {
-    pub fn new(common: PathBuf, socket: PathBuf, opts: Options, store: Store) -> Arc<Self> {
+    pub fn new(common: PathBuf, socket: PathBuf, opts: Options, store: Store) -> std::io::Result<Arc<Self>> {
+        let exits = Arc::new(Exits::new()?);
         let pool = Arc::new(Pool::new(opts.workers, opts.queue, opts.wait));
-        Arc::new_cyclic(|me: &std::sync::Weak<Self>| {
+        Ok(Arc::new_cyclic(|me: &std::sync::Weak<Self>| {
             let me = me.clone();
             let rechecks = Serial::new(pool.clone(), move |root: &PathBuf| {
                 if let Some(state) = me.upgrade() {
                     state.recheck(root);
                 }
             });
-            Self::with(common, socket, opts, store, pool, rechecks)
-        })
+            Self::with(common, socket, opts, store, exits, pool, rechecks)
+        }))
     }
 
     fn with(
@@ -85,6 +80,7 @@ impl State {
         socket: PathBuf,
         opts: Options,
         store: Store,
+        exits: Arc<Exits>,
         pool: Arc<Pool>,
         rechecks: Serial<PathBuf>,
     ) -> Self {
@@ -93,39 +89,32 @@ impl State {
             socket,
             opts,
             store,
-            agents: Agents::default(),
+            life: Signal::new(Life::new()),
+            exits,
             watcher: Mutex::new(None),
-            changes: Mutex::default(),
+            changes: Signal::default(),
             subscribers: Subscribers::default(),
             pool,
             connections: AtomicUsize::new(0),
-            headroom: Mutex::default(),
             rechecks,
             started: Instant::now(),
             cache: Cache::default(),
-            last_activity: Mutex::new(Instant::now()),
             stopping: AtomicBool::new(false),
             worktrees: Mutex::new(BTreeMap::new()),
             watched: Mutex::new(BTreeSet::new()),
         }
     }
 
-    pub fn touch(&self) {
-        *lock(&self.last_activity) = Instant::now();
-    }
-
-    pub fn idle(&self) -> Duration {
-        lock(&self.last_activity).elapsed()
-    }
-
     pub fn is_stopping(&self) -> bool {
         self.stopping.load(Ordering::SeqCst)
     }
 
-    /// Sets the stop flag and wakes the accept loop.
+    /// Sets the stop flag and wakes the accept loop and the observers.
     pub fn stop(&self) {
         if !self.stopping.swap(true, Ordering::SeqCst) {
             let _ = UnixStream::connect(&self.socket);
+            self.life.update(|_| true);
+            self.changes.update(|_| true);
         }
     }
 
@@ -211,6 +200,7 @@ impl State {
 
     /// Queues a recheck on the worktree's actor; requests merge while one is queued or running.
     pub fn request_recheck(&self, root: &Path) {
+        self.sample_headroom();
         if let Err(e @ PoolError::Busy) = self.rechecks.request(root.to_path_buf()) {
             eprintln!("archagent: recheck of {}: {e}", root.display());
         }
@@ -218,6 +208,7 @@ impl State {
 
     /// Checks base → worktree and pushes what changed since the last check. The first check is silent.
     fn recheck(&self, root: &Path) {
+        let _job = self.job();
         let result = self.engine(root).and_then(|e| {
             let _permit = crate::machine::hold();
             Ok((e.policy.budget(), e.check(&Spec::Base, &Spec::Worktree, &[])?))

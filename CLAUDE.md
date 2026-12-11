@@ -22,5 +22,6 @@ Keep `docs/dev-notes.md` current as you work: add a dated entry per milestone or
 - Edition 2024: clippy wants let chains instead of nested `if let`.
 - Unit tests in `src/tests.rs` (`#[cfg(test)] mod tests;`); end-to-end tests in `crates/*/tests/` with `tempfile`.
 - Serde: a `Vec` field with `skip_serializing_if` also needs `default`, or it does not deserialize.
+- No sleep loops: wait on a `Signal`, a channel or the kernel (`docs/arc42/08-concepts/messaging.md`, Waiting).
 - Files stay under 300 lines; split by responsibility.
 - Architecture rules for this workspace: `crates/cli/tests/architecture.rs` (archunit). Keep it passing.

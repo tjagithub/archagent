@@ -4,15 +4,15 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
-use std::time::{Duration, Instant};
 
+use archagent_broker::Look;
 use archagent_core::config::FILE_NAME;
 use archagent_engine::is_source;
 
+use crate::changes::Settled;
 use crate::lock;
 use crate::state::State;
 
-const TICK: Duration = Duration::from_millis(50);
 const SKIP_DIRS: &[&str] = &[".git", "node_modules", "target", "dist", "build"];
 
 enum Change {
@@ -32,7 +32,7 @@ pub(crate) fn start(state: &Arc<State>) -> notify::Result<()> {
     };
     *lock(&state.watcher) = Some(notify::recommended_watcher(handler)?);
     let s = state.clone();
-    thread::spawn(move || debounce(&s));
+    thread::spawn(move || follow(&s));
     Ok(())
 }
 
@@ -58,31 +58,34 @@ fn note(state: &State, path: &Path) {
             if config {
                 state.drop_engine(&root);
             }
-            lock(&state.changes).roots.insert(root, Instant::now());
+            state.changes.update(|c| c.changed(root));
         }
-        Some(Change::Worktrees) => lock(&state.changes).rediscover = true,
+        Some(Change::Worktrees) => state.changes.update(|c| c.rediscover()),
         None => {}
     }
 }
 
-fn debounce(state: &State) {
-    while !state.is_stopping() {
-        thread::sleep(TICK);
-        let (rediscover, due) = {
-            let mut c = lock(&state.changes);
-            let due: Vec<PathBuf> =
-                c.roots.iter().filter(|(_, t)| t.elapsed() >= state.opts.quiescence).map(|(r, _)| r.clone()).collect();
-            for r in &due {
-                c.roots.remove(r);
+/// Rechecks each worktree once its changes settled. Sleeps while nothing changes.
+fn follow(state: &State) {
+    let settled = || {
+        state.changes.wait(|c, now| {
+            if state.is_stopping() {
+                return Look::Done(None);
             }
-            (std::mem::take(&mut c.rediscover), due)
-        };
+            match c.next(now, state.opts.quiescence) {
+                Look::Done(s) => Look::Done(Some(s)),
+                Look::Wait => Look::Wait,
+                Look::Until(t) => Look::Until(t),
+            }
+        })
+    };
+    while let Some(Settled { rediscover, roots }) = settled() {
         if rediscover {
             match state.rediscover() {
                 Ok(added) => added.iter().for_each(|r| state.request_recheck(r)),
                 Err(e) => eprintln!("archagent: worktree discovery: {e}"),
             }
         }
-        due.iter().for_each(|r| state.request_recheck(r));
+        roots.iter().for_each(|r| state.request_recheck(r));
     }
 }

@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::thread;
-use std::time::Duration;
 
 use archagent_broker::PoolError;
 use archagent_engine::{Prepared, Request};
@@ -17,7 +16,7 @@ use crate::options::Options;
 use crate::protocol::*;
 use crate::rpc::{engine_for, ok, params, rpc_error};
 use crate::state::State;
-use crate::{headroom, sessions, watch};
+use crate::{liveness, sessions, watch};
 
 /// Connections beyond this get `BUSY` and are closed.
 const MAX_CONNECTIONS: usize = 256;
@@ -57,17 +56,17 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
     }
     let store = archagent_store::Store::open(&common.join("archagent").join("store.redb"))?;
     let listener = UnixListener::bind(&socket)?;
-    let state = State::new(common, socket, opts, store);
+    let state = State::new(common, socket, opts, store)?;
     let socket = state.socket.clone();
-    headroom::apply(&state);
-    let s = state.clone();
-    thread::spawn(move || headroom::control(&s));
+    // The client that started this daemon waits for this line; nobody may read it.
+    let _ = writeln!(std::io::stdout(), "ready");
     watch::start(&state)?;
     state.rediscover()?.iter().for_each(|r| state.request_recheck(r));
+    liveness::resume(&state);
+    let (s, exits) = (Arc::downgrade(&state), state.exits.clone());
+    thread::spawn(move || liveness::follow(&s, &exits));
     let s = state.clone();
-    thread::spawn(move || idle_stop(&s));
-    let s = state.clone();
-    thread::spawn(move || crate::liveness::reap(&s));
+    thread::spawn(move || s.live());
     eprintln!("archagent daemon {} pid {} on {}", crate::build_id(), std::process::id(), socket.display());
 
     for stream in listener.incoming() {
@@ -96,19 +95,6 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
     Ok(())
 }
 
-fn idle_stop(state: &State) {
-    let tick = (state.opts.idle.min(state.opts.linger) / 10).clamp(Duration::from_millis(50), Duration::from_secs(30));
-    while !state.is_stopping() {
-        thread::sleep(tick);
-        // A live agent keeps the daemon; after the last one exits it lingers briefly.
-        let wait = if state.agents.seen() { state.opts.linger.min(state.opts.idle) } else { state.opts.idle };
-        if state.subscribers.count() == 0 && state.agents.live() == 0 && state.idle() >= wait {
-            eprintln!("archagent daemon idle for {wait:?}");
-            state.stop();
-        }
-    }
-}
-
 fn reply(out: &mut UnixStream, id: Value, result: Result<Value, RpcError>) -> bool {
     let (result, error) = match result {
         Ok(v) => (Some(v), None),
@@ -132,6 +118,7 @@ fn connection(state: &Arc<State>, stream: UnixStream) {
     }
     if let Some(id) = subscription {
         state.subscribers.remove(id);
+        state.unsubscribed();
     }
 }
 
@@ -191,12 +178,16 @@ fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcErro
             | "view.show"
             | "view.close"
     ) {
-        let h = *crate::lock(&state.headroom);
+        let h = state.sample_headroom();
         if h.critical() {
             return Err(rpc_error(BUSY, format!("memory is low ({}% free); try again", h.mem_free_pct.unwrap_or(0))));
         }
         let (s, m) = (state.clone(), method.to_string());
-        return state.pool.run(move || work(&s, &m, p)).map_err(|e| match e {
+        let job = move || {
+            let _job = s.job();
+            work(&s, &m, p)
+        };
+        return state.pool.run(job).map_err(|e| match e {
             PoolError::Busy => rpc_error(BUSY, format!("{e}: {} checks queued", state.pool.queued())),
             _ => rpc_error(ENGINE_ERROR, e),
         })?;

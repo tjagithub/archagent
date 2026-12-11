@@ -6,11 +6,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use crate::gate::Gate;
-use crate::mailbox::{Full, Mailbox, Recv, SendError};
-
-/// How long an idle worker holds its permit before it checks the limit again.
-pub(crate) const RECHECK: Duration = Duration::from_millis(250);
+use crate::mailbox::{Full, Mailbox, SendError};
 
 pub(crate) type Job = Box<dyn FnOnce() + Send>;
 
@@ -40,8 +36,7 @@ pub struct Pool {
     queue: Arc<Mailbox<Job>>,
     workers: usize,
     busy: Arc<AtomicUsize>,
-    done: Arc<AtomicUsize>,
-    gate: Arc<Gate>,
+    limit: Arc<AtomicUsize>,
 }
 
 impl Pool {
@@ -49,37 +44,28 @@ impl Pool {
     pub fn new(workers: usize, capacity: usize, wait: Duration) -> Self {
         let full = if wait.is_zero() { Full::Reject } else { Full::Wait(wait) };
         let queue: Arc<Mailbox<Job>> = Arc::new(Mailbox::new(capacity, full));
-        let (busy, done) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
         let workers = workers.max(1);
-        let gate = Arc::new(Gate::new(workers));
+        let (busy, limit) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(workers)));
         for n in 0..workers {
-            let (q, b, d, g) = (queue.clone(), busy.clone(), done.clone(), gate.clone());
+            let (q, b, l) = (queue.clone(), busy.clone(), limit.clone());
             let spawned = thread::Builder::new().name(format!("archagent-worker-{n}")).spawn(move || {
-                loop {
-                    g.acquire();
-                    let closed = match q.recv_timeout(RECHECK) {
-                        Ok(job) => {
-                            b.fetch_add(1, Ordering::SeqCst);
-                            if catch_unwind(AssertUnwindSafe(job)).is_err() {
-                                eprintln!("archagent: a job panicked");
-                            }
-                            b.fetch_sub(1, Ordering::SeqCst);
-                            d.fetch_add(1, Ordering::SeqCst);
-                            false
-                        }
-                        Err(e) => matches!(e, Recv::Closed),
-                    };
-                    g.release();
-                    if closed {
-                        break;
+                let admit = || {
+                    let free = |n| (n < l.load(Ordering::SeqCst)).then_some(n + 1);
+                    b.try_update(Ordering::SeqCst, Ordering::SeqCst, free).is_ok()
+                };
+                // A worker that finishes takes the next job itself, so only a higher limit needs a wake.
+                while let Some(job) = q.recv_when(admit) {
+                    if catch_unwind(AssertUnwindSafe(job)).is_err() {
+                        eprintln!("archagent: a job panicked");
                     }
+                    b.fetch_sub(1, Ordering::SeqCst);
                 }
             });
             if let Err(e) = spawned {
                 eprintln!("archagent: cannot start worker {n}: {e}");
             }
         }
-        Self { queue, workers, busy, done, gate }
+        Self { queue, workers, busy, limit }
     }
 
     pub fn submit(&self, job: impl FnOnce() + Send + 'static) -> Result<(), PoolError> {
@@ -106,11 +92,15 @@ impl Pool {
 
     /// Workers that may run jobs at once, from 1 to `workers`.
     pub fn limit(&self) -> usize {
-        self.gate.limit()
+        self.limit.load(Ordering::SeqCst)
     }
 
+    /// Clamped to 1..=workers. A lower limit never stops a running job.
     pub fn set_limit(&self, n: usize) {
-        self.gate.set_limit(n);
+        let n = n.clamp(1, self.workers);
+        if self.limit.swap(n, Ordering::SeqCst) < n {
+            self.queue.wake();
+        }
     }
 
     /// Jobs waiting for a worker.
@@ -123,13 +113,14 @@ impl Pool {
         self.busy.load(Ordering::SeqCst)
     }
 
-    /// Jobs finished since the pool started, panicked ones included.
-    pub fn completed(&self) -> usize {
-        self.done.load(Ordering::SeqCst)
-    }
-
     pub fn capacity(&self) -> usize {
         self.queue.capacity()
+    }
+
+    /// This handle plus the workers that still run.
+    #[cfg(test)]
+    pub(crate) fn holders(&self) -> usize {
+        Arc::strong_count(&self.queue)
     }
 
     /// Refuses new jobs. Workers finish the queued ones, then stop.

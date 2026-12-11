@@ -3,12 +3,11 @@
 use std::sync::atomic::Ordering;
 
 use super::State;
-use crate::lock;
 use crate::protocol::Status;
 
 impl State {
     pub fn status(&self) -> Status {
-        let headroom = *lock(&self.headroom);
+        let headroom = self.sample_headroom();
         Status {
             pid: std::process::id(),
             build: crate::build_id(),

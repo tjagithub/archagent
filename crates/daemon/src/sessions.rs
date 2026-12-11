@@ -18,14 +18,15 @@ pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, Rpc
             let start_commit = head.map_err(|e| rpc_error(ENGINE_ERROR, e))?.map(|(sha, _)| sha);
             let new = NewSession { worktree, parent, client, label, harness, pid, pid_start, start_commit };
             let session = state.store.register(&new).map_err(store_error)?;
-            if session.pid.is_some() {
-                state.agents.note();
+            if let Some(pid) = session.pid {
+                crate::liveness::track(state, pid);
             }
             ok(session)
         }
         "session.end" => {
             let ended = state.store.end(&params::<SessionParams>(p)?.id, EndReason::Request).map_err(store_error)?;
             crate::views::abandon(state, &ended);
+            crate::liveness::recount(state);
             ok(ended)
         }
         "session.list" => ok(state.store.sessions(params::<ListParams>(p)?.all).map_err(store_error)?),

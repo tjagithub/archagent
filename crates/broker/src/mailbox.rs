@@ -19,12 +19,6 @@ pub enum SendError<M> {
     Closed(M),
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum Recv {
-    Timeout,
-    Closed,
-}
-
 struct Inner<M> {
     queue: VecDeque<M>,
     dropped: u64,
@@ -101,36 +95,31 @@ impl<M> Mailbox<M> {
 
     /// The next message. Blocks; `None` once the mailbox is closed and empty.
     pub fn recv(&self) -> Option<M> {
+        self.recv_when(|| true)
+    }
+
+    /// Like `recv`, but takes a waiting message only when `admit` returns true. It runs under the mailbox lock,
+    /// once per message taken; call `wake` when its answer can change.
+    pub fn recv_when(&self, admit: impl Fn() -> bool) -> Option<M> {
         let mut inner = self.lock();
         loop {
-            if let Some(m) = inner.queue.pop_front() {
-                self.freed.notify_one();
-                return Some(m);
-            }
-            if inner.closed {
+            if inner.closed && inner.queue.is_empty() {
+                // Receivers that were refused the last messages would wait forever.
+                self.filled.notify_all();
                 return None;
+            }
+            if !inner.queue.is_empty() && admit() {
+                self.freed.notify_one();
+                return inner.queue.pop_front();
             }
             inner = self.filled.wait(inner).unwrap_or_else(PoisonError::into_inner);
         }
     }
 
-    pub fn recv_timeout(&self, limit: Duration) -> Result<M, Recv> {
-        let deadline = Instant::now() + limit;
-        let mut inner = self.lock();
-        loop {
-            if let Some(m) = inner.queue.pop_front() {
-                self.freed.notify_one();
-                return Ok(m);
-            }
-            if inner.closed {
-                return Err(Recv::Closed);
-            }
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Err(Recv::Timeout);
-            }
-            inner = self.filled.wait_timeout(inner, left).unwrap_or_else(PoisonError::into_inner).0;
-        }
+    /// Makes every receiver look again.
+    pub fn wake(&self) {
+        let _inner = self.lock();
+        self.filled.notify_all();
     }
 
     /// Messages dropped by `Full::DropOldest` since the last call.

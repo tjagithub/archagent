@@ -17,16 +17,31 @@ ADR 15. Work enters the daemon in three ways. Each has a bound and a policy for 
 flowchart LR
   conn[connection threads] -- control --> state[(state)]
   conn -- work --> pool[pool: bounded queue, N workers]
-  fs[notify] --> changes[changes: one timestamp per root] --> debounce --> serial[Serial per root] --> pool
+  fs[notify] --> changes[changes: one timestamp per root] --> settled[settled: 300 ms of quiescence] --> serial[Serial per root] --> pool
   pool --> state --> outbox[outbox per subscriber] --> writer[writer thread] --> client
 ```
 
 ## Headroom
 
-Every 2 s the daemon samples the one-minute load average and free memory (`kern.memorystatus_level` on macOS,
-`MemAvailable` on Linux). The limit is the number of cores minus the load of other processes, then capped by memory:
+When work arrives and when a job ends, the daemon samples the one-minute load average and free memory
+(`kern.memorystatus_level` on macOS, `MemAvailable` on Linux). An idle daemon takes no samples. The limit is the number of cores minus the load of other processes, then capped by memory:
 under 30% free half the workers, under 20% a quarter, under 10% one. `daemon status` shows the limit and the sample.
 Under 5% free, checks get `BUSY` and a client does not start a daemon. A lowered limit never stops a running check.
+
+## Waiting
+
+No thread sleeps in a loop. Each one blocks until an event or its own deadline:
+
+| Who waits | Wakes for |
+|---|---|
+| Worker | a job it may take, or a higher limit |
+| File changes | the first change of a worktree, then the end of its quiescence |
+| Lifetime | the idle stop, or 2 s after a job to return freed memory |
+| Process exits | the kernel: `EVFILT_PROC` on macOS, a pidfd in epoll on Linux |
+| Client that starts a daemon | a byte on the daemon's stdout once the socket is open, or its end if the daemon fails |
+| Client that replaces a daemon | the release of `daemon.lock` |
+
+The first three use `Signal<T>` from the broker. Machine permits are the one exception, below.
 
 ## Machine permits
 
@@ -34,7 +49,8 @@ Each repository has its own daemon, so the pool alone does not bound the machine
 recheck, `--no-daemon`) first takes a permit: an OS lock on one of the files `slot-0` … `slot-<cores-1>` in a
 per-user directory (`~/Library/Caches/archagent/permits` on macOS, `$XDG_CACHE_HOME` or `~/.cache` elsewhere;
 `ARCHAGENT_PERMITS_DIR` and `ARCHAGENT_PERMITS` override). The kernel frees the lock when the holder exits, so
-a killed check leaks nothing. Waiters poll every 2 ms, backing off to 25 ms, with jitter. When the directory
+a killed check leaks nothing. Waiters poll every 2 ms, backing off to 25 ms, with jitter,
+only while every slot is taken: no file lock can wait for any of N slots. When the directory
 cannot be used, the check runs without a permit: the pool is a courtesy, not a dependency. Processes with
 different slot counts share the lower slots, so the largest count wins and nothing deadlocks. The design follows
 jdx's mbx. `daemon status` shows the permits held. `module.list` and `view.show` take none.

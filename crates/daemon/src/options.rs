@@ -7,8 +7,6 @@ pub struct Options {
     pub idle: Duration,
     /// Stop this soon instead once every agent that used the daemon has exited.
     pub linger: Duration,
-    /// How often to check that agent processes still run.
-    pub reap: Duration,
     /// Wait for this long without file changes before a recheck.
     pub quiescence: Duration,
     /// Threads that run checks.
@@ -25,7 +23,6 @@ impl Default for Options {
         let (idle, linger) = (secs("ARCHAGENT_IDLE_SECS", 1800), secs("ARCHAGENT_LINGER_SECS", 60));
         let workers = thread::available_parallelism().map_or(4, |n| n.get());
         let quiescence = Duration::from_millis(300);
-        let reap = Duration::from_secs(15);
-        Self { idle, linger, reap, quiescence, workers, queue: workers * 4, wait: Duration::from_secs(30) }
+        Self { idle, linger, quiescence, workers, queue: workers * 4, wait: Duration::from_secs(30) }
     }
 }

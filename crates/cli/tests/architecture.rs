@@ -22,6 +22,17 @@ fn the_broker_uses_only_the_standard_library() {
 }
 
 #[test]
+/// Waits observe an event or a deadline. The permits are the exception: no file lock can wait for any of N slots.
+fn no_code_sleeps_in_a_loop() {
+    let sources = pattern("crates/*/src/**").except("crates/*/src/tests.rs").except("crates/broker/src/permits.rs");
+    let rule = project_files()
+        .in_path(sources)
+        .should()
+        .adhere_to(|file: &FileInfo| !file.content.contains("thread::sleep"), "wait for an event, not sleep");
+    assert_passes!(rule);
+}
+
+#[test]
 fn the_daemon_protocol_does_not_know_the_server_or_client() {
     let (root, parts) = ("crates/daemon/src/protocol.rs", "crates/daemon/src/protocol/**");
     for subject in [root, parts] {

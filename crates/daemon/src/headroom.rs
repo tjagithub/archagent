@@ -1,33 +1,10 @@
-//! Samples the machine's headroom and sets how many checks may run at once (ADR 15).
+//! Samples the load and free memory of the machine (ADR 15).
 
-use std::time::Duration;
-
-use archagent_broker::{Headroom, allowed};
-
-use crate::lock;
-use crate::state::State;
-
-const SAMPLE: Duration = Duration::from_secs(2);
+use archagent_broker::Headroom;
 
 pub fn sample() -> Headroom {
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
     Headroom { cores, load: load1(), mem_free_pct: mem_free_pct() }
-}
-
-/// Samples once and sets the pool limit.
-pub fn apply(state: &State) {
-    let h = sample();
-    state.pool.set_limit(allowed(state.pool.workers(), state.pool.running(), &h));
-    *lock(&state.headroom) = h;
-}
-
-/// Runs until the daemon stops.
-pub fn control(state: &State) {
-    while !state.is_stopping() {
-        std::thread::sleep(SAMPLE);
-        apply(state);
-        crate::memory::relieve_if_idle(state);
-    }
 }
 
 fn load1() -> f64 {

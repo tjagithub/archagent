@@ -22,7 +22,7 @@ client could spawn its own daemon, and daemons deleted each other's sockets. The
 - Each subscriber has an outbox of 32 events and its own writer thread. A full outbox drops the oldest event and the
   next event carries `missed`. A writer stalled for 10 s closes the subscription.
 - At most 256 connections; more get `BUSY`.
-- The pool size is a ceiling, not a target. Every 2 s the daemon samples the load average and free memory and sets
+- The pool size is a ceiling, not a target. When work arrives or ends, the daemon samples the load average and free memory and sets
   how many workers may run: idle cores not used by other processes, scaled down as memory runs low, at least 1.
   Below 5% free memory, work gets `BUSY` and clients do not start a daemon.
 - `<common>/archagent/daemon.lock` is held for the daemon's life; a second daemon exits, and only the holder

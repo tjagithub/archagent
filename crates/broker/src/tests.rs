@@ -52,7 +52,7 @@ fn closing_drains_then_ends_receivers() {
     m.close();
     assert_eq!(reader.join().unwrap(), None);
     assert_eq!(m.send(1), Err(SendError::Closed(1)));
-    assert_eq!(m.recv_timeout(Duration::from_millis(5)), Err(Recv::Closed));
+    assert_eq!(m.recv(), None);
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn a_panicking_job_leaves_the_worker_alive() {
     let pool = Pool::new(1, 4, Duration::from_secs(1));
     assert_eq!(pool.run(|| -> u8 { panic!("boom") }), Err(PoolError::Panicked));
     assert_eq!(pool.run(|| 7), Ok(7));
-    until("both jobs to count as completed", || pool.completed() == 2);
+    until("both jobs to end", || pool.running() == 0);
 }
 
 #[test]
@@ -139,11 +139,57 @@ fn peak(pool: &Arc<Pool>, jobs: usize) -> usize {
 fn the_limit_caps_running_jobs_and_can_rise() {
     let pool = Arc::new(Pool::new(4, 64, Duration::from_secs(5)));
     pool.set_limit(1);
-    thread::sleep(crate::pool::RECHECK * 2);
     assert_eq!(peak(&pool, 6), 1);
     pool.set_limit(9);
     assert_eq!(pool.limit(), 4);
     assert!(peak(&pool, 8) > 1);
+}
+
+#[test]
+fn every_worker_ends_when_the_pool_closes_at_its_limit() {
+    let pool = Pool::new(4, 8, Duration::ZERO);
+    let alive = Arc::new(());
+    pool.set_limit(1);
+    for _ in 0..4 {
+        let a = alive.clone();
+        pool.submit(move || {
+            thread::sleep(Duration::from_millis(5));
+            drop(a);
+        })
+        .unwrap();
+    }
+    pool.close();
+    until("the queued jobs to run", || Arc::strong_count(&alive) == 1 && pool.queued() == 0);
+    until("the workers to end", || pool.holders() == 1);
+}
+
+#[test]
+fn a_signal_wakes_for_a_change_or_its_deadline() {
+    let s = Arc::new(Signal::new(0));
+    let (o, looks) = (s.clone(), Arc::new(AtomicUsize::new(0)));
+    let l = looks.clone();
+    let observer = thread::spawn(move || {
+        o.wait(|n, _| {
+            l.fetch_add(1, Ordering::SeqCst);
+            if *n == 2 { Look::Done(*n) } else { Look::Wait }
+        })
+    });
+    until("the first look", || looks.load(Ordering::SeqCst) == 1);
+    s.update(|n| {
+        *n = 1;
+        false
+    });
+    thread::sleep(Duration::from_millis(50));
+    assert_eq!(looks.load(Ordering::SeqCst), 1, "no wake was asked for");
+    s.update(|n| {
+        *n = 2;
+        true
+    });
+    assert_eq!(observer.join().unwrap(), 2);
+
+    let end = Instant::now() + Duration::from_millis(30);
+    let late = s.wait(|_, now| if now >= end { Look::Done(now) } else { Look::Until(end) });
+    assert!(late >= end);
 }
 
 #[test]

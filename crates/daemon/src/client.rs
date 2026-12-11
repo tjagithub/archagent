@@ -1,10 +1,12 @@
 use std::fs::OpenOptions;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use archagent_snapshot::{Repo, SnapshotError};
 use serde::Serialize;
@@ -22,7 +24,7 @@ pub enum ClientError {
     NotRunning(PathBuf),
     #[error("memory is low ({0}% free); not starting the daemon")]
     LowMemory(u8),
-    #[error("the daemon did not start within {0:?}; see {1}")]
+    #[error("the daemon did not start or stop (waited up to {0:?}); see {1}")]
     StartTimeout(Duration, PathBuf),
     #[error(transparent)]
     Repo(#[from] SnapshotError),
@@ -77,34 +79,33 @@ impl Client {
         if let Some(client) = Self::current(&socket)? {
             return Ok(client);
         }
+        let log = common.join("archagent").join("daemon.log");
         if let Ok(mut old) = Self::connect(&socket) {
             let _ = old.call::<_, Value>("daemon.stop", &json!({}));
-            wait_unlocked(&crate::lock_path(&common))?;
+        }
+        if !unlocked(&crate::lock_path(&common))? {
+            return Err(ClientError::StartTimeout(START_TIMEOUT, log));
         }
         let h = crate::headroom::sample();
         if h.critical() {
             return Err(ClientError::LowMemory(h.mem_free_pct.unwrap_or(0)));
         }
-        let log = common.join("archagent").join("daemon.log");
         std::fs::create_dir_all(common.join("archagent"))?;
         let out = OpenOptions::new().create(true).append(true).open(&log)?;
         let root = Repo::discover(dir, "main")?.root;
+        let (mut ready, theirs) = UnixStream::pair()?;
+        ready.set_read_timeout(Some(START_TIMEOUT))?;
         Command::new(exe)
             .args(["daemon", "run", "-C"])
             .arg(&root)
             .stdin(Stdio::null())
-            .stdout(out.try_clone()?)
+            .stdout(OwnedFd::from(theirs))
             .stderr(out)
             .process_group(0)
             .spawn()?;
-        let start = Instant::now();
-        while start.elapsed() < START_TIMEOUT {
-            if let Ok(client) = Self::connect(&socket) {
-                return Ok(client);
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        }
-        Err(ClientError::StartTimeout(START_TIMEOUT, log))
+        // A byte when the socket is open, the end of the stream if the daemon exits first, or the timeout.
+        let _ = ready.read_exact(&mut [0]);
+        Self::connect(&socket).map_err(|_| ClientError::StartTimeout(START_TIMEOUT, log))
     }
 
     /// A connection to a running daemon of this build.
@@ -176,15 +177,15 @@ impl Client {
     }
 }
 
-/// Waits until the old daemon has released its lifetime lock.
-fn wait_unlocked(lock: &Path) -> Result<(), ClientError> {
-    let file = crate::open_lock(lock)?;
-    let start = Instant::now();
-    while file.try_lock().is_err() {
-        if start.elapsed() >= START_TIMEOUT {
-            return Err(ClientError::StartTimeout(START_TIMEOUT, lock.into()));
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    Ok(())
+/// Waits until a daemon that stops has released its lock. False when it still holds it at the timeout.
+fn unlocked(path: &Path) -> io::Result<bool> {
+    let lock = crate::open_lock(path)?;
+    let (done, free) = mpsc::channel();
+    // The kernel wakes a blocked lock, but has no timeout for it.
+    std::thread::spawn(move || {
+        let locked = lock.lock();
+        drop(lock);
+        let _ = done.send(locked);
+    });
+    free.recv_timeout(START_TIMEOUT).map_or(Ok(false), |locked| locked.map(|()| true))
 }

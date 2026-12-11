@@ -2,7 +2,6 @@
 
 use std::collections::HashMap;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Agent {
@@ -77,35 +76,4 @@ fn ancestor(name: &str) -> Option<u32> {
         }
     }
     None
-}
-
-/// The daemon's count of live agents; see `liveness`.
-#[derive(Default)]
-pub(crate) struct Agents {
-    live: AtomicUsize,
-    /// Some agent was live once; when none is left, the daemon stops after `linger`.
-    seen: AtomicBool,
-}
-
-impl Agents {
-    pub fn live(&self) -> usize {
-        self.live.load(Ordering::SeqCst)
-    }
-
-    pub fn seen(&self) -> bool {
-        self.seen.load(Ordering::SeqCst)
-    }
-
-    /// A session was registered with a process; the next sweep corrects the count.
-    pub fn set(&self, live: usize) {
-        if live > 0 {
-            self.seen.store(true, Ordering::SeqCst);
-        }
-        self.live.store(live, Ordering::SeqCst);
-    }
-
-    pub fn note(&self) {
-        self.live.fetch_max(1, Ordering::SeqCst);
-        self.seen.store(true, Ordering::SeqCst);
-    }
 }

@@ -527,6 +527,20 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - The base needs an `archagent.toml` before `findings.hidden` has rules to compare with. So a looser file is only caught at
   the stop once that branch is on its `main`, or when the session began with the file committed and works on `main`.
 
+## 2026-12-11: the daemon waits for events, no sleep loops (`feat/event-driven-daemon`)
+
+- The user asked why an idle daemon has 18 living threads. The threads were harmless, but five timers were not: the
+  file watcher (50 ms), the workers (250 ms), headroom (2 s), the idle stop (6 s) and liveness (15 s, with a `ps`).
+- Now `Signal<T>` in the broker, deadlines as pure functions (`life.rs`, `changes.rs`), and process exits from the kernel.
+  `Gate` is gone: a worker takes a job only below the limit, so a lower limit leaves jobs in the queue.
+- Idle for 10 s in the same small repository, `top`: 395 context switches and 11 idle wakeups before, 84 and 1 after.
+  The 84 are FSEvents itself: a program with only a notify watcher shows 86.
+- kqueue keeps `NOTE_EXIT` once per PID, and `EVFILT_PROC` gives `ESRCH` for a PID that is gone. The session start reads
+  the process start times after the watch begins, so an exit in between is an event.
+- The state observers live in `state/activity.rs`: with them in `life.rs`, archunit found five module cycles.
+- A file lock has no timeout, so the client blocks on `daemon.lock` in a thread and waits for that thread with one.
+- The Linux part of `exits.rs` is type-checked (`-Zbuild-std`, that file alone) but has not run on Linux yet.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
