@@ -82,6 +82,7 @@ pub struct EditParams {
 }
 
 /// `findings.next`: findings go to the view if given, else to the session.
+/// `findings.hidden`: what the rules at the base commit still report; reads `dir`, `budget` and the recipient.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct FindingsParams {
     pub dir: PathBuf,

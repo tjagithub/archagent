@@ -45,6 +45,7 @@
 - `hook claude`: an introduction at session start, refusal of an edit that breaks a layer, one check when the agent stops.
 - `edit.check`: judges the text a file would have, before it is written.
 - Import rules `enforce` by default. Changes to `archagent.toml` go to the user, by hash.
+- `findings.hidden`: what a changed `archagent.toml` lets pass and the rules of the base refuse.
 
 ## Milestone 3: sessions and views
 
@@ -59,8 +60,10 @@
 
 ## Known gaps
 
-- Both sides of a check use the `archagent.toml` of the worktree. A looser file passes its own violations; the Stop
-  hook only tells the user that the file differs from the base.
+- Both sides of `check run` use the `archagent.toml` of the worktree, so a looser file passes its own violations there,
+  in a git hook and in CI. Only `hook claude` also checks under the rules of the base.
+- Work committed straight to the base branch moves the base, so changed rules count as agreed. The same holds in a
+  repository without `main` when a commit points `target` at its own branch.
 - `edit.check` does not read `Archagent-Accept` trailers, so an accepted finding that is gone is refused when written again.
 - The Stop hook repeats its note about a changed `archagent.toml` at every stop until the change is on the base branch.
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.

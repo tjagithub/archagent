@@ -36,7 +36,7 @@ fn analyze(path: &str, src: &str) -> FileFacts {
 pub use accept::TRAILER;
 pub use archagent_rules::{GATED, ModuleInfo, Notice};
 pub use baseline::{Recorded, tool_id};
-pub use lock::policy_sha;
+pub use lock::{Agreed, policy_sha};
 
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {

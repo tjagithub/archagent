@@ -182,7 +182,14 @@ fn subscribe(state: &State, out: &mut UnixStream, msg: Message, subscription: &m
 fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcError> {
     if matches!(
         method,
-        "check.run" | "claim.acquire" | "edit.check" | "findings.next" | "module.list" | "view.show" | "view.close"
+        "check.run"
+            | "claim.acquire"
+            | "edit.check"
+            | "findings.hidden"
+            | "findings.next"
+            | "module.list"
+            | "view.show"
+            | "view.close"
     ) {
         let h = *crate::lock(&state.headroom);
         if h.critical() {
@@ -234,6 +241,7 @@ fn work(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
         }
         "module.list" => ok(engine_for(state, &params::<DirParams>(p)?.dir)?.modules()),
         "view.close" => crate::views::close(state, p),
+        "findings.hidden" => crate::findings::hidden(state, p),
         "findings.next" => crate::findings::next(state, p),
         "claim.acquire" => crate::claims::acquire(state, p),
         "view.show" => {

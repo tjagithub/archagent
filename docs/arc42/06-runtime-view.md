@@ -38,6 +38,9 @@ sequenceDiagram
   H-->>U: ask (old SHA8 → new SHA8)
   CC->>H: Stop
   H->>D: findings.next (base → worktree, every rule)
+  opt archagent.toml differs from the base
+    H->>D: findings.hidden (the same, under the rules of the base)
+  end
   H-->>CC: nothing, or block with the findings not sent yet
 ```
 

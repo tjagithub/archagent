@@ -1,13 +1,16 @@
 //! `findings.*` methods: deliver the next findings once per recipient, and ack or defer them (ADR 13).
 
-use archagent_core::delivery;
 use archagent_core::inbox::{Mark, Marked, fingerprint, pending, recipient};
-use archagent_engine::{CheckOutput, Prepared, Request};
+use archagent_core::{Compared, delivery};
+use archagent_engine::{Agreed, CheckOutput, Prepared, Request};
 use serde_json::Value;
 
 use crate::protocol::{ENGINE_ERROR, FindingsParams, INVALID_PARAMS, METHOD_NOT_FOUND, MarkParams, RpcError};
 use crate::rpc::{engine_for, ok, params, rpc_error, store_error};
 use crate::state::State;
+
+/// Keeps the marks of `findings.hidden` apart: the same finding can also be sent under the worktree's rules.
+const AGREED: &str = "agreed:";
 
 /// The recipient key, after checking that its view or session exists.
 fn to(state: &State, view: Option<&str>, session: Option<&str>) -> Result<String, RpcError> {
@@ -56,6 +59,30 @@ pub(crate) fn next(state: &State, p: Value) -> Result<Value, RpcError> {
     let (original, changed, mut notices) = (report.original, report.changed, report.notices);
     notices.extend(claimed);
     ok(CheckOutput { original, changed, extent, selection, notices, redelivered })
+}
+
+/// Runs in the pool: what a changed `archagent.toml` hides and the recipient was not sent. Marks it sent.
+pub(crate) fn hidden(state: &State, p: Value) -> Result<Value, RpcError> {
+    let p: FindingsParams = params(p)?;
+    let to = to(state, p.view.as_deref(), p.session.as_deref())?;
+    let _permit = crate::machine::hold();
+    let engine_error = |e| rpc_error(ENGINE_ERROR, e);
+    let Some(agreed) = Agreed::open(&p.dir, state.cache.clone()).map_err(engine_error)? else {
+        return Err(rpc_error(INVALID_PARAMS, "the rules are those of the base commit"));
+    };
+    let Prepared { mut report, extent, budget } = agreed.hidden().map_err(engine_error)?;
+    let mut marks = state.store.marks(&to).map_err(store_error)?;
+    marks = marks.into_iter().filter_map(|(k, m)| Some((k.strip_prefix(AGREED)?.to_string(), m))).collect();
+    let all = report.select(extent, 0, 1);
+    report.compared = pending(&report.compared, &marks).0;
+    let mut out = report.output(extent, p.budget.unwrap_or(budget), 1);
+    (out.selection.summary, out.selection.fails) = (all.summary, all.fails);
+
+    let sent = out.selection.groups.iter().flat_map(|g| &g.findings);
+    let mark = |c: &Compared| Marked::new(Mark::Delivered, Some(fingerprint(c)), None);
+    let write: Vec<(String, Marked)> = sent.map(|c| (format!("{AGREED}{}", c.finding.key), mark(c))).collect();
+    state.store.mark(&to, &write).map_err(store_error)?;
+    ok(out)
 }
 
 pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {

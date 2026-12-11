@@ -499,6 +499,15 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - An import of a file that does not exist has no layer, so the edit check lets it pass; `unresolved` finds it at the stop.
 - `protocol.rs` passed 300 lines, so its pushed notices are in `protocol/notice.rs`. archunit globs have no `{a,b}`.
 
+## 2026-12-11: changed rules cannot hide a finding (`feat/agreed-rules`)
+
+- Tried a guard in `.zshenv` (`TRAPDEBUG` on the command text) for writes to `archagent.toml`. It stopped a redirection
+  in zsh; a bun script and `bash -c` passed. Claude Code's sandbox (`denyWrite`) covers child processes, but only with
+  the sandbox on for every command. So the check changed, not the shell: `Agreed` in `engine/src/lock.rs`.
+- The first version of the hash note had two holes: a commit with `target = "<own branch>"` made the changed file its own
+  base, and a file that did not parse made the hook exit 1, which does not block. Both are tested now.
+- Sent findings are marked under `agreed:<key>`, as one key can be sent under both sets of rules at different levels.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

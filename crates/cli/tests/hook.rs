@@ -177,6 +177,43 @@ fn a_finding_stops_the_agent_once() {
 }
 
 #[test]
+fn rules_that_hide_a_finding_do_not_let_it_pass() {
+    let tmp = repo();
+    let d = tmp.path();
+    let loose = CONFIG.replace(r#"["shared"]"#, r#"["shared", "ui"]"#);
+    let own_base = format!("{loose}\n[repo]\ntarget = \"work\"\n");
+    let stopped = |daemon| {
+        let answer = hook(d, daemon, "Stop", json!({}));
+        assert_eq!(answer["decision"], "block", "{answer}");
+        (answer["reason"].as_str().unwrap().to_string(), answer["systemMessage"].as_str().unwrap().to_string())
+    };
+    put(d, "archagent.toml", &loose);
+    put(d, "src/export/old.ts", LEAK);
+    let intro = hook(d, true, "SessionStart", json!({ "source": "startup" }));
+    assert!(intro["hookSpecificOutput"]["additionalContext"].as_str().unwrap().contains("1 findings that must pass"));
+    assert!(hook(d, true, "Stop", json!({}))["decision"].is_null(), "hidden before the session");
+    put(d, "src/export/track.ts", LEAK);
+    let (reason, note) = stopped(true);
+    assert!(reason.contains("src/export/track.ts:1") && !reason.contains("old.ts"), "{reason}");
+    assert!(note.contains("hides 2 findings"), "{note}");
+    let again = hook(d, true, "Stop", json!({ "stop_hook_active": true }));
+    assert!(again["decision"].is_null() && again["systemMessage"].as_str().unwrap().contains("hides 2"), "{again}");
+    assert!(archagent(d, &["daemon", "stop"], "").status.success());
+
+    git(d, &["checkout", "-q", "-b", "work"]);
+    put(d, "archagent.toml", &own_base);
+    git(d, &["commit", "-q", "-am", "a target that holds the new rules"]);
+    assert!(stopped(false).0.contains("src/export/track.ts:1"), "the new file cannot choose its own base");
+    put(d, "archagent.toml", "[[layer");
+    let (reason, note) = stopped(false);
+    assert!(reason.contains("src/export/track.ts:1") && note.contains("not checked: invalid"), "{reason}\n{note}");
+    std::fs::remove_file(d.join("archagent.toml")).unwrap();
+    assert!(stopped(false).0.contains("→ deleted"));
+    put(d, "archagent.toml", &format!("# a comment\n{CONFIG}"));
+    assert!(!stopped(false).0.contains("still refuse"), "the new rules report it themselves");
+}
+
+#[test]
 fn other_places_and_errors_never_block() {
     let tmp = repo();
     let d = tmp.path();

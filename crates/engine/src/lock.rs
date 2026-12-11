@@ -1,22 +1,75 @@
 //! Changes to `archagent.toml` itself. Git holds the agreed copy at the base commit, so there is no lock file.
 
-use archagent_core::config::FILE_NAME;
-use archagent_snapshot::{Spec, blob_id};
+use std::collections::BTreeSet;
+use std::path::Path;
 
-use crate::{Engine, Result};
+use archagent_core::config::FILE_NAME;
+use archagent_core::{Config, Policy};
+use archagent_snapshot::{Repo, Spec, blob_id};
+
+use crate::{Cache, Engine, Prepared, Request, Result, baseline};
 
 /// The first 8 digits of the file's git blob ID, as `git hash-object archagent.toml` prints it.
 pub fn policy_sha(text: &str) -> String {
     blob_id(text.as_bytes())[..8].into()
 }
 
-impl Engine {
-    /// The short hashes of the rules at the base commit and here, when they differ. The second is none when
-    /// the file is gone. A base without the file agreed to no rules, so it gives none.
-    pub fn policy_change(&self) -> Result<Option<(String, Option<String>)>> {
-        let Some((base, _)) = self.repo.resolve(&Spec::Base)? else { return Ok(None) };
-        let Some(agreed) = self.repo.file_at(&base, FILE_NAME)?.map(|t| policy_sha(&t)) else { return Ok(None) };
-        let now = std::fs::read_to_string(self.repo.root.join(FILE_NAME)).ok().map(|t| policy_sha(&t));
-        Ok((now.as_ref() != Some(&agreed)).then_some((agreed, now)))
+/// The rules at the base commit, when the worktree has others.
+pub struct Agreed {
+    /// Short hash of the agreed file.
+    pub old: String,
+    /// Short hash of the worktree's file; none when it is gone.
+    pub new: Option<String>,
+    engine: Engine,
+}
+
+/// The agreed file and its config. Leaves `repo` at the target branch that this file names.
+fn at_base(repo: &mut Repo, now: Option<&str>) -> Result<Option<(String, Config)>> {
+    let named = now.and_then(|t| Config::parse(t, FILE_NAME).ok()).map(|c| c.repo.target);
+    // The default branch goes first: a changed `target` could name a branch that already holds the new rules.
+    for start in std::iter::once(Config::default().repo.target).chain(named) {
+        repo.target = start;
+        for _ in 0..3 {
+            let Some((base, _)) = repo.resolve(&Spec::Base)? else { break };
+            let Some(text) = repo.file_at(&base, FILE_NAME)? else { break };
+            let Ok(config) = Config::parse(&text, FILE_NAME) else { break };
+            if config.repo.target == repo.target {
+                return Ok(Some((text, config)));
+            }
+            repo.target = config.repo.target;
+        }
+    }
+    Ok(None)
+}
+
+impl Agreed {
+    /// None when the rules are the same, or when the base has none to agree to.
+    pub fn open(dir: &Path, cache: Cache) -> Result<Option<Self>> {
+        let mut repo = Repo::discover(dir, "main")?;
+        let now = std::fs::read_to_string(repo.root.join(FILE_NAME)).ok();
+        let Some((text, config)) = at_base(&mut repo, now.as_deref())? else { return Ok(None) };
+        if now.as_ref() == Some(&text) {
+            return Ok(None);
+        }
+        let policy_id = baseline::policy_id(text.as_bytes());
+        let engine = Engine { repo, policy: Policy::new(config)?, policy_id, cache };
+        Ok(Some(Self { old: policy_sha(&text), new: now.as_deref().map(policy_sha), engine }))
+    }
+
+    /// Base → worktree under the agreed rules: the findings that fail there and that the worktree's rules let pass.
+    #[hotpath::measure]
+    pub fn hidden(&self) -> Result<Prepared> {
+        let req = Request { page: 1, ..Request::default() };
+        let mut found = self.engine.prepare(&req, None)?;
+        let mut reported = BTreeSet::new();
+        // Rules that are gone or do not load report nothing.
+        if self.new.is_some()
+            && let Ok(now) = Engine::open_with(&self.engine.repo.root, self.engine.cache.clone())
+            && let Ok(p) = now.prepare(&req, None)
+        {
+            reported.extend(p.report.compared.into_iter().filter(|c| c.fails()).map(|c| c.finding.key));
+        }
+        found.report.compared.retain(|c| c.fails() && !reported.contains(&c.finding.key));
+        Ok(found)
     }
 }

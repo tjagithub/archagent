@@ -59,7 +59,7 @@ pub(crate) struct State {
     pub agents: Agents,
     rechecks: Serial<PathBuf>,
     started: Instant,
-    cache: Cache,
+    pub(crate) cache: Cache,
     last_activity: Mutex<Instant>,
     stopping: AtomicBool,
     worktrees: Mutex<BTreeMap<PathBuf, Tracked>>,
