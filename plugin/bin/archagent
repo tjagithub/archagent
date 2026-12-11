@@ -1,28 +1,33 @@
 #!/bin/sh
-# Runs archagent from its home and builds it there once from source; the daemon rebuilds it when the source moves on.
+# Runs archagent from its home, built once from a branch of its source; the daemon rebuilds it when the branch moves.
 set -eu
 plugin=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 : "${ARCHAGENT_HOME:=${XDG_DATA_HOME:-$HOME/.local/share}/archagent}"
 : "${ARCHAGENT_SOURCE:=$(dirname -- "$plugin")}"
-export ARCHAGENT_HOME ARCHAGENT_SOURCE
+: "${ARCHAGENT_BRANCH:=main}"
+export ARCHAGENT_HOME ARCHAGENT_SOURCE ARCHAGENT_BRANCH
 bin=$ARCHAGENT_HOME/bin/archagent
 if [ ! -x "$bin" ]; then
-  if [ ! -f "$ARCHAGENT_SOURCE/crates/cli/Cargo.toml" ]; then
-    echo "archagent: no source checkout at $ARCHAGENT_SOURCE; set ARCHAGENT_SOURCE to one" >&2
-    exit 1
-  fi
   mkdir -p "$ARCHAGENT_HOME/bin"
-  echo "archagent: building once from $ARCHAGENT_SOURCE; the log is $ARCHAGENT_HOME/build.log" >&2
-  # Cargo's lock makes a second launcher wait for this build, then find it done.
-  if ! cargo build --release --quiet -p archagent --manifest-path "$ARCHAGENT_SOURCE/Cargo.toml" \
-    --target-dir "$ARCHAGENT_HOME/target" >"$ARCHAGENT_HOME/build.$$.log" 2>&1; then
-    mv -f "$ARCHAGENT_HOME/build.$$.log" "$ARCHAGENT_HOME/build.log"
-    echo "archagent: the build failed; see $ARCHAGENT_HOME/build.log" >&2
+  log=$ARCHAGENT_HOME/build.log
+  # A clone of the branch, not the checkout: work in progress there never reaches other projects.
+  work=$ARCHAGENT_HOME/src
+  mkdir "$work" 2>/dev/null || work=$ARCHAGENT_HOME/src.$$
+  echo "archagent: building once from $ARCHAGENT_BRANCH of $ARCHAGENT_SOURCE; the log is $log" >&2
+  if ! { git clone -q --no-checkout "$ARCHAGENT_SOURCE" "$work" &&
+    git -C "$work" checkout -q --detach "origin/$ARCHAGENT_BRANCH" &&
+    cargo build --release --quiet -p archagent --manifest-path "$work/Cargo.toml" \
+      --target-dir "$ARCHAGENT_HOME/target"; } >"$log.$$" 2>&1; then
+    mv -f "$log.$$" "$log"
+    rm -rf "$work"
+    echo "archagent: the build failed (set ARCHAGENT_SOURCE to a checkout of archagent); the end of $log:" >&2
+    tail -n 5 "$log" >&2
     exit 1
   fi
-  mv -f "$ARCHAGENT_HOME/build.$$.log" "$ARCHAGENT_HOME/build.log"
-  git -C "$ARCHAGENT_SOURCE" rev-parse HEAD >"$bin.commit" 2>/dev/null || rm -f "$bin.commit"
+  mv -f "$log.$$" "$log"
+  git -C "$work" rev-parse HEAD >"$bin.commit"
   cp "$ARCHAGENT_HOME/target/release/archagent" "$bin.$$"
   mv -f "$bin.$$" "$bin"
+  [ "$work" = "$ARCHAGENT_HOME/src" ] || rm -rf "$work"
 fi
 exec "$bin" "$@"

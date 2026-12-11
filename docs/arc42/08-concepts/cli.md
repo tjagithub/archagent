@@ -100,12 +100,15 @@ no memory of what a session was sent.
 ### Bootstrap and self-update
 
 Nothing is installed by hand. `plugin/bin/archagent` runs `$ARCHAGENT_HOME/bin/archagent` (default
-`~/.local/share/archagent`) and builds it once with `cargo build --release` from `$ARCHAGENT_SOURCE` (default: the
-checkout that holds the plugin), with the log in `build.log`. A plugin copied to the plugin cache has no checkout
-around it, so it needs `ARCHAGENT_SOURCE`.
+`~/.local/share/archagent`). The first time, it clones `$ARCHAGENT_SOURCE` (default: the checkout that holds the
+plugin; a path or a git URL) into `$ARCHAGENT_HOME/src` and builds the branch `$ARCHAGENT_BRANCH` (default `main`)
+there with `cargo build --release`, with the log in `build.log`. What the source has checked out, other branches and
+uncommitted edits never reach the binary. A plugin copied to the plugin cache has no checkout around it, so it needs
+`ARCHAGENT_SOURCE`.
 
-A daemon that runs that binary compares the source's `HEAD` with `bin/archagent.commit` when it starts and when a
-session registers. When they differ it builds in the background, renames the new binary into place and writes the key.
+A daemon that runs that binary compares the branch (`git ls-remote`) with `bin/archagent.commit` when it starts and
+when a session registers, in the background. When they differ it fetches the branch into its clone, builds, renames the
+new binary into place and writes the key. A lock file lets one daemon build at a time.
 The card shows `◐ updating archagent to <sha>`, or the failure and the log. The next client has another build ID and
 replaces the daemon. A failed commit is not built again by that daemon. Other binaries (`cargo run`, tests, an
 install) never update themselves.

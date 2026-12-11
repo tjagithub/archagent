@@ -588,7 +588,10 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 ## 2026-12-11: bootstrap and self-update (`feat/self-update`)
 
 - `plugin/bin/archagent` (sh) builds once into `$ARCHAGENT_HOME` and execs; `crates/daemon/src/update.rs` rebuilds when
-  the source `HEAD` differs from `bin/archagent.commit`, on daemon start and on `session.register`.
+  the branch differs from `bin/archagent.commit`, on daemon start and on `session.register`.
+- First version built the checkout's `HEAD`. A side review saw that a feature branch or an uncommitted edit there
+  would then reach every project. Now both sides build `$ARCHAGENT_BRANCH` (`main`) in `$ARCHAGENT_HOME/src`.
+  Smoke: a `wip` commit and an uncommitted edit started no build; a commit on `main` did, and the daemon was swapped.
 - The plugin now carries the four hooks and spawns `$.plugin.root/bin/archagent`; the card has an update row.
 - Smoke (temp home): bootstrap 95 s; a commit in a clone set as `ARCHAGENT_SOURCE` gave `updating archagent to dd06cc3d`,
   then the next `check run` replaced the daemon on the new build ID.
