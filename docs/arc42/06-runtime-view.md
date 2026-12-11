@@ -28,6 +28,7 @@ sequenceDiagram
   participant H as archagent hook claude
   participant D as Daemon
   CC->>H: SessionStart
+  H->>D: session.register (keeps HEAD as the session's first commit)
   H->>D: findings.next (marks older findings as sent)
   H-->>CC: layers, rules, how findings arrive
   CC->>H: PreToolUse (Edit or Write)
@@ -37,10 +38,9 @@ sequenceDiagram
   CC->>H: PreToolUse on archagent.toml
   H-->>U: ask (old SHA8 → new SHA8)
   CC->>H: Stop
+  H->>D: findings.hidden (base → worktree under the base's archagent.toml; null when it is the same)
   H->>D: findings.next (base → worktree, every rule)
-  opt archagent.toml differs from the base
-    H->>D: findings.hidden (the same, under the rules of the base)
-  end
+  Note over D: base: merge-base with main, or the session's first commit when its work is on main
   H-->>CC: nothing, or block with the findings not sent yet
 ```
 

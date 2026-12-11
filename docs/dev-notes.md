@@ -508,6 +508,16 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
   base, and a file that did not parse made the hook exit 1, which does not block. Both are tested now.
 - Sent findings are marked under `agreed:<key>`, as one key can be sent under both sets of rules at different levels.
 
+## 2026-12-11: work on the base branch is checked too (`feat/session-base`)
+
+- On `main` the base is HEAD, so one commit hid everything from the stop, not only changed rules. A fast-forward of a
+  branch into `main` before the stop does the same. The end-to-end test failed on the commit before the fix; it covers both.
+- `Session.start_commit` is set at the first register and `Repo::base_since` picks the base. Plain
+  `merge-base(base, start)` was not enough: after a rebase it goes back to the old fork point and adds the work of others.
+- `Session` is JSON in redb, so the new field needs `serde(default)` and no migration. Older sessions use the old base.
+- The daemon now decides whether the rules changed, as only it knows the session. The stop asks it only when the repository
+  has rules or a daemon already runs; otherwise a global hook would start a daemon in every repository.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

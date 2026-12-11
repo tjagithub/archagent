@@ -74,9 +74,11 @@ In `.claude/settings.json`, the same command for four events:
   refuses it.
 - `Stop`: checks base → worktree with every rule. Enforced findings that this session was not sent yet keep the agent
   working; each does so once. The user gets a note for new warnings, for a rule that still fails, and when
-  `archagent.toml` differs from the base branch (`git hash-object archagent.toml` starts with the hash shown). A file
-  that differs, is broken or is gone gets a second check under the rules of the base branch. What only that check
-  refuses also keeps the agent working, once. `check run` uses the worktree's rules alone.
+  `archagent.toml` differs from the rules the work began with (`git hash-object archagent.toml` starts with the hash
+  shown). A file that differs, is broken or is gone gets a second check under those rules. What only that check refuses
+  also keeps the agent working, once. `check run` uses the worktree's rules alone.
+- The base is the merge-base with the target branch. When the work is already on that branch, the base is the commit the
+  session began at, so a commit or merge to `main` does not hide it. That needs the daemon, which keeps the session.
 
 The hook does nothing outside a git repository or without an `archagent.toml`. Its own errors exit 1, never 2, so they
 do not block the agent. Edits made through the shell skip `PreToolUse`; `Stop` finds them.

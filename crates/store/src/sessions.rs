@@ -25,6 +25,9 @@ pub struct Session {
     pub pid: Option<u32>,
     /// When that process started, so a reused PID does not keep the session open.
     pub pid_start: Option<String>,
+    /// HEAD when the session was first registered: its work is what came after.
+    #[serde(default)]
+    pub start_commit: Option<String>,
     /// Unix seconds.
     pub started: i64,
     pub last_seen: i64,
@@ -50,6 +53,8 @@ pub struct NewSession {
     pub harness: Option<String>,
     pub pid: Option<u32>,
     pub pid_start: Option<String>,
+    #[serde(default)]
+    pub start_commit: Option<String>,
 }
 
 type Sessions<'t> = Table<'t, &'static str, &'static [u8]>;
@@ -130,7 +135,8 @@ impl Store {
                     if let Some(c) = &new.client {
                         clients.insert(c.as_str(), id.as_str())?;
                     }
-                    let NewSession { worktree, parent, client, label, harness, pid, pid_start } = new.clone();
+                    let NewSession { worktree, parent, client, label, harness, pid, pid_start, start_commit } =
+                        new.clone();
                     let (last_seen, ended, end_reason) = (t, None, None);
                     Session {
                         id,
@@ -141,6 +147,7 @@ impl Store {
                         harness,
                         pid,
                         pid_start,
+                        start_commit,
                         started: t,
                         last_seen,
                         ended,

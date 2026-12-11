@@ -62,10 +62,12 @@
 
 - Both sides of `check run` use the `archagent.toml` of the worktree, so a looser file passes its own violations there,
   in a git hook and in CI. Only `hook claude` also checks under the rules of the base.
-- Work committed straight to the base branch moves the base, so changed rules count as agreed. The same holds in a
-  repository without `main` when a commit points `target` at its own branch.
+- Work committed straight to the base branch moves the base. A session knows where it began, so the stop hook still
+  checks that work. Without the daemon, in `check run`, and in a repository with no commit at the start, it is missed.
+- Commits of others that a session pulls into the base branch count as its work, so their findings can stop it once.
 - `edit.check` does not read `Archagent-Accept` trailers, so an accepted finding that is gone is refused when written again.
-- The Stop hook repeats its note about a changed `archagent.toml` at every stop until the change is on the base branch.
+- The Stop hook repeats its note about a changed `archagent.toml` at every stop until the change is on the base branch
+  and a new session starts.
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
 - Not read as imports: `require()`, `new URL("./w.ts", import.meta.url)` and `import.meta.glob`. An `import()` with a
   computed specifier is skipped.

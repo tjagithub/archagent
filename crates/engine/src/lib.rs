@@ -36,7 +36,7 @@ fn analyze(path: &str, src: &str) -> FileFacts {
 pub use accept::TRAILER;
 pub use archagent_rules::{GATED, ModuleInfo, Notice};
 pub use baseline::{Recorded, tool_id};
-pub use lock::{Agreed, policy_sha};
+pub use lock::{Agreed, Hidden, policy_sha};
 
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
@@ -231,6 +231,12 @@ impl Engine {
     pub fn run(&self, req: &Request, view: Option<&Resolved>) -> Result<CheckOutput> {
         let p = self.prepare(req, view)?;
         Ok(p.report.output(p.extent, p.budget, req.page))
+    }
+
+    /// The range of work that began at commit `start`; empty when that is the default range.
+    pub fn since(&self, start: &str) -> Result<Vec<String>> {
+        let usual = self.repo.base_since(None)?;
+        Ok(self.repo.base_since(Some(start))?.filter(|b| Some(b) != usual.as_ref()).into_iter().collect())
     }
 
     /// The report through the view, with the extent and budget it is delivered at.

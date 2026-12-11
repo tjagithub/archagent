@@ -1,6 +1,8 @@
 # Sessions and claims
 
 - A session registers with an ID, an optional parent ID (subagents) and a worktree.
+- It keeps the commit it began at (`start_commit`). `findings next` for a session compares from there once its work is on
+  the target branch.
 - Attribution order: worktree, then the client or LSP identity, then claims.
 - IDs are short and nested: top-level sessions count up (`1`, `2`); a subagent extends its parent (`1.1`, `1.1.1`).
 - `session register` prints the ID. Export it as `ARCHAGENT_SESSION`; a later `register` uses it as the parent,

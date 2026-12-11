@@ -164,6 +164,15 @@ impl Repo {
         }))
     }
 
+    /// The base of work that began at commit `start`. A commit or merge to the target branch moves `Spec::Base` past
+    /// that work, and then the base is where it began. A rebased branch keeps `Spec::Base`, which still covers it.
+    pub fn base_since(&self, start: Option<&str>) -> Result<Option<String>> {
+        let Some((base, _)) = self.resolve(&Spec::Base)? else { return Ok(None) };
+        let shared = start.and_then(|s| self.merge_base(&base, s));
+        let landed = self.rev("HEAD").as_ref() == Some(&base);
+        Ok(Some(shared.filter(|s| landed || Some(s.as_str()) == start).unwrap_or(base)))
+    }
+
     fn rev(&self, rev: &str) -> Option<String> {
         git::rev(&git::open(&self.root).ok()?, rev)
     }

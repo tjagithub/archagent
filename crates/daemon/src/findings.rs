@@ -2,7 +2,7 @@
 
 use archagent_core::inbox::{Mark, Marked, fingerprint, pending, recipient};
 use archagent_core::{Compared, delivery};
-use archagent_engine::{Agreed, CheckOutput, Prepared, Request};
+use archagent_engine::{Agreed, CheckOutput, Hidden, Prepared, Request};
 use serde_json::Value;
 
 use crate::protocol::{ENGINE_ERROR, FindingsParams, INVALID_PARAMS, METHOD_NOT_FOUND, MarkParams, RpcError};
@@ -23,6 +23,11 @@ fn to(state: &State, view: Option<&str>, session: Option<&str>) -> Result<String
     Ok(recipient(view, session).unwrap_or_default())
 }
 
+/// The commit the recipient session began at.
+fn start(state: &State, p: &FindingsParams) -> Option<String> {
+    state.store.session(p.session.as_deref()?).ok()?.start_commit
+}
+
 /// Runs in the pool: checks, leaves out what the recipient was sent, and marks this page sent.
 pub(crate) fn next(state: &State, p: Value) -> Result<Value, RpcError> {
     let p: FindingsParams = params(p)?;
@@ -33,7 +38,11 @@ pub(crate) fn next(state: &State, p: Value) -> Result<Value, RpcError> {
     };
     let engine = engine_for(state, &dir)?;
     let _permit = crate::machine::hold();
-    let req = Request { range: p.range, extent: p.extent, budget: p.budget, page: 1, accept: vec![] };
+    let range = match start(state, &p) {
+        Some(s) if view.is_none() && p.range.is_empty() => engine.since(&s).map_err(|e| rpc_error(ENGINE_ERROR, e))?,
+        _ => p.range,
+    };
+    let req = Request { range, extent: p.extent, budget: p.budget, page: 1, accept: vec![] };
     let Prepared { report, extent, budget } =
         engine.prepare(&req, view.as_ref()).map_err(|e| rpc_error(ENGINE_ERROR, e))?;
     let marks = state.store.marks(&to).map_err(store_error)?;
@@ -62,13 +71,15 @@ pub(crate) fn next(state: &State, p: Value) -> Result<Value, RpcError> {
 }
 
 /// Runs in the pool: what a changed `archagent.toml` hides and the recipient was not sent. Marks it sent.
+/// Null when the rules are those that the work began from.
 pub(crate) fn hidden(state: &State, p: Value) -> Result<Value, RpcError> {
     let p: FindingsParams = params(p)?;
     let to = to(state, p.view.as_deref(), p.session.as_deref())?;
     let _permit = crate::machine::hold();
     let engine_error = |e| rpc_error(ENGINE_ERROR, e);
-    let Some(agreed) = Agreed::open(&p.dir, state.cache.clone()).map_err(engine_error)? else {
-        return Err(rpc_error(INVALID_PARAMS, "the rules are those of the base commit"));
+    let start = start(state, &p);
+    let Some(agreed) = Agreed::open(&p.dir, state.cache.clone(), start.as_deref()).map_err(engine_error)? else {
+        return ok(None::<Hidden>);
     };
     let Prepared { mut report, extent, budget } = agreed.hidden().map_err(engine_error)?;
     let mut marks = state.store.marks(&to).map_err(store_error)?;
@@ -82,7 +93,7 @@ pub(crate) fn hidden(state: &State, p: Value) -> Result<Value, RpcError> {
     let mark = |c: &Compared| Marked::new(Mark::Delivered, Some(fingerprint(c)), None);
     let write: Vec<(String, Marked)> = sent.map(|c| (format!("{AGREED}{}", c.finding.key), mark(c))).collect();
     state.store.mark(&to, &write).map_err(store_error)?;
-    ok(out)
+    ok(Hidden { old: agreed.old, new: agreed.new, out })
 }
 
 pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {

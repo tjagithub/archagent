@@ -214,6 +214,37 @@ fn rules_that_hide_a_finding_do_not_let_it_pass() {
 }
 
 #[test]
+fn work_committed_to_the_base_branch_is_still_checked() {
+    let tmp = repo();
+    let d = tmp.path();
+    let blocked = || {
+        let answer = hook(d, true, "Stop", json!({}));
+        assert_eq!(answer["decision"], "block", "{answer}");
+        answer["reason"].as_str().unwrap().to_string()
+    };
+    hook(d, true, "SessionStart", json!({ "source": "startup" }));
+    put(d, "src/export/track.ts", LEAK);
+    git(d, &["commit", "-q", "-am", "straight to main"]);
+    assert!(blocked().contains("src/export/track.ts:1"));
+
+    git(d, &["checkout", "-q", "-b", "work"]);
+    put(d, "archagent.toml", &CONFIG.replace(r#"["shared"]"#, r#"["shared", "ui"]"#));
+    put(d, "src/export/list.ts", LEAK);
+    git(d, &["add", "archagent.toml", "src"]);
+    git(d, &["commit", "-q", "-m", "loosen"]);
+    git(d, &["checkout", "-q", "main"]);
+    git(d, &["merge", "-q", "--ff-only", "work"]);
+    let reason = blocked();
+    assert!(reason.contains("still refuse") && reason.contains("src/export/list.ts:1"), "{reason}");
+
+    std::fs::remove_file(d.join("archagent.toml")).unwrap();
+    git(d, &["commit", "-q", "-am", "no rules"]);
+    let gone = hook(d, true, "Stop", json!({}));
+    assert!(gone["systemMessage"].as_str().unwrap().contains("→ deleted"), "{gone}");
+    assert!(archagent(d, &["daemon", "stop"], "").status.success());
+}
+
+#[test]
 fn other_places_and_errors_never_block() {
     let tmp = repo();
     let d = tmp.path();
@@ -227,7 +258,8 @@ fn other_places_and_errors_never_block() {
     }
     git(plain.path(), &["init", "-q", "-b", "main"]);
     for event in ["SessionStart", "Stop"] {
-        assert!(hook(plain.path(), false, event, json!({})).is_null(), "{event} without rules");
+        assert!(hook(plain.path(), true, event, json!({})).is_null(), "{event} without rules");
     }
+    assert!(!plain.path().join(".git/archagent").exists(), "a repository without rules gets no daemon");
     assert!(hook(d, false, "PreToolUse", write_call(plain.path(), "src/export/a.ts", LEAK)).is_null());
 }
