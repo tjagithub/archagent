@@ -23,6 +23,7 @@ mod rpc;
 mod server;
 mod sessions;
 mod state;
+mod update;
 mod views;
 mod watch;
 

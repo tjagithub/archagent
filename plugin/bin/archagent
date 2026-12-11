@@ -1,0 +1,28 @@
+#!/bin/sh
+# Runs archagent from its home and builds it there once from source; the daemon rebuilds it when the source moves on.
+set -eu
+plugin=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+: "${ARCHAGENT_HOME:=${XDG_DATA_HOME:-$HOME/.local/share}/archagent}"
+: "${ARCHAGENT_SOURCE:=$(dirname -- "$plugin")}"
+export ARCHAGENT_HOME ARCHAGENT_SOURCE
+bin=$ARCHAGENT_HOME/bin/archagent
+if [ ! -x "$bin" ]; then
+  if [ ! -f "$ARCHAGENT_SOURCE/crates/cli/Cargo.toml" ]; then
+    echo "archagent: no source checkout at $ARCHAGENT_SOURCE; set ARCHAGENT_SOURCE to one" >&2
+    exit 1
+  fi
+  mkdir -p "$ARCHAGENT_HOME/bin"
+  echo "archagent: building once from $ARCHAGENT_SOURCE; the log is $ARCHAGENT_HOME/build.log" >&2
+  # Cargo's lock makes a second launcher wait for this build, then find it done.
+  if ! cargo build --release --quiet -p archagent --manifest-path "$ARCHAGENT_SOURCE/Cargo.toml" \
+    --target-dir "$ARCHAGENT_HOME/target" >"$ARCHAGENT_HOME/build.$$.log" 2>&1; then
+    mv -f "$ARCHAGENT_HOME/build.$$.log" "$ARCHAGENT_HOME/build.log"
+    echo "archagent: the build failed; see $ARCHAGENT_HOME/build.log" >&2
+    exit 1
+  fi
+  mv -f "$ARCHAGENT_HOME/build.$$.log" "$ARCHAGENT_HOME/build.log"
+  git -C "$ARCHAGENT_SOURCE" rev-parse HEAD >"$bin.commit" 2>/dev/null || rm -f "$bin.commit"
+  cp "$ARCHAGENT_HOME/target/release/archagent" "$bin.$$"
+  mv -f "$bin.$$" "$bin"
+fi
+exec "$bin" "$@"

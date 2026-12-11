@@ -69,7 +69,8 @@ fn overview(state: &Arc<State>, id: &str) -> Result<Option<Overview>, RpcError> 
     let roots = std::iter::once(&session.worktree).chain(others).filter(|w| w.is_dir());
     let worktrees = roots.map(|root| place(state, &session, root)).collect();
     let claims = state.store.claims(false).map_err(store_error)?;
-    Ok(Some(Overview { session: session.id.clone(), worktrees, claims }))
+    let update = state.update.as_ref().and_then(|u| u.note());
+    Ok(Some(Overview { session: session.id.clone(), worktrees, claims, update }))
 }
 
 fn place(state: &Arc<State>, session: &Session, root: &Path) -> Place {

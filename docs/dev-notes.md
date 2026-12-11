@@ -585,9 +585,23 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - No test changed: `crates/cli/tests/hook.rs` passes in both modes, so the answers are the same as before.
 - Next: the plugin carries the hooks and a launcher, and the daemon builds and swaps its own binary.
 
+## 2026-12-11: bootstrap and self-update (`feat/self-update`)
+
+- `plugin/bin/archagent` (sh) builds once into `$ARCHAGENT_HOME` and execs; `crates/daemon/src/update.rs` rebuilds when
+  the source `HEAD` differs from `bin/archagent.commit`, on daemon start and on `session.register`.
+- The plugin now carries the four hooks and spawns `$.plugin.root/bin/archagent`; the card has an update row.
+- Smoke (temp home): bootstrap 95 s; a commit in a clone set as `ARCHAGENT_SOURCE` gave `updating archagent to dd06cc3d`,
+  then the next `check run` replaced the daemon on the new build ID.
+- Surprise: a rebuild with nothing new keeps the mtime (`fs::copy` and `cp` both keep it on APFS), so the build ID
+  stays and the daemon is not replaced. Right, as nothing changed. The launcher now writes the key too, so the first
+  daemon does not rebuild at once.
+- `CLAUDE_PLUGIN_DATA` is not used: the mod spawn and the Bash `PATH` do not get it, so every entry would not agree.
+- Not tested in CI: a real update needs a release build. No automated test covers `update.rs`.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
   `head`/`tail`/`rg`. Commit with `jouet commit <paths> --message`.
 - In the REPL, do not name a variable `log`: it shadows the logging helper.
+- `git clone --local` from `/Volumes/disk` to `$TMPDIR` fails (cross-device hard links): use `--no-hardlinks`.
 - A guardrail refuses any `--force` flag (`git worktree remove --force` too). Restore the files, then remove.

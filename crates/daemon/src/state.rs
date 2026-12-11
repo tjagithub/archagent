@@ -55,6 +55,7 @@ pub(crate) struct State {
     stopping: AtomicBool,
     worktrees: Mutex<BTreeMap<PathBuf, Tracked>>,
     watched: Mutex<BTreeSet<PathBuf>>,
+    pub(crate) update: Option<Arc<crate::update::Update>>,
 }
 
 impl State {
@@ -101,6 +102,7 @@ impl State {
             stopping: AtomicBool::new(false),
             worktrees: Mutex::new(BTreeMap::new()),
             watched: Mutex::new(BTreeSet::new()),
+            update: crate::update::Update::from_env().map(Arc::new),
         }
     }
 

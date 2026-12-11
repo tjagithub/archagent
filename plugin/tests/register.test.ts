@@ -73,7 +73,8 @@ test('the card follows the state, and a new finding raises a toast', async ($, o
   await $.session.start(START)
   await settle()
   expect(spawned.length).toBe(1)
-  expect(spawned[0].argv).toEqual(['archagent', '--json', 'session', 'watch'])
+  expect(spawned[0].argv[0]).toMatch(/\/bin\/archagent$/)
+  expect(spawned[0].argv.slice(1)).toEqual(['--json', 'session', 'watch'])
   expect(spawned[0].env).toEqual({ CLAUDE_CODE_SESSION_ID: 's1' })
 
   // A state can arrive in pieces.

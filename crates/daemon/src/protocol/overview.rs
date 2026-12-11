@@ -14,6 +14,9 @@ pub struct Overview {
     pub worktrees: Vec<Place>,
     /// Open claims of all sessions in this repository.
     pub claims: Vec<Claim>,
+    /// What the self-update does: a build that runs, or one that failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

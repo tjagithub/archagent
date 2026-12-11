@@ -34,6 +34,8 @@ test('the card has a status, the rules, each worktree and the top findings', asy
     'claims layer:ui (yours)',
   ])
   expect(rows(overview([place(MAIN, null, { error: 'bad rule' })]))?.[0]).toBe('! not checked')
+  const updating = { ...overview([place(MAIN, change(0))]), update: 'updating archagent to 1a2b3c4d' }
+  expect(rows(updating)?.at(-1)).toBe('◐ updating archagent to 1a2b3c4d')
 })
 
 test('the pane lists rules, worktrees, findings and claims', async () => {

@@ -62,6 +62,7 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
     // The client that started this daemon waits for this line; nobody may read it.
     let _ = writeln!(std::io::stdout(), "ready");
     watch::start(&state)?;
+    state.self_update();
     state.rediscover()?.iter().for_each(|r| state.request_recheck(r));
     liveness::resume(&state);
     let (s, exits) = (Arc::downgrade(&state), state.exits.clone());
@@ -229,7 +230,12 @@ fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcErro
     match method {
         "daemon.status" => ok(state.status()),
         "daemon.stop" => Ok(Value::Null),
-        m if m.starts_with("session.") => sessions::handle(state, m, p),
+        m if m.starts_with("session.") => {
+            if m == "session.register" {
+                state.self_update();
+            }
+            sessions::handle(state, m, p)
+        }
         m if m.starts_with("view.") => crate::views::handle(state, m, p),
         m if m.starts_with("findings.") => crate::findings::handle(state, m, p),
         m if m.starts_with("claim.") => crate::claims::handle(state, m, p),

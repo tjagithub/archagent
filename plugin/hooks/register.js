@@ -74,7 +74,7 @@ async function follow($) {
   try {
     const id = await $.session.id()
     if (live !== run) return
-    const argv = ['archagent', '--json', 'session', 'watch']
+    const argv = [$.plugin.root + '/bin/archagent', '--json', 'session', 'watch']
     child = $.process.spawn({ argv, env: { CLAUDE_CODE_SESSION_ID: id } })
     let rest = ''
     for await (const { stream, text } of child) {

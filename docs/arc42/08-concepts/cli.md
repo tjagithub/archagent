@@ -55,7 +55,8 @@ See [ADR 16](../../adr/0016-recorded-findings-in-git-notes-and-reviewed-accepts.
 
 ## Claude Code hooks
 
-In `.claude/settings.json`, the same command for four events:
+The plugin (`plugin/`) brings these hooks, as `"${CLAUDE_PLUGIN_ROOT}/bin/archagent" hook claude`. Without it, put the
+same command for four events in `.claude/settings.json`, but not both, or each event runs twice:
 
 ```json
 {
@@ -95,6 +96,19 @@ In `.claude/settings.json`, the same command for four events:
 session's directory), registers the session and hands the raw event to that worktree's daemon (`hook.claude`). The
 daemon makes the answer (`crates/hook`) and the hook prints it. Without a daemon the same code answers in-process, with
 no memory of what a session was sent.
+
+### Bootstrap and self-update
+
+Nothing is installed by hand. `plugin/bin/archagent` runs `$ARCHAGENT_HOME/bin/archagent` (default
+`~/.local/share/archagent`) and builds it once with `cargo build --release` from `$ARCHAGENT_SOURCE` (default: the
+checkout that holds the plugin), with the log in `build.log`. A plugin copied to the plugin cache has no checkout
+around it, so it needs `ARCHAGENT_SOURCE`.
+
+A daemon that runs that binary compares the source's `HEAD` with `bin/archagent.commit` when it starts and when a
+session registers. When they differ it builds in the background, renames the new binary into place and writes the key.
+The card shows `◐ updating archagent to <sha>`, or the failure and the log. The next client has another build ID and
+replaces the daemon. A failed commit is not built again by that daemon. Other binaries (`cargo run`, tests, an
+install) never update themselves.
 
 The hook does nothing outside a git repository or without an `archagent.toml`. Its own errors exit 1, never 2, so they
 do not block the agent. Edits made through the shell skip `PreToolUse`; `Stop` finds them, but only in a worktree it

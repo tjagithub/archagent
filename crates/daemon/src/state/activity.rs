@@ -1,5 +1,6 @@
 //! What keeps the daemon busy or alive: jobs, requests, agents and subscribers (see `life`).
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use archagent_broker::{Headroom, Look, allowed};
@@ -55,6 +56,14 @@ impl State {
     /// What a session's watchers see may differ now.
     pub fn changed(&self) {
         self.board.update(|b| b.changed());
+    }
+
+    /// Rebuilds the binary when its source moved on; watchers see the build as it goes.
+    pub(crate) fn self_update(self: &Arc<Self>) {
+        if let Some(update) = &self.update {
+            let state = self.clone();
+            crate::update::check(update, move || state.changed());
+        }
     }
 
     pub fn join(&self) -> u64 {

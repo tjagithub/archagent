@@ -81,6 +81,7 @@ export function card(state) {
     ...findings,
     ...(all > findings.length ? [[part('and ' + (all - findings.length) + ' more · /archagent')]] : []),
     ...(claims.length ? [[label('claims'), part(claims.join(', '), 'plain')]] : []),
+    ...(state.update ? [[part('◐ ', 'warn'), part(state.update)]] : []),
   ]
   return { status: status(places), rows }
 }
