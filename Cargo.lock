@@ -114,6 +114,7 @@ dependencies = [
  "archagent-core",
  "archagent-daemon",
  "archagent-engine",
+ "archagent-hook",
  "archagent-snapshot",
  "archunit",
  "clap",
@@ -144,9 +145,11 @@ dependencies = [
 name = "archagent-daemon"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "archagent-broker",
  "archagent-core",
  "archagent-engine",
+ "archagent-hook",
  "archagent-snapshot",
  "archagent-store",
  "libc",
@@ -172,6 +175,18 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "archagent-hook"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "archagent-core",
+ "archagent-engine",
+ "archagent-snapshot",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

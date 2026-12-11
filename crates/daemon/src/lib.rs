@@ -10,6 +10,7 @@ pub mod client;
 mod exits;
 mod findings;
 mod headroom;
+mod hooks;
 mod life;
 mod liveness;
 pub mod machine;

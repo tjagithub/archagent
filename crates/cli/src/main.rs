@@ -5,9 +5,7 @@ mod args;
 mod baseline;
 mod claims;
 mod findings;
-mod finish;
 mod hook;
-mod intro;
 mod overview;
 mod render;
 #[cfg(test)]

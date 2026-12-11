@@ -27,24 +27,25 @@ sequenceDiagram
   participant CC as Claude Code
   participant H as archagent hook claude
   participant D as Daemon
+  Note over H,D: every event: H finds the worktree (the edited file's, else cwd), session.register, then hook.claude
   CC->>H: SessionStart
-  H->>D: session.register (keeps HEAD as the session's first commit)
-  H->>D: session.enter (marks older findings in this worktree as sent)
-  H-->>CC: layers, rules, how findings arrive
+  H->>D: hook.claude (session.register kept HEAD as the session's first commit)
+  D->>D: enter the worktree (marks older findings there as sent)
+  D-->>H: layers, rules, how findings arrive
+  H-->>CC: the answer as it came
   H-->>U: how many layers and rules
   CC->>H: PreToolUse (Edit or Write)
-  H->>D: edit.check (path, proposed text)
-  D->>D: the first edit in another worktree: session.enter there
+  H->>D: hook.claude
+  D->>D: the first edit in another worktree: enter it
   D->>D: layers and package-paths, with and without the edit
-  H-->>CC: nothing, or deny with the fix
+  D-->>H: nothing, or deny with the fix
   CC->>H: PreToolUse on archagent.toml
-  H-->>U: ask (old SHA8 → new SHA8)
+  D-->>U: ask (old SHA8 → new SHA8), through H
   CC->>H: Stop
-  H->>D: session.show (the worktrees it works in; the next steps run for each)
-  H->>D: findings.hidden (base → worktree under the base's archagent.toml; null when it is the same)
-  H->>D: findings.next (base → worktree, every rule)
+  H->>D: hook.claude
+  D->>D: for each worktree of the session: hidden (base → worktree under the base's archagent.toml), then next
   Note over D: base: merge-base with main, or the session's first commit when its work is on main
-  H-->>CC: nothing, or block with the findings not sent yet
+  D-->>H: nothing, or block with the findings not sent yet
   H-->>U: one line per worktree whose files changed since the last stop
 ```
 

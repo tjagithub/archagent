@@ -10,7 +10,7 @@ use archagent_core::config::FILE_NAME;
 use archagent_daemon::Client;
 use archagent_daemon::protocol::{Change, Overview, Place};
 
-use crate::finish::{count, root, rules};
+use archagent_hook::{count, root, rules};
 
 /// Nothing to watch: no rules and no daemon. Told apart from an error, so that a display stays silent.
 const NOTHING: u8 = 3;

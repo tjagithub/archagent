@@ -91,6 +91,11 @@ In `.claude/settings.json`, the same command for four events:
 - The base is the merge-base with the target branch. When the work is already on that branch, the base is the commit the
   session began at, so a commit or merge to `main` does not hide it. That needs the daemon, which keeps the session.
 
+`hook claude` is one entry and holds no logic. It finds the worktree of the event (the edited file's, else the
+session's directory), registers the session and hands the raw event to that worktree's daemon (`hook.claude`). The
+daemon makes the answer (`crates/hook`) and the hook prints it. Without a daemon the same code answers in-process, with
+no memory of what a session was sent.
+
 The hook does nothing outside a git repository or without an `archagent.toml`. Its own errors exit 1, never 2, so they
 do not block the agent. Edits made through the shell skip `PreToolUse`; `Stop` finds them, but only in a worktree it
 checks.

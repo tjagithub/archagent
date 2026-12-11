@@ -84,6 +84,14 @@ pub struct EditParams {
     pub text: String,
 }
 
+/// `hook.claude`: a Claude Code hook event, sent to the daemon of the worktree it concerns. Answers the hook's output.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct HookParams {
+    pub dir: PathBuf,
+    pub session: Option<String>,
+    pub event: Value,
+}
+
 /// `findings.next`: findings go to the view if given, else to the session, whose work began at its first commit.
 /// `findings.hidden`: what the rules at that base still report; reads `dir`, `budget` and the recipient.
 #[derive(Debug, Default, Serialize, Deserialize)]

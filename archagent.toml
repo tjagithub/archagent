@@ -44,6 +44,11 @@ paths = ["crates/engine/**"]
 may_import = ["core", "lang", "rules", "snapshot"]
 
 [[layer]]
+name = "hook"
+paths = ["crates/hook/**"]
+may_import = ["core", "engine", "snapshot"]
+
+[[layer]]
 name = "protocol"
 paths = ["crates/daemon/src/protocol.rs", "crates/daemon/src/protocol/**"]
 may_import = ["core", "store"]
@@ -51,9 +56,9 @@ may_import = ["core", "store"]
 [[layer]]
 name = "daemon"
 paths = ["crates/daemon/**"]
-may_import = ["protocol", "core", "store", "broker", "engine", "snapshot"]
+may_import = ["protocol", "core", "store", "broker", "engine", "hook", "snapshot"]
 
 [[layer]]
 name = "cli"
 paths = ["crates/cli/**"]
-may_import = ["protocol", "daemon", "core", "engine", "snapshot"]
+may_import = ["protocol", "daemon", "core", "engine", "hook", "snapshot"]

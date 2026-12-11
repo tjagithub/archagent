@@ -574,6 +574,17 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - A `Button` with `hover` needs a Box with a `key` around it, or AbovePrompt refuses the whole tree.
 - Claude Code draws its own `[-]` band toggle at the top right, so the hidden button keeps 5 columns clear of it.
 
+## 2026-12-11: the hook as a thin adapter (`feat/thin-hook`)
+
+- The user wants the hook to be one entry that hands events to the daemon, and the daemon to update itself. This step
+  does the first part: `hook claude` routes, registers and forwards `hook.claude`; `crates/hook` makes the answer.
+- The port (`archagent_hook::Port`) has two sides: the daemon over its state, and `Local` in the CLI for
+  `--no-daemon` or an unreachable daemon. The old in-process fallback per worktree is now inside the daemon's port.
+- Routing stays in the adapter, as there is one daemon per repository: the edited file's worktree, else `cwd`. A
+  worktree without rules here or at the base starts no daemon, but one that already runs still answers.
+- No test changed: `crates/cli/tests/hook.rs` passes in both modes, so the answers are the same as before.
+- Next: the plugin carries the hooks and a launcher, and the daemon builds and swaps its own binary.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

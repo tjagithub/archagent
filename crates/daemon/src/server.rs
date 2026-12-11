@@ -206,6 +206,7 @@ fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcErro
             | "edit.check"
             | "findings.hidden"
             | "findings.next"
+            | "hook.claude"
             | "module.list"
             | "session.enter"
             | "view.show"
@@ -257,15 +258,8 @@ fn work(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
             report.notices.extend(crate::claims::notices(state, caller.as_deref(), &engine, &report, view.as_ref())?);
             ok(report.output(extent, budget, req.page))
         }
-        "edit.check" => {
-            let p: EditParams = params(p)?;
-            if let Some(Err(e)) = p.session.as_deref().map(|s| crate::findings::enter(state, s, &p.dir)) {
-                eprintln!("archagent daemon: {}: {}", p.dir.display(), e.message);
-            }
-            let engine = engine_for(state, &p.dir)?;
-            let _permit = crate::machine::hold();
-            ok(engine.check_edit(&p.path, &p.text).map_err(|e| rpc_error(ENGINE_ERROR, e))?)
-        }
+        "edit.check" => ok(crate::hooks::edit(state, &params::<EditParams>(p)?)?),
+        "hook.claude" => crate::hooks::claude(state, p),
         "module.list" => ok(engine_for(state, &params::<DirParams>(p)?.dir)?.modules()),
         "view.close" => crate::views::close(state, p),
         "findings.hidden" => ok(crate::findings::hidden(state, params(p)?)?),

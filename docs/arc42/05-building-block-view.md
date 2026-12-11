@@ -50,6 +50,7 @@ crates/
   rules/      layers, boundaries, import cycles, complexity
   lint/       external linter adapters
   daemon/     watcher, worktrees, sessions, delivery, socket server, lifetime lock
+  hook/       answers to Claude Code hook events, through a port the daemon (or the CLI alone) provides
   broker/     bounded mailboxes, worker pool, per-key serial actors (std only)
   store/      redb state that outlives the daemon: sessions (next: events, runtime views, acks)
   client/     connect or start the daemon

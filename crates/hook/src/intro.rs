@@ -7,7 +7,7 @@ use archagent_core::Level;
 use archagent_core::config::{Config, FILE_NAME};
 use archagent_engine::{GATED, ModuleInfo};
 
-use crate::finish::count;
+use crate::text::count;
 
 fn layers(out: &mut String, config: &Config) {
     if config.layers.is_empty() {
