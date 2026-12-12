@@ -1,0 +1,13 @@
+{
+  "name": "archagent",
+  "owner": {
+    "name": "tjagithub"
+  },
+  "plugins": [
+    {
+      "name": "archagent",
+      "source": "./plugin",
+      "description": "Keeps coding agents on the architecture: hooks, the state card and the /archagent pane"
+    }
+  ]
+}

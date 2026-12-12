@@ -15,5 +15,6 @@ or a git URL to build its `main` instead, in a clone of its own (a minute or two
 then rebuilds when `main` moves. Without `gh` or a release, it builds `main` of the checkout around this folder
 (`docs/arc42/08-concepts/cli.md`, Bootstrap and self-update).
 
-Try it: `claude --plugin-dir <this folder>`. Check it: `claude plugin validate <this folder>`, and `claude plugin test` in
+Install it in place from a checkout: `claude plugin marketplace add <checkout>`, then
+`claude plugin install archagent@archagent`. Try it: `claude --plugin-dir <this folder>`. Check it: `claude plugin validate <this folder>`, and `claude plugin test` in
 this folder.
