@@ -232,3 +232,6 @@ fn edit(tool: &ToolInput, port: &mut dyn Port) -> anyhow::Result<Option<Value>> 
         json!(format!("archagent refused an edit: {path}:{}  {}", first.finding.line, first.finding.message));
     Ok(Some(answer))
 }
+
+#[cfg(test)]
+mod tests;

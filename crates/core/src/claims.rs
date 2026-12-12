@@ -77,3 +77,6 @@ pub fn files<'a>(
     }
     matching(&[scope.to_string()], scope, &paths)
 }
+
+#[cfg(test)]
+mod tests;

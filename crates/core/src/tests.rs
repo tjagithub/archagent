@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
+use proptest::prelude::*;
+
 use crate::delivery::Extent;
-use crate::finding::compare;
+use crate::finding::{Compared, compare};
 use crate::inbox::{Mark, Marked, fingerprint, pending};
 use crate::runtime::{Resolved, ViewSettings};
 use crate::{Finding, Level};
@@ -139,4 +141,72 @@ fn a_group_round_trips_through_its_lean_json() {
     let json = serde_json::to_value(&differ).unwrap();
     assert!(json.get("fix").is_none() && json["findings"][1]["fix"] == "y");
     assert_eq!(serde_json::from_value::<Group>(json).unwrap().findings, differ.findings);
+}
+
+fn level() -> impl Strategy<Value = Level> {
+    prop::sample::select(vec![Level::Off, Level::Observe, Level::Warn, Level::Enforce])
+}
+
+fn numbered(found: &[(&str, Level)]) -> Vec<Finding> {
+    found.iter().enumerate().map(|(i, (m, l))| finding(m, &format!("{i}.ts"), *l)).collect()
+}
+
+#[test]
+fn findings_go_to_a_view_before_a_session() {
+    use crate::inbox::recipient;
+    assert_eq!(recipient(Some("v1"), Some("3")).as_deref(), Some("view:v1"));
+    assert_eq!((recipient(None, Some("3")).as_deref(), recipient(None, None)), (Some("session:3"), None));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(128))]
+
+    #[test]
+    fn a_raise_never_lowers_and_labels_only_what_it_raised(
+        found in prop::collection::vec((prop::sample::select(vec!["layers", "signature:x", "complexity"]), level()), 0..8),
+        raise in prop::collection::btree_map(prop::sample::select(vec!["layers", "signature", "complexity"]), level(), 0..3),
+    ) {
+        let s = ViewSettings { raise: raise.into_iter().map(|(m, l)| (m.to_string(), l)).collect(), ..ViewSettings::default() };
+        let mut compared = compare(&[], &numbered(&found));
+        let before = compared.clone();
+        Resolved::new([("v1", &s)]).unwrap().apply(&mut compared);
+        prop_assert_eq!(compared.len(), before.len());
+        for (b, a) in before.iter().zip(&compared) {
+            prop_assert!(a.finding.level >= b.finding.level);
+            prop_assert_eq!(a.finding.views.is_empty(), a.finding.level == b.finding.level);
+        }
+    }
+
+    #[test]
+    fn the_innermost_view_that_sets_a_value_wins(
+        chain in prop::collection::vec((prop::option::of(0usize..9), prop::option::of(prop::sample::select(vec![Extent::Change, Extent::Global])), prop::option::of("[a-z]{1,4}")), 1..4),
+    ) {
+        let settings: Vec<ViewSettings> = chain
+            .iter()
+            .map(|(budget, extent, base)| ViewSettings { budget: *budget, extent: *extent, base: base.clone(), ..ViewSettings::default() })
+            .collect();
+        let ids: Vec<String> = (1..=settings.len()).map(|i| format!("v{i}")).collect();
+        let r = Resolved::new(ids.iter().map(String::as_str).zip(&settings)).unwrap();
+        prop_assert_eq!(r.budget, chain.iter().rev().find_map(|c| c.0));
+        prop_assert_eq!(r.extent, chain.iter().rev().find_map(|c| c.1));
+        prop_assert_eq!(r.base.clone(), chain.iter().rev().find_map(|c| c.2.clone()));
+        prop_assert!(r.contains("any/path.ts"), "no paths means every path");
+    }
+
+    #[test]
+    fn a_finding_is_pending_until_its_fingerprint_is_marked(
+        levels in prop::collection::vec(level(), 0..6),
+        mark in prop::sample::select(vec![Mark::Delivered, Mark::Acked, Mark::Deferred]),
+    ) {
+        let found: Vec<(&str, Level)> = levels.iter().map(|l| ("layers", *l)).collect();
+        let compared = compare(&[], &numbered(&found));
+        let keys: Vec<String> = compared.iter().map(|c| c.finding.key.clone()).collect();
+        prop_assert_eq!(pending(&compared, &BTreeMap::new()), (compared.clone(), vec![]));
+        let marked = |print: &dyn Fn(&Compared) -> Option<String>| -> BTreeMap<String, Marked> {
+            compared.iter().map(|c| (c.finding.key.clone(), Marked::new(mark, print(c), None))).collect()
+        };
+        prop_assert!(pending(&compared, &marked(&|c| Some(fingerprint(c)))).0.is_empty());
+        prop_assert!(pending(&compared, &marked(&|_| None)).0.is_empty(), "marked before it was sent");
+        prop_assert_eq!(pending(&compared, &marked(&|_| Some("stale".into()))), (compared.clone(), keys));
+    }
 }

@@ -90,3 +90,6 @@ impl<'de> Deserialize<'de> for Group {
         Ok(Group { module: w.module, level: w.level, status: w.status, findings })
     }
 }
+
+#[cfg(test)]
+mod tests;

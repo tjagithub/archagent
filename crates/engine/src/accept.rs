@@ -8,6 +8,9 @@ use archagent_snapshot::Spec;
 
 use crate::{Engine, Notice, Result};
 
+#[cfg(test)]
+mod tests;
+
 /// The commit trailer that accepts one finding: `Archagent-Accept: <finding key>`.
 pub const TRAILER: &str = "Archagent-Accept";
 const FLAG: &str = "--accept";

@@ -147,3 +147,6 @@ impl Store {
         Ok(claims)
     }
 }
+
+#[cfg(test)]
+mod tests;

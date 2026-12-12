@@ -156,3 +156,6 @@ fn result(out: &CheckOutput, back: bool, command: &str) -> Option<String> {
     }
     Some(text)
 }
+
+#[cfg(test)]
+mod tests;

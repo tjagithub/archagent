@@ -5,6 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Analysis, Target};
 
+#[cfg(test)]
+mod tests;
+
 /// Workspace crates: manifest directory (`""` at the root) and the name code uses.
 #[derive(Debug, Default)]
 pub struct Crates {

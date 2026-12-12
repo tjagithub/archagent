@@ -178,3 +178,6 @@ pub(crate) fn check(update: &Arc<Update>, changed: impl Fn() + Send + 'static) {
         changed();
     });
 }
+
+#[cfg(test)]
+mod tests;

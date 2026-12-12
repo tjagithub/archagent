@@ -124,3 +124,6 @@ fn tree(list: &[View]) -> String {
         out
     }
 }
+
+#[cfg(test)]
+mod tests;

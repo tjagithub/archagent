@@ -1,3 +1,5 @@
+use proptest::prelude::*;
+
 use super::{Moves, follow};
 use crate::finding::{Location, Metric, compare};
 use crate::{Finding, Level, Status};
@@ -81,4 +83,53 @@ fn an_overlap_survives_a_move_that_swaps_its_sides() {
     let old = pair("sig:b.ts:X:a.ts:X", "b.ts", "a.ts");
     let new = pair("sig:c.ts:X:b.ts:X", "c.ts", "b.ts");
     assert_eq!(statuses(old, new, &[("a.ts", "c.ts")]), [Status::Unchanged]);
+}
+
+const FILES: [&str; 5] = ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts"];
+
+/// A layer break in `path`, keyed and worded as the layers rule does.
+fn break_in(path: &str) -> Finding {
+    finding(&format!("layers:{path}:db.ts"), path, &format!("{path} (app) imports db.ts (infra). Layer app"))
+}
+
+fn key() -> impl Strategy<Value = String> {
+    let file = || prop::sample::select(FILES.to_vec());
+    (file(), file()).prop_map(|(a, b)| format!("layers:{a}:{b}"))
+}
+
+fn moves() -> impl Strategy<Value = Moves> {
+    let to = prop::sample::select(vec!["lib/a.ts", "b.ts", "x.ts"]).prop_map(String::from);
+    prop::collection::btree_map(prop::sample::select(FILES.to_vec()).prop_map(String::from), to, 0..3)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(128))]
+
+    #[test]
+    fn findings_that_only_moved_stay_unchanged(picked in prop::sample::subsequence(FILES.to_vec(), 0..=5), moved in prop::collection::vec(any::<bool>(), 5)) {
+        let moves: Moves =
+            picked.iter().zip(&moved).filter(|(_, m)| **m).map(|(p, _)| (p.to_string(), format!("lib/{p}"))).collect();
+        let mut original: Vec<Finding> = picked.iter().map(|p| break_in(p)).collect();
+        let changed: Vec<Finding> = picked.iter().map(|p| break_in(moves.get(*p).map_or(p, String::as_str))).collect();
+        follow(&mut original, &changed, &moves);
+        prop_assert!(compare(&original, &changed).iter().all(|c| c.status == Status::Unchanged));
+    }
+
+    #[test]
+    fn follow_keeps_keys_unique_and_takes_only_unmatched_new_keys(
+        old in prop::collection::btree_set(key(), 0..5),
+        new in prop::collection::btree_set(key(), 0..5),
+        moves in moves(),
+    ) {
+        let at = |k: &String| k.split(':').nth(1).unwrap().to_string();
+        let mut original: Vec<Finding> = old.iter().map(|k| finding(k, &at(k), "")).collect();
+        let changed: Vec<Finding> = new.iter().map(|k| finding(k, &at(k), "")).collect();
+        follow(&mut original, &changed, &moves);
+        let after: Vec<&String> = original.iter().map(|f| &f.key).collect();
+        prop_assert_eq!(after.iter().collect::<std::collections::BTreeSet<_>>().len(), after.len());
+        for (before, now) in old.iter().zip(&after) {
+            let kept = new.contains(before) || moves.is_empty();
+            prop_assert!(*now == before || (!kept && new.contains(*now) && !old.contains(*now)), "{} -> {}", before, now);
+        }
+    }
 }

@@ -72,3 +72,6 @@ pub(crate) fn text(config: &Config, modules: &[ModuleInfo], sha: &str) -> String
     );
     out
 }
+
+#[cfg(test)]
+mod tests;

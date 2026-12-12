@@ -147,3 +147,6 @@ fn message(n: &Notice) -> Option<Message> {
     let method = v.remove("method")?.as_str()?.to_string();
     Some(Message { jsonrpc: "2.0".into(), id: None, method, params: v.remove("params").unwrap_or_default() })
 }
+
+#[cfg(test)]
+mod tests;

@@ -61,3 +61,6 @@ pub(crate) fn joined(list: &[Joined]) -> String {
     }
     text
 }
+
+#[cfg(test)]
+mod tests;

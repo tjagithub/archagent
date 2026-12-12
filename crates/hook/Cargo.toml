@@ -14,4 +14,5 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 
 [dev-dependencies]
+mockall = "0.15.0"
 proptest = "1.12.0"

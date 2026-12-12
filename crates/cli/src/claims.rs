@@ -59,3 +59,6 @@ pub(crate) fn claim(dir: &Path, verb: ClaimVerb, json: bool) -> anyhow::Result<E
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

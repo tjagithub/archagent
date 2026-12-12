@@ -1,0 +1,14 @@
+# cargo nextest run --workspace. Each test runs in its own process; no doctests exist, so it replaces cargo test.
+
+[test-groups]
+# End-to-end tests that start a daemon: keep only a few at once.
+daemons = { max-threads = 4 }
+
+[[profile.default.overrides]]
+filter = "(package(archagent) | package(archagent-daemon)) & kind(test)"
+test-group = "daemons"
+
+[profile.default]
+# A hung daemon or watcher test is killed after two minutes.
+slow-timeout = { period = "30s", terminate-after = 4 }
+fail-fast = false

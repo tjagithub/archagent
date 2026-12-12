@@ -1,0 +1,96 @@
+//! `check_edit`: an edit judged against the worktree before it is written.
+
+mod support;
+
+use archagent_core::Compared;
+use archagent_engine::{Engine, GATED};
+use archagent_snapshot::Spec;
+use proptest::prelude::*;
+use support::{CONFIG, ORDER, git, put, repo};
+
+fn keys(c: &[Compared]) -> Vec<&str> {
+    c.iter().map(|c| c.finding.key.as_str()).collect()
+}
+
+const BREAK: &str = "layers:src/domain/order.ts:src/infra/db.ts";
+
+#[test]
+fn a_layer_break_is_found_and_nothing_is_written() {
+    let tmp = repo(CONFIG);
+    let d = tmp.path();
+    let engine = Engine::open(d).unwrap();
+    assert_eq!(keys(&engine.check_edit("src/domain/order.ts", ORDER).unwrap()), [BREAK]);
+    assert!(!d.join("src/domain/order.ts").exists(), "check_edit wrote the file");
+    assert!(engine.check_edit("src/domain/order.ts", "export const o = 1;\n").unwrap().is_empty());
+}
+
+#[test]
+fn a_file_that_no_adapter_reads_is_never_judged() {
+    let tmp = repo(CONFIG);
+    let engine = Engine::open(tmp.path()).unwrap();
+    assert!(engine.check_edit("src/domain/notes.md", ORDER).unwrap().is_empty());
+}
+
+#[test]
+fn a_break_already_in_the_worktree_does_not_count_again() {
+    let tmp = repo(CONFIG);
+    let d = tmp.path();
+    put(d, "src/infra/cache.ts", "export const cache = 1;\n");
+    put(d, "src/domain/order.ts", ORDER);
+    let engine = Engine::open(d).unwrap();
+    let more = format!("{ORDER}export const more = 2;\n");
+    assert!(engine.check_edit("src/domain/order.ts", &more).unwrap().is_empty(), "fixed in steps");
+    let second = format!("{ORDER}import {{ cache }} from '../infra/cache';\n");
+    assert_eq!(
+        keys(&engine.check_edit("src/domain/order.ts", &second).unwrap()),
+        ["layers:src/domain/order.ts:src/infra/cache.ts"]
+    );
+}
+
+#[test]
+fn a_new_file_that_git_ignores_is_not_judged() {
+    let tmp = repo(CONFIG);
+    let d = tmp.path();
+    put(d, ".gitignore", "src/domain/gen/\n");
+    let engine = Engine::open(d).unwrap();
+    assert!(engine.check_edit("src/domain/gen/order.ts", ORDER).unwrap().is_empty());
+}
+
+const TARGETS: [&str; 4] = ["../domain/file1", "../infra/db", "../infra/cache", "../domain/gone"];
+
+fn edit() -> impl Strategy<Value = (String, String)> {
+    let path =
+        prop::sample::select(vec!["src/domain/n.ts", "src/infra/n.ts", "src/domain/file1.ts", "src/infra/db.ts"]);
+    let imports = proptest::sample::subsequence(TARGETS.to_vec(), 0..=TARGETS.len());
+    let text =
+        imports.prop_map(|t| t.iter().enumerate().map(|(i, t)| format!("import {{ x{i} }} from '{t}';\n")).collect());
+    (path.prop_map(String::from), text)
+}
+
+#[test]
+fn check_edit_agrees_with_a_check_after_writing() {
+    let tmp = repo(CONFIG);
+    let d = tmp.path();
+    put(d, "src/infra/cache.ts", "export const cache = 1;\n");
+    git(d, &["add", "."]);
+    git(d, &["commit", "-q", "-m", "cache"]);
+    let engine = Engine::open(d).unwrap();
+    proptest!(ProptestConfig::with_cases(16), |((path, text) in edit())| {
+        let file = d.join(&path);
+        let old = std::fs::read_to_string(&file).ok();
+        let mut judged: Vec<String> =
+            engine.check_edit(&path, &text).unwrap().into_iter().map(|c| c.finding.key).collect();
+        prop_assert_eq!(std::fs::read_to_string(&file).ok(), old.clone(), "check_edit wrote {}", path);
+        std::fs::write(&file, &text).unwrap();
+        let report = engine.check(&Spec::Head, &Spec::Worktree, &[]).unwrap();
+        match &old {
+            Some(o) => std::fs::write(&file, o).unwrap(),
+            None => std::fs::remove_file(&file).unwrap(),
+        }
+        let gated = |c: &&Compared| GATED.contains(&c.finding.module.as_str()) && c.fails();
+        let mut found: Vec<String> = report.compared.iter().filter(gated).map(|c| c.finding.key.clone()).collect();
+        judged.sort();
+        found.sort();
+        prop_assert_eq!(judged, found, "{} = {:?}", path, text);
+    });
+}

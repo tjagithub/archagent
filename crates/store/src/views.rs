@@ -186,3 +186,6 @@ impl Store {
         Ok(ids)
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -63,3 +63,59 @@ fn json_resolves_by_path_through_aliases_and_workspace_packages() {
     let other = Target::Package("other".into());
     assert_eq!(got, [file("src/x.json"), file("packages/d/data/y.json"), other, Target::Missing("src/gone".into())]);
 }
+
+mod props {
+    use std::collections::BTreeSet;
+
+    use proptest::prelude::*;
+
+    use crate::specifier::{capture, data_file, join, normalize, package_name, parent, probe};
+
+    const SEG: &str = "[a-z0-9_-]{1,5}";
+
+    proptest! {
+        #[test]
+        fn normalize_is_idempotent_and_leaves_no_dot_segments(path in "[a./]{0,24}") {
+            if let Some(n) = normalize(&path) {
+                prop_assert_eq!(normalize(&n), Some(n.clone()));
+                prop_assert!(n.is_empty() || n.split('/').all(|s| !matches!(s, "" | "." | "..")), "{n}");
+            }
+        }
+
+        #[test]
+        fn a_dir_and_back_normalizes_to_itself(dir in prop::collection::vec(SEG, 1..4), name in SEG) {
+            let dir = dir.join("/");
+            prop_assert_eq!(normalize(&join(&dir, &format!("./{name}/.."))), Some(dir.clone()));
+            let joined = join(&dir, &name);
+            prop_assert_eq!(parent(&joined), dir.as_str());
+            prop_assert_eq!(parent(&name), "");
+        }
+
+        #[test]
+        fn capture_returns_what_the_star_stands_for(pre in "[a-z./@~#]{0,4}", star in "[a-z/.]{0,6}", post in "[a-z.]{0,4}") {
+            let (key, spec) = (format!("{pre}*{post}"), format!("{pre}{star}{post}"));
+            prop_assert_eq!(capture(&key, &spec), Some(star.as_str()));
+            let exact = format!("{pre}{post}");
+            prop_assert_eq!(capture(&exact, &exact), Some(""));
+        }
+
+        #[test]
+        fn package_name_is_the_first_segment_or_the_scope_and_name(scope in prop::option::of(SEG), name in SEG, rest in "(/[a-z]{1,4}){0,3}") {
+            let full = scope.as_ref().map_or(name.clone(), |s| format!("@{s}/{name}"));
+            prop_assert_eq!(package_name(&format!("{full}{rest}")), full);
+        }
+
+        #[test]
+        fn probe_finds_only_snapshot_files(files in prop::collection::btree_set("[ab]/[xy](\\.(ts|js|tsx|json))?(/index\\.ts)?", 0..8), base in "[ab]/[xy](\\.(js|jsx|mjs))?") {
+            let set: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+            if let Some(found) = probe(&base, &set) {
+                prop_assert!(set.contains(found.as_str()), "{found} not in {set:?}");
+                prop_assert!(found.starts_with(base.split('.').next().unwrap()), "{found} from {base}");
+            }
+            for f in &set {
+                prop_assert_eq!(probe(&format!("./{f}"), &set), Some(f.to_string()), "a file names itself");
+            }
+            prop_assert_eq!(data_file(&base), None::<String>);
+        }
+    }
+}

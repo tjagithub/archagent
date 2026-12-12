@@ -115,35 +115,4 @@ pub fn compare(original: &[Finding], changed: &[Finding]) -> Vec<Compared> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn f(key: &str, value: Option<f64>) -> Finding {
-        Finding {
-            module: "m".into(),
-            key: key.into(),
-            path: "a.ts".into(),
-            line: 1,
-            symbol: None,
-            message: String::new(),
-            fix: None,
-            metric: value.map(|value| Metric { name: "x".into(), value, budget: 10.0 }),
-            related: vec![],
-            level: Level::Enforce,
-            views: vec![],
-        }
-    }
-
-    #[test]
-    fn statuses() {
-        let original = [f("same", Some(12.0)), f("worse", Some(11.0)), f("better", Some(20.0)), f("gone", None)];
-        let changed = [f("same", Some(12.0)), f("worse", Some(14.0)), f("better", Some(12.0)), f("fresh", None)];
-        let got: BTreeMap<String, (Status, Option<f64>)> =
-            compare(&original, &changed).into_iter().map(|c| (c.finding.key.clone(), (c.status, c.before))).collect();
-        assert_eq!(got["same"], (Status::Unchanged, Some(12.0)));
-        assert_eq!(got["worse"], (Status::Worsened, Some(11.0)));
-        assert_eq!(got["better"], (Status::Improved, Some(20.0)));
-        assert_eq!(got["gone"].0, Status::Resolved);
-        assert_eq!(got["fresh"], (Status::New, None));
-    }
-}
+mod tests;

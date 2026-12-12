@@ -79,3 +79,6 @@ pub fn check(report: &CheckOutput, range: &[String]) -> String {
     });
     out
 }
+
+#[cfg(test)]
+mod tests;

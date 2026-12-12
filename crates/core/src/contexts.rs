@@ -71,3 +71,6 @@ impl Contexts {
         self.0.iter().filter(move |(_, c)| *c == context).map(|(path, _)| path.as_str())
     }
 }
+
+#[cfg(test)]
+mod tests;

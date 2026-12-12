@@ -129,3 +129,6 @@ fn listed(c: Compared) -> Open {
     let f = c.finding;
     Open { key: f.key, enforce, path: f.path, line: f.line, message: f.message, fix: f.fix }
 }
+
+#[cfg(test)]
+mod tests;

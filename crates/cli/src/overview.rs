@@ -58,3 +58,6 @@ fn state(place: &Place) -> String {
         ),
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -8,6 +8,9 @@ use archagent_core::{Finding, Level, Policy};
 use crate::Target;
 use crate::graph::Graph;
 
+#[cfg(test)]
+mod tests;
+
 const MODULE: &str = "cycles";
 
 type Adjacency<'a> = BTreeMap<&'a str, Vec<(&'a str, u32)>>;

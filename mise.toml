@@ -2,7 +2,7 @@
 
 [tasks.test]
 description = "Run the workspace tests"
-run = "cargo test --workspace"
+run = "cargo nextest run --workspace"
 
 [tasks.lint]
 description = "Clippy, warnings as errors"
@@ -28,3 +28,6 @@ depends = ["test", "lint", "check", "plugin"]
 [tasks.update]
 description = "Install the newest archagent release now, past the daily check"
 run = "plugin/bin/archagent update check"
+
+[tools]
+cargo-nextest = "0.9.152"

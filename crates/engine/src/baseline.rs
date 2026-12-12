@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Engine, EngineError, Result};
 
+#[cfg(test)]
+mod tests;
+
 const SCHEMA: u32 = 1;
 
 #[derive(Serialize, Deserialize)]

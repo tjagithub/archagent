@@ -1,5 +1,9 @@
 //! The usage spec in `archagent.usage.kdl` must match the clap definitions.
 
+pub(crate) mod arb;
+mod args;
+mod render;
+
 use clap::CommandFactory;
 use usage::{Spec, SpecCommand, SpecCommandEffect as Effect};
 
