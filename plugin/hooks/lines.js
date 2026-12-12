@@ -55,6 +55,9 @@ const CARD_FINDINGS = 3
 const label = (text) => part(text.padEnd(7))
 const first = (message) => message.split('. ')[0].replace(/\.$/, '')
 
+/** The name and the version of archagent that runs, as `--version` writes them but with a `v`. */
+export const title = (state) => (state?.version ? 'archagent v' + state.version : 'archagent')
+
 /** The card above the prompt: a status for its header and rows of parts, or null when nothing is checked. */
 export function card(state) {
   const places = state ? ruled(state) : []

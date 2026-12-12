@@ -70,7 +70,8 @@ fn overview(state: &Arc<State>, id: &str) -> Result<Option<Overview>, RpcError> 
     let worktrees = roots.map(|root| place(state, &session, root)).collect();
     let claims = state.store.claims(false).map_err(store_error)?;
     let update = state.update.as_ref().and_then(|u| u.note());
-    Ok(Some(Overview { session: session.id.clone(), worktrees, claims, update }))
+    let version = env!("CARGO_PKG_VERSION").to_owned();
+    Ok(Some(Overview { session: session.id.clone(), worktrees, claims, version, update }))
 }
 
 fn place(state: &Arc<State>, session: &Session, root: &Path) -> Place {

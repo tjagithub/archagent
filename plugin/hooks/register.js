@@ -1,4 +1,4 @@
-import { card, news, pane } from './lines.js'
+import { card, news, pane, title } from './lines.js'
 
 const PANE = 'archagent'
 const MIN_COLUMNS = 70 // narrower than this the card would cover too much: draw nothing
@@ -34,13 +34,15 @@ const width = (parts) => parts.reduce((n, p) => n + p.text.length, 0)
 
 // A rounded card at the right edge, sized to its longest row.
 function drawCard({ Box, Text, Button }, { status, rows }, columns, onHide) {
-  const head = 'archagent'.length + 2 + status.text.length + 1 + HIDE.length
+  const version = state?.version ? ' v' + state.version : ''
+  const head = 'archagent'.length + version.length + 2 + status.text.length + 1 + HIDE.length
   const inner = Math.min(Math.max(CARD_WIDTH, head, ...rows.map(width)), MAX_CARD_WIDTH, columns - 8)
   const header = Box({
     key: 'head',
     flexDirection: 'row',
     children: [
       Text({ bold: true, color: 'claude', children: ['archagent'] }),
+      Text({ dimColor: true, children: [version] }),
       Box({ flexGrow: 1 }),
       draw(Text, [status, { text: ' ', tone: 'plain' }], {}),
       Button({ key: 'hide', label: HIDE, plain: true, dimColor: true, hover: { color: 'claude' }, onPress: onHide }),
@@ -126,7 +128,7 @@ export function register(on) {
   })
 
   on('command.run', { command: 'archagent' }, async ($) => {
-    await $.ui.open({ id: PANE, title: 'archagent', focus: true, closeOnEscape: true })
+    await $.ui.open({ id: PANE, title: title(state), focus: true, closeOnEscape: true })
     return {}
   })
 

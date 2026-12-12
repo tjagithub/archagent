@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { card, news, pane } from '../hooks/lines.js'
+import { card, news, pane, title } from '../hooks/lines.js'
 import { change, finding, MAIN, overview, place, SIDE } from './state'
 
 const text = (parts: { text: string }[] | null) => parts && parts.map((p) => p.text).join('')
@@ -67,4 +67,10 @@ test('only a finding that the last state did not have is news', async () => {
   expect(news(one, one)).toBe(null)
   expect(news(two, one)).toBe(null)
   expect(news(one, two)).toBe('Must be fixed: domain must not import fs, and 1 more. See /archagent.')
+})
+
+test('the title names the version that runs', () => {
+  expect(title({ ...overview([]), version: '0.1.0' })).toBe('archagent v0.1.0')
+  expect(title(overview([]))).toBe('archagent')
+  expect(title(null)).toBe('archagent')
 })

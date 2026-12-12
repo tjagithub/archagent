@@ -624,6 +624,11 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - Released v0.1.0 (run 48919818036, 4m43s; both targets). A fresh `ARCHAGENT_HOME` bootstrapped from it in 9 s
   with the real `gh`, and `update check` said up to date.
 
+## 2026-12-12: version in the card (`feat/card-version`)
+
+- `session.state` now carries the daemon's `version`; the card header and the pane title read `archagent v0.1.0`.
+  The plugin loads from the checkout but the binary comes from a release, so the version shows only from the next one.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
