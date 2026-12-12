@@ -31,6 +31,14 @@ pub struct Def {
     pub members: Vec<String>,
 }
 
+/// The lines of one definition, or of one member with a body as `Type.member`; claims on symbols use them (ADR 18).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Symbol {
+    pub name: String,
+    pub line: u32,
+    pub end: u32,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Import {
     pub specifier: String,
@@ -62,6 +70,8 @@ pub struct FnMetric {
 pub struct FileFacts {
     pub imports: Vec<Import>,
     pub defs: Vec<Def>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub symbols: Vec<Symbol>,
     pub functions: Vec<FnMetric>,
     pub parse_errors: Vec<String>,
     /// For a Cargo manifest: the library crate name it declares, as code spells it.

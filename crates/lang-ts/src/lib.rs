@@ -4,10 +4,10 @@
 use std::cell::RefCell;
 use std::path::Path;
 
-use archagent_core::facts::{Def, DefKind, FileFacts, FnMetric, Import};
+use archagent_core::facts::{Def, DefKind, FileFacts, FnMetric, Import, Symbol};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
-    BindingPattern, Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier,
+    BindingPattern, Class, Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier,
     ModuleDeclaration, Statement, VariableDeclarationKind,
 };
 use oxc_ast_visit::Visit;
@@ -34,6 +34,11 @@ impl Lines {
     fn line(&self, span: Span) -> u32 {
         self.0.partition_point(|s| *s <= span.start) as u32
     }
+
+    /// The line of the span's last character.
+    fn end(&self, span: Span) -> u32 {
+        self.0.partition_point(|s| *s <= span.end.saturating_sub(1).max(span.start)) as u32
+    }
 }
 
 const MAX_VALUE: usize = 200;
@@ -52,7 +57,23 @@ struct Collector<'s> {
 }
 
 impl Collector<'_> {
+    fn symbol(&mut self, name: String, span: Span) {
+        let (line, end) = (self.lines.line(span), self.lines.end(span));
+        self.facts.symbols.push(Symbol { name, line, end });
+    }
+
+    /// A class and each member it names: `Class.member`.
+    fn class(&mut self, name: &str, class: &Class) {
+        for element in &class.body.body {
+            let key = element.property_key().filter(|k| !k.is_private_identifier()).and_then(|k| k.static_name());
+            if let Some(key) = key.as_ref().and_then(|k| k.as_str()) {
+                self.symbol(format!("{name}.{key}"), element.span());
+            }
+        }
+    }
+
     fn def(&mut self, name: &str, kind: DefKind, span: Span, exported: bool, init: Option<&Expression>) {
+        self.symbol(name.into(), span);
         let line = self.lines.line(span);
         let known = |n: &str| {
             self.facts
@@ -67,6 +88,7 @@ impl Collector<'_> {
 
     /// A definition that lists its members.
     fn typed(&mut self, name: &str, kind: DefKind, span: Span, exported: bool, members: Vec<String>) {
+        self.symbol(name.into(), span);
         let line = self.lines.line(span);
         self.facts.defs.push(Def { name: name.into(), kind, line, exported, value: None, fixed: false, members });
     }
@@ -100,6 +122,7 @@ impl Collector<'_> {
             Declaration::ClassDeclaration(c) => {
                 if let Some(id) = &c.id {
                     self.typed(id.name.as_str(), DefKind::Class, c.span, exported, members::class(c));
+                    self.class(id.name.as_str(), c);
                 }
             }
             Declaration::TSInterfaceDeclaration(i) => {
@@ -139,6 +162,7 @@ impl Collector<'_> {
                     // Unnamed default classes share no name, so their members say nothing about one.
                     let Some(id) = &c.id else { return self.def("default", DefKind::Class, c.span, true, None) };
                     self.typed(id.name.as_str(), DefKind::Class, c.span, true, members::class(c));
+                    self.class(id.name.as_str(), c);
                 }
                 _ => {}
             },

@@ -2,11 +2,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use archagent_core::facts::{Def, DefKind, FileFacts, Import};
+use archagent_core::facts::{Def, DefKind, FileFacts, Import, Symbol};
 use proc_macro2::Span;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
-use syn::{Attribute, Item, UseTree, Visibility};
+use syn::{Attribute, ImplItem, Item, TraitItem, UseTree, Visibility};
 
 use crate::members;
 
@@ -53,7 +53,42 @@ impl Collector<'_> {
         }
     }
 
+    fn symbol(&mut self, name: String, span: Span) {
+        self.facts.symbols.push(Symbol { name, line: line(span), end: span.end().line as u32 });
+    }
+
+    /// Functions and constants of an `impl` block, as `Type.name`; a trait's methods with a default body too.
+    fn members(&mut self, item: &Item) {
+        let ty = match item {
+            Item::Impl(i) => match &*i.self_ty {
+                syn::Type::Path(p) => p.path.segments.last().map(|s| s.ident.to_string()),
+                _ => None,
+            },
+            Item::Trait(t) => Some(t.ident.to_string()),
+            _ => None,
+        };
+        let Some(ty) = ty else { return };
+        let named: Vec<(String, Span)> = match item {
+            Item::Impl(i) => (i.items.iter())
+                .filter_map(|m| match m {
+                    ImplItem::Fn(f) => Some((f.sig.ident.to_string(), m.span())),
+                    ImplItem::Const(c) => Some((c.ident.to_string(), m.span())),
+                    _ => None,
+                })
+                .collect(),
+            Item::Trait(t) => (t.items.iter())
+                .filter_map(|m| match m {
+                    TraitItem::Fn(f) if f.default.is_some() => Some((f.sig.ident.to_string(), m.span())),
+                    _ => None,
+                })
+                .collect(),
+            _ => vec![],
+        };
+        named.into_iter().for_each(|(name, span)| self.symbol(format!("{ty}.{name}"), span));
+    }
+
     fn def(&mut self, name: String, kind: DefKind, span: Span, vis: &Visibility, value: Option<&syn::Expr>) {
+        self.symbol(name.clone(), span);
         let exported = !matches!(vis, Visibility::Inherited);
         let value = value.and_then(|e| self.src.get(e.span().byte_range())).map(|t| {
             let text = t.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -66,6 +101,7 @@ impl Collector<'_> {
 
     /// A definition that lists its members.
     fn typed(&mut self, ident: &syn::Ident, kind: DefKind, span: Span, vis: &Visibility, members: Vec<String>) {
+        self.symbol(ident.to_string(), span);
         let exported = !matches!(vis, Visibility::Inherited);
         self.facts.defs.push(Def {
             name: ident.to_string(),
@@ -82,6 +118,7 @@ impl Collector<'_> {
     fn items(&mut self, items: &[Item]) {
         for item in items {
             let span = item.span();
+            self.members(item);
             match item {
                 Item::Use(u) => self.use_tree(&u.tree, String::new(), line(span)),
                 Item::Mod(m) if !is_test(&m.attrs) => {

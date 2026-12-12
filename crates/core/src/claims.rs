@@ -1,4 +1,5 @@
-//! Claim scopes (ADR 7): `layer:<name>`, `context:<name>` or a path glob, resolved to the files they cover.
+//! Claim scopes (ADR 7): `layer:<name>`, `context:<name>`, `symbol:<path>#<name>` or a path glob, resolved to
+//! the files they cover. A symbol covers only its lines in that file ([`crate::symbols`]).
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -64,6 +65,12 @@ pub fn files<'a>(
     if let Some(name) = scope.strip_prefix("layer:") {
         let layer = config.layers.iter().find(|l| l.name == name);
         return matching(&layer.ok_or_else(|| format!("no layer {name} in archagent.toml"))?.paths, scope, &paths);
+    }
+    if let Some((path, _)) = crate::symbols::scope(scope) {
+        if !paths.contains(&path) {
+            return Err(format!("no file {path} for {scope}"));
+        }
+        return Ok([path.to_string()].into());
     }
     if scope.trim().is_empty() {
         return Err("a claim needs a scope".into());

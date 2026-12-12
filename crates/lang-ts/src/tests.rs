@@ -181,3 +181,11 @@ export default class { x = 1 }
     ];
     assert_eq!(members, expected.map(|(name, list)| (name, list.to_string())));
 }
+
+#[test]
+fn symbols_span_definitions_and_class_members() {
+    let f =
+        analyze("src/p.ts", "export class Plan {\n  start() {\n    return 1;\n  }\n  #hidden = 1;\n}\nconst x = 1;\n");
+    let spans: Vec<(&str, u32, u32)> = f.symbols.iter().map(|s| (s.name.as_str(), s.line, s.end)).collect();
+    assert_eq!(spans, [("Plan", 1, 6), ("Plan.start", 2, 4), ("x", 7, 7)]);
+}

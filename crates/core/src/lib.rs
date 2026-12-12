@@ -10,6 +10,7 @@ pub mod inbox;
 pub mod level;
 pub mod moves;
 pub mod runtime;
+pub mod symbols;
 #[cfg(test)]
 mod tests;
 pub mod view;

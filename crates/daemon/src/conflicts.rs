@@ -1,14 +1,17 @@
 //! Claims an edit meets (ADR 18). The first edit in a context claims it; an edit in another session's claim is
 //! asked about or refused. When the asked edit was written, the user allowed it, and both sessions share the scope.
 
+use std::cell::OnceCell;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
 use archagent_core::claims::{Holder, Joined, files};
 use archagent_core::config::OnConflict;
 use archagent_core::contexts::Contexts;
+use archagent_core::facts::Symbol;
+use archagent_core::symbols::{self, Change};
 use archagent_snapshot::Spec;
-use archagent_store::NewClaim;
+use archagent_store::{Claim, NewClaim};
 
 use crate::claims::{lineage, others};
 use crate::lock;
@@ -54,8 +57,14 @@ pub(crate) fn settle(state: &State, session: &str) -> Result<(), RpcError> {
     Ok(())
 }
 
-/// Runs in the pool: other sessions' claims that cover `path`, which would get `text`. With none, and no claim
-/// of the session or shared with it there, the session claims the path's context.
+/// A claim covers an edit of its file; a symbol claim only when the changed lines fall inside the symbol.
+fn hits(scope: &str, change: Option<Change>, before: &dyn Fn() -> Vec<Symbol>) -> bool {
+    let Some((_, name)) = symbols::scope(scope) else { return true };
+    change.is_some_and(|c| symbols::spans(&before(), name).into_iter().any(|s| c.hits(s)))
+}
+
+/// Runs in the pool: other sessions' claims that cover `path`, which would get `text`. Without one of its own
+/// there, the session claims the context, or the symbols it changes where another session holds part of it.
 pub(crate) fn edit(state: &State, session: &str, root: &Path, path: &str, text: &str) -> Result<Vec<Holder>, RpcError> {
     let engine = engine_for(state, root)?;
     let snap = {
@@ -68,7 +77,13 @@ pub(crate) fn edit(state: &State, session: &str, root: &Path, path: &str, text: 
     }
     let config = &engine.policy.config;
     let paths: Vec<&str> = snap.files.keys().map(String::as_str).chain([path]).collect();
-    let covers = |scope: &str| files(scope, config, paths.iter().copied()).is_ok_and(|f| f.contains(path));
+    let old = std::fs::read_to_string(root.join(path)).unwrap_or_default();
+    let change = symbols::change(&old, text);
+    let parsed = OnceCell::new();
+    let before = || parsed.get_or_init(|| archagent_engine::facts(path, &old).symbols).clone();
+    let covers = |scope: &str| {
+        files(scope, config, paths.iter().copied()).is_ok_and(|f| f.contains(path)) && hits(scope, change, &before)
+    };
     let others = others(state, Some(session))?;
     let mut holders = Vec::new();
     for c in others.iter().filter(|c| covers(&c.scope)) {
@@ -101,9 +116,23 @@ pub(crate) fn edit(state: &State, session: &str, root: &Path, path: &str, text: 
     }
     let contexts = Contexts::new(paths.iter().copied(), &config.contexts).map_err(|e| rpc_error(ENGINE_ERROR, e))?;
     let Some(context) = contexts.of(path) else { return Ok(vec![]) };
-    let (scope, reason) = (format!("context:{context}"), Some(format!("first edit: {path}")));
-    let new = NewClaim { session: session.into(), worktree: engine.repo.root.clone(), scope, reason };
-    state.store.claim(&new).map_err(store_error)?;
+    let scope = format!("context:{context}");
+    let area = files(&scope, config, paths.iter().copied()).unwrap_or_default();
+    let held = |c: &Claim| files(&c.scope, config, paths.iter().copied()).is_ok_and(|f| !f.is_disjoint(&area));
+    let scopes = if others.iter().any(held) {
+        let mut names = change.map(|c| symbols::touched(&before(), c)).unwrap_or_default();
+        names.extend(symbols::created(&before(), &archagent_engine::facts(path, text).symbols));
+        names.sort();
+        names.dedup();
+        names.iter().map(|n| symbols::claim(path, n)).collect()
+    } else {
+        vec![scope]
+    };
+    for scope in scopes {
+        let reason = Some(format!("first edit: {path}"));
+        let new = NewClaim { session: session.into(), worktree: engine.repo.root.clone(), scope, reason };
+        state.store.claim(&new).map_err(store_error)?;
+    }
     state.changed();
     Ok(vec![])
 }

@@ -1,10 +1,12 @@
-//! `claim.*` methods (ADR 7): sessions reserve a context, a layer or a path glob; overlap is checked on files.
+//! `claim.*` methods (ADR 7): sessions reserve a context, a layer, a path glob or a symbol; overlap is checked on
+//! files, and on lines between two symbols of one file.
 //! Checks add a notice when the change touches files that another session claims.
 
 use std::collections::BTreeSet;
 
 use archagent_core::claims::files;
 use archagent_core::runtime::Resolved;
+use archagent_core::symbols;
 use archagent_engine::{Engine, Notice, Report};
 use archagent_snapshot::Spec;
 use archagent_store::{Claim, NewClaim};
@@ -108,11 +110,29 @@ pub(crate) fn acquire(state: &State, p: Value) -> Result<Value, RpcError> {
     let config = &engine.policy.config;
     let paths = || snap.files.keys().map(String::as_str);
     let covered = files(&p.scope, config, paths()).map_err(|e| rpc_error(INVALID_PARAMS, e))?;
+    let target = symbols::scope(&p.scope);
+    let parsed = std::cell::OnceCell::new();
+    let symbols_of = |path: &str| {
+        let text = std::fs::read_to_string(worktree.join(path)).unwrap_or_default();
+        parsed.get_or_init(|| archagent_engine::facts(path, &text).symbols).clone()
+    };
+    if let Some((path, name)) = target
+        && symbols::spans(&symbols_of(path), name).is_empty()
+    {
+        return Err(rpc_error(INVALID_PARAMS, format!("no symbol {name} in {path}")));
+    }
 
     let mut conflicts = Vec::new();
     for claim in others {
         let theirs = files(&claim.scope, config, paths()).unwrap_or_default();
         let shared: Vec<String> = covered.intersection(&theirs).cloned().collect();
+        // Two symbols of one file overlap only when their lines do.
+        if let (Some((path, mine)), Some((_, other))) = (target, symbols::scope(&claim.scope))
+            && !shared.is_empty()
+            && !symbols::overlap(&symbols_of(path), mine, other)
+        {
+            continue;
+        }
         if !shared.is_empty() {
             conflicts.push(Conflict { claim, files: shared });
         }

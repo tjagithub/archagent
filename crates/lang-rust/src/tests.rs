@@ -97,3 +97,11 @@ fn lists_fields_variants_and_trait_items() {
     let expected = [("A", "x,y"), ("T", ""), ("E", "One,Two"), ("P", "Out,go"), ("Q", "")];
     assert_eq!(members, expected.map(|(name, list)| (name, list.to_string())));
 }
+
+#[test]
+fn symbols_span_items_and_impl_members() {
+    let src = "pub struct Plan;\n\nimpl Plan {\n    pub fn start(&self) {\n        let _ = 1;\n    }\n    const N: u8 = 1;\n}\n\ntrait T {\n    fn d(&self) {}\n    fn r(&self);\n}\n";
+    let f = analyze("src/p.rs", src);
+    let spans: Vec<(&str, u32, u32)> = f.symbols.iter().map(|s| (s.name.as_str(), s.line, s.end)).collect();
+    assert_eq!(spans, [("Plan", 1, 1), ("Plan.start", 4, 6), ("Plan.N", 7, 7), ("T.d", 11, 11), ("T", 10, 13)]);
+}

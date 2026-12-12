@@ -33,6 +33,11 @@ fn analyze(path: &str, src: &str) -> FileFacts {
         archagent_lang_ts::analyze(path, src)
     }
 }
+/// Facts of one text, as `path` would hold it; none for a file no adapter reads.
+pub fn facts(path: &str, text: &str) -> FileFacts {
+    if is_source(path) { analyze(path, text) } else { FileFacts::default() }
+}
+
 pub use accept::TRAILER;
 pub use archagent_rules::{GATED, ModuleInfo, Notice};
 pub use baseline::{Recorded, tool_id};
