@@ -10,7 +10,9 @@ Keep `docs/dev-notes/` current as you work: add an entry to the day's file (`YYY
 
 ## Commands
 
-- Test: `jouet test --cmd -- cargo test --manifest-path Cargo.toml --workspace`
+- Test: `jouet test --cmd -- mise exec -- cargo nextest run --manifest-path Cargo.toml --workspace`
+  (`.config/nextest.toml`: daemon end-to-end tests run at most 4 at once; a test is killed after 2 minutes). No doctests.
+- Tests: `proptest` in every crate (commit `proptest-regressions/`); `mockall` only in `hook`, for the `Port` trait.
 - Lint: `jouet test --cmd -- cargo clippy --manifest-path Cargo.toml --workspace --all-targets -- -D warnings`
 - Format: `cargo fmt --manifest-path Cargo.toml --all` (`rustfmt.toml`: 120 columns, `use_small_heuristics = "Max"`)
 - Self-check: `target/debug/archagent -C . --no-daemon check run` (rules in `archagent.toml`; exit 1 on an enforced finding).

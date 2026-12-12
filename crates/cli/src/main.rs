@@ -173,7 +173,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             print(json, &checked, render::checked)?;
             Ok(ExitCode::SUCCESS)
         }
-        noun if no_daemon => {
+        noun if no_daemon && !matches!(noun, Noun::Baseline { .. } | Noun::Usage) => {
             let name = match noun {
                 Noun::Daemon { .. } => "daemon",
                 Noun::Events { .. } => "events",

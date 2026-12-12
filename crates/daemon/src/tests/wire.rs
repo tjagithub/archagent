@@ -142,7 +142,6 @@ fn a_message_without_params_has_null_params() {
 
 /// JSON-RPC 2.0 allows a null id on a request, which must be answered; serde reads it as absent.
 #[test]
-#[ignore = "bug: a request with \"id\": null parses as a notification, so the server never answers it"]
 fn a_request_with_a_null_id_is_still_a_request() {
     let m: Message = serde_json::from_value(json!({ "jsonrpc": "2.0", "id": null, "method": "x" })).unwrap();
     assert_eq!(m.id, Some(Value::Null));

@@ -96,7 +96,6 @@ fn count(sel: &Selection) -> usize {
 }
 
 #[test]
-#[ignore = "bug: (page - 1) * budget overflows, a panic in debug and a wrap to an early page in release"]
 fn select_takes_any_page() {
     let sel = select(&sample(), Extent::Global, &BTreeSet::new(), 2, usize::MAX);
     assert_eq!((sel.groups.len(), sel.remaining), (0, 0));

@@ -4,6 +4,7 @@ mod accept;
 mod baseline;
 mod edit;
 mod lock;
+mod source;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
@@ -20,28 +21,12 @@ use archagent_rules::{Analysis, Evaluation, evaluate, missing_target};
 use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, blob_id, parse_range};
 use serde::{Deserialize, Serialize};
 
-/// Files some language adapter reads: TypeScript and JavaScript, Rust, and Cargo manifests.
-pub fn is_source(path: &str) -> bool {
-    archagent_lang_ts::is_source(path) || archagent_lang_rust::is_source(path)
-}
-
-#[hotpath::measure]
-fn analyze(path: &str, src: &str) -> FileFacts {
-    if archagent_lang_rust::is_source(path) {
-        archagent_lang_rust::analyze(path, src)
-    } else {
-        archagent_lang_ts::analyze(path, src)
-    }
-}
-/// Facts of one text, as `path` would hold it; none for a file no adapter reads.
-pub fn facts(path: &str, text: &str) -> FileFacts {
-    if is_source(path) { analyze(path, text) } else { FileFacts::default() }
-}
-
 pub use accept::TRAILER;
 pub use archagent_rules::{GATED, ModuleInfo, Notice};
 pub use baseline::{Recorded, tool_id};
 pub use lock::{Agreed, Hidden, policy_sha};
+use source::analyze;
+pub use source::{facts, is_source};
 
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {

@@ -3,9 +3,9 @@
 
 use crate::facts::Symbol;
 
-/// The path and name of a `symbol:<path>#<name>` scope.
+/// The path and name of a `symbol:<path>#<name>` scope. A name has no `#`; a path may.
 pub fn scope(scope: &str) -> Option<(&str, &str)> {
-    let (path, name) = scope.strip_prefix("symbol:")?.split_once('#')?;
+    let (path, name) = scope.strip_prefix("symbol:")?.rsplit_once('#')?;
     (!path.is_empty() && !name.is_empty()).then_some((path, name))
 }
 

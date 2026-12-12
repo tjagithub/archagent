@@ -21,15 +21,19 @@ pub const ENGINE_ERROR: i64 = -32000;
 /// The work queue stayed full, or there are too many connections. Retry later.
 pub const BUSY: i64 = -32001;
 
-/// A request, or a notification when `id` is absent.
+/// A request, or a notification when `id` is absent. `"id": null` is a request (JSON-RPC 2.0).
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Message {
     pub jsonrpc: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     pub id: Option<Value>,
     pub method: String,
     #[serde(default)]
     pub params: Value,
+}
+
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(d).map(Some)
 }
 
 #[derive(Debug, Serialize, Deserialize)]

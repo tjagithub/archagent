@@ -83,3 +83,5 @@ below. Reference that stays true goes to its own file instead:
 - Coordination between sessions proposed (`docs/adr-coordination`)
 - Claims between sessions: steps 1 and 2
 - User-level setup decided (`docs/adr-user-setup`)
+- Symbol claims: step 3
+- Tests for every crate (`test/crate-coverage`)

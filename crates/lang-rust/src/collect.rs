@@ -53,7 +53,9 @@ impl Collector<'_> {
         }
     }
 
+    /// A raw identifier loses its `r#`, so a symbol name never holds `#` (the scope separator).
     fn symbol(&mut self, name: String, span: Span) {
+        let name = name.replace("r#", "");
         self.facts.symbols.push(Symbol { name, line: line(span), end: span.end().line as u32 });
     }
 

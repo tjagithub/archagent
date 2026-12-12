@@ -63,7 +63,6 @@ fn an_unknown_revision_is_a_usage_error() {
 }
 
 #[test]
-#[ignore = "bug: --no-daemon (or ARCHAGENT_NO_DAEMON=1) refuses baseline and usage, which never use the daemon"]
 fn commands_that_never_use_the_daemon_run_with_no_daemon() {
     let tmp = repo();
     for args in [&["--no-daemon", "baseline", "show"][..], &["--no-daemon", "usage"]] {

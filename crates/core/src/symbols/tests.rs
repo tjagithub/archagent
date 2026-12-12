@@ -47,7 +47,6 @@ fn a_type_covers_its_members_and_touched_keeps_the_innermost() {
 }
 
 #[test]
-#[ignore = "bug: scope splits at the first '#', so a path with '#' loses part of itself to the name"]
 fn a_claim_on_a_path_with_a_hash_round_trips() {
     assert_eq!(scope(&claim("docs/#1.ts", "f")), Some(("docs/#1.ts", "f")));
 }
@@ -145,7 +144,7 @@ proptest! {
     }
 
     #[test]
-    fn a_symbol_claim_round_trips_through_its_scope(path in "[a-z/._-]{1,12}", name in "[A-Za-z_.#]{1,8}") {
+    fn a_symbol_claim_round_trips_through_its_scope(path in "[a-z/._#-]{1,12}", name in "[A-Za-z_.]{1,8}") {
         let text = claim(&path, &name);
         prop_assert_eq!(scope(&text), Some((path.as_str(), name.as_str())));
     }
@@ -153,7 +152,7 @@ proptest! {
     #[test]
     fn scope_finds_only_non_empty_parts_it_can_rebuild(text in "(symbol:)?[a-z#:/]{0,10}") {
         if let Some((path, name)) = scope(&text) {
-            prop_assert!(!path.is_empty() && !name.is_empty() && !path.contains('#'));
+            prop_assert!(!path.is_empty() && !name.is_empty() && !name.contains('#'));
             prop_assert_eq!(claim(path, name), text);
         }
     }

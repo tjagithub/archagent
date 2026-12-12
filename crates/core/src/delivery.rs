@@ -104,8 +104,8 @@ pub fn select(
     if budget == 0 {
         return Selection { groups, remaining: 0, page, summary, fails };
     }
-    let start = (page - 1) * budget;
-    let remaining = groups.len().saturating_sub(start + budget);
+    let start = (page - 1).saturating_mul(budget);
+    let remaining = groups.len().saturating_sub(start.saturating_add(budget));
     let groups = groups.into_iter().skip(start).take(budget).collect();
     Selection { groups, remaining, page, summary, fails }
 }

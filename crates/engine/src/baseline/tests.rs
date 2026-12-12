@@ -122,7 +122,6 @@ fn lines_of_another_schema_are_skipped() {
 }
 
 #[test]
-#[ignore = "bug: serde_json without float_roundtrip reads some recorded metrics back one ulp off"]
 fn a_metric_survives_a_note_exactly() {
     let f = vec![finding("k", Some(1.6240462518325155e-252))];
     assert_eq!(sets(&render("", "t", "p", &f)), vec![("t".into(), "p".into(), json(&f))]);

@@ -105,3 +105,10 @@ fn symbols_span_items_and_impl_members() {
     let spans: Vec<(&str, u32, u32)> = f.symbols.iter().map(|s| (s.name.as_str(), s.line, s.end)).collect();
     assert_eq!(spans, [("Plan", 1, 1), ("Plan.start", 4, 6), ("Plan.N", 7, 7), ("T.d", 11, 11), ("T", 10, 13)]);
 }
+
+#[test]
+fn a_raw_identifier_names_its_symbol_without_r_hash() {
+    let f = analyze("src/k.rs", "pub fn r#type() {}\nstruct S;\nimpl S {\n    fn r#match(&self) {}\n}\n");
+    let names: Vec<&str> = f.symbols.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["type", "S", "S.match"]);
+}
