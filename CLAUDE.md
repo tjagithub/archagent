@@ -1,7 +1,7 @@
 # archagent
 
 Deterministic architecture enforcement for coding agents. Pure Rust workspace, `crates/*`.
-Design: `docs/arc42/`, decisions: `docs/adr/README.md`, plan and gaps: `docs/roadmap.md`.
+Design: `docs/arc42/`, decisions: `docs/adr/README.md`, plan and gaps: `docs/roadmap/` (`README.md` lists the milestones).
 
 ## Notes
 

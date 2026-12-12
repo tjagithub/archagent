@@ -1,0 +1,12 @@
+# Milestone 4: Markdown
+
+Status: proposed, ADR 17
+
+1. `lang-md`: a parser trial (markdown-rs, comrak) on these docs and an Obsidian vault; facts and syntax uses;
+   `markdown:structure`.
+2. Dialects `commonmark`, `gfm`, `github`, `obsidian`, `agent`: the matrix with a fixture per feature, detection,
+   the intersection for two renderers; `markdown:dialect` in `edit.check`.
+3. `markdown:links`, with Obsidian's resolution and `@path` imports.
+4. `mdx`, `pandoc`, `quarto`, `hugo`, `jekyll` from their config; a trial on a real site.
+5. Kinds: ADR, CHANGELOG, `SKILL.md`, `AGENTS.md`/`CLAUDE.md`, `llms.txt`; then LICENSE, CODE_OF_CONDUCT and site
+   frontmatter.

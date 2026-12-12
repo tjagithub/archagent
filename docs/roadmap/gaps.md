@@ -1,0 +1,41 @@
+# Known gaps
+
+What the shipped milestones do not cover yet. Remove a line when a change closes it.
+
+- Both sides of `check run` use the `archagent.toml` of the worktree, so a looser file passes its own violations there,
+  in a git hook and in CI. Only `hook claude` also checks under the rules of the base.
+- Work committed straight to the base branch moves the base. A session knows where it began, so the stop hook still
+  checks that work. Without the daemon, in `check run`, and in a repository with no commit at the start, it is missed.
+- Commits of others that a session pulls into the base branch count as its work, so their findings can stop it once.
+- `edit.check` does not read `Archagent-Accept` trailers, so an accepted finding that is gone is refused when written again.
+- The Stop hook repeats its note about a changed `archagent.toml` at every stop until the change is on the base branch
+  and a new session starts.
+- A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
+- Not read as imports: `require()`, `new URL("./w.ts", import.meta.url)` and `import.meta.glob`. An `import()` with a
+  computed specifier is skipped.
+- `unresolved` is silent where the target could be something else: a missing file in a workspace package imported by
+  name (`@w/util/src/gone`), an alias with several targets or one that could be an npm name (`lib/*`), and a JSON
+  file through `baseUrl`.
+- `unresolved` reads git's ignore rules as they are now. The daemon does not recheck when only a data file or
+  `.gitignore` changes.
+- Findings follow a moved file, not code moved between files: a function split into another file is `new` there.
+  An `Archagent-Accept` trailer names the old key, so it stops matching when the file moves later in the branch.
+- `conflicting-truth` misses one fact under two spellings (`maxRetries = 3`, `MAX_RETRIES = 5`), and a value that uses an
+  imported constant (`5 * SECOND`), as each file is read on its own.
+- No rule finds orphan files (files that nothing imports). It needs a list of entry points first.
+- Bare imports of workspace packages resolve through `package.json` `exports` (or `source`/`module`/`main`).
+  tsconfig `paths` and `baseUrl` come from the nearest `tsconfig.json`/`jsconfig.json`, and `#x` imports from the
+  nearest `package.json`. Not read: `include`/`files` (a file in a named config such as `tsconfig.app.json`),
+  `extends` of a package (`@tsconfig/node20`), `references` and `rootDirs`.
+- A cycle is keyed by its members' common directory. A cycle that spreads into a parent directory gets a new key.
+- `shadowing` reads only top-level definitions, so a local that hides an import is not seen.
+- `homonym` compares only complete member lists, so a type that inherits is never compared (rollup's two
+  `ImportSpecifier`). `export { X }` after the declaration does not count as exported.
+- Rust paths: `#[path]` attributes, macro bodies and paths inside inline modules are not followed; a path
+  through a `pub use` re-export resolves to the re-exporting file.
+- The blob-ID cache never evicts entries.
+- The daemon's footprint stays at its high-water mark (about 28 MB on zod, 4.4 MB live): macOS malloc keeps
+  fragmented regions and ignores pressure relief. Fewer long-lived allocations amid parse churn would help.
+- cccc-es parses each TS file a second time in its own arena; it needs an entry point that takes a parsed program.
+- Recursive watches are cheap with FSEvents. With inotify they cost one watch per directory, including ignored ones.
+- Staged changes and new commits do not trigger a recheck; only worktree files do.

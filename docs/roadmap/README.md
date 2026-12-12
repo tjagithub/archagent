@@ -1,0 +1,18 @@
+# Roadmap
+
+One file per milestone; each roadmap step gets its own branch (ADR index: `docs/adr/README.md`, log:
+`docs/dev-notes/README.md`).
+
+| Milestone | What | Status |
+|---|---|---|
+| [1](m1-in-process-engine.md) | in-process engine | done |
+| [2](m2-daemon.md) | daemon | done |
+| [2b](m2b-bounded-load.md) | bounded load | done |
+| [2c](m2c-rust-adapter.md) | Rust adapter | done |
+| [2d](m2d-baselines.md) | baselines | done |
+| [2e](m2e-claude-code-hooks.md) | Claude Code hooks | done |
+| [3](m3-sessions-and-views.md) | sessions and views | in progress |
+| [4](m4-markdown.md) | Markdown | proposed, ADR 17 |
+
+- [gaps.md](gaps.md): known gaps in what is shipped.
+- [questions.md](questions.md): open questions.

@@ -1,7 +1,7 @@
 # Development notes
 
 A log of what was built and learned, one file per day. Decisions go to `docs/adr/README.md`; gaps go to
-`docs/roadmap.md`.
+`docs/roadmap/gaps.md`.
 
 Add an entry to today's file (`YYYY-MM-DD.md`, `## <what>` with the branch) per milestone or surprise, and its title
 below. Reference that stays true goes to its own file instead:
