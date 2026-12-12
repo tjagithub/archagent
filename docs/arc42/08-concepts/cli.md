@@ -56,13 +56,14 @@ See [ADR 16](../../adr/0016-recorded-findings-in-git-notes-and-reviewed-accepts.
 ## Claude Code hooks
 
 The plugin (`plugin/`) brings these hooks, as `"${CLAUDE_PLUGIN_ROOT}/bin/archagent" hook claude`. Without it, put the
-same command for four events in `.claude/settings.json`, but not both, or each event runs twice:
+same command for five events in `.claude/settings.json`, but not both, or each event runs twice:
 
 ```json
 {
   "hooks": {
     "SessionStart": [{ "hooks": [{ "type": "command", "command": "archagent hook claude" }] }],
     "SubagentStart": [{ "hooks": [{ "type": "command", "command": "archagent hook claude" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "archagent hook claude" }] }],
     "PreToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "archagent hook claude" }] }],
     "Stop": [{ "hooks": [{ "type": "command", "command": "archagent hook claude" }] }]
   }
@@ -73,7 +74,9 @@ same command for four events in `.claude/settings.json`, but not both, or each e
   start: `archagent: 7 layers, 4 rules must pass, 6 only warn (archagent.toml 1a2b3c4d)`.
 - `PreToolUse`: refuses an edit that adds an enforced `layers` or `package-paths` finding. Nothing is written; the
   reason names the fix. An edit to `archagent.toml` goes to the user with the old and new hash; a run without a user
-  refuses it.
+  refuses it. An edit in another session's claim goes to the user, or is refused (Sessions and claims, milestone 5).
+- `UserPromptSubmit`: keeps the session's custom title and tells the agent which sessions the user let into its
+  claims. It answers nothing otherwise.
 - `Stop`: checks base → worktree with every rule. Enforced findings that this session was not sent yet keep the agent
   working; each does so once. The user gets a note when
   `archagent.toml` differs from the rules the work began with (`git hash-object archagent.toml` starts with the hash

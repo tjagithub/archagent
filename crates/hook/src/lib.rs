@@ -1,6 +1,7 @@
 //! What a Claude Code hook event is answered, made from what the engine finds. No rule lives here (ADR 2).
 //! The daemon answers through its state; without a daemon the CLI answers in-process. Both are a [`Port`].
 
+mod claims;
 mod finish;
 mod intro;
 pub mod text;
@@ -10,6 +11,7 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use archagent_core::Compared;
+use archagent_core::claims::{Holder, Joined};
 use archagent_core::config::FILE_NAME;
 use archagent_engine::{Agreed, Cache, CheckOutput, Engine, Hidden, Request, policy_sha};
 use archagent_snapshot::Repo;
@@ -32,6 +34,18 @@ pub trait Port {
     fn next(&mut self, root: &Path, again: bool) -> anyhow::Result<Option<CheckOutput>>;
     /// What a changed `archagent.toml` hides and the session was not sent; as `next` for `again`.
     fn hidden(&mut self, root: &Path, again: bool) -> anyhow::Result<Option<Hidden>>;
+    /// Other sessions' claims that cover `path`, which would get `text`. With none, the session claims its context.
+    fn claim_edit(&mut self, _root: &Path, _path: &str, _text: &str) -> anyhow::Result<Vec<Holder>> {
+        Ok(vec![])
+    }
+    /// Sessions the user let into this session's claims since it was last told.
+    fn joined(&mut self) -> anyhow::Result<Vec<Joined>> {
+        Ok(vec![])
+    }
+    /// Keeps the title the user gave the session.
+    fn titled(&mut self, _title: &str) -> anyhow::Result<()> {
+        Ok(())
+    }
 }
 
 #[derive(Deserialize)]
@@ -40,6 +54,9 @@ struct Input {
     cwd: PathBuf,
     #[serde(default)]
     source: String,
+    /// The custom title, on SessionStart and UserPromptSubmit.
+    #[serde(default)]
+    session_title: Option<String>,
     /// This turn goes on only because a Stop hook blocked its end.
     #[serde(default)]
     stop_hook_active: bool,
@@ -87,7 +104,7 @@ pub fn hidden_at_base(root: &Path) -> anyhow::Result<Option<Hidden>> {
 pub fn route(event: &Value) -> Option<PathBuf> {
     let input = Input::deserialize(event).ok()?;
     match input.hook_event_name.as_str() {
-        "SessionStart" | "SubagentStart" | "Stop" => root(&input.cwd),
+        "SessionStart" | "SubagentStart" | "UserPromptSubmit" | "Stop" => root(&input.cwd),
         "PreToolUse" => edited(&input.tool_input).map(|(_, root)| root),
         _ => None,
     }
@@ -95,12 +112,36 @@ pub fn route(event: &Value) -> Option<PathBuf> {
 
 pub fn answer(event: &Value, port: &mut dyn Port) -> anyhow::Result<Option<Value>> {
     let input = Input::deserialize(event).context("not a Claude Code hook event")?;
-    match input.hook_event_name.as_str() {
-        "SessionStart" | "SubagentStart" => start(&input, port),
-        "PreToolUse" => edit(&input.tool_input, port),
-        "Stop" => Ok(finish::stop(&input.cwd, input.stop_hook_active, port)),
-        _ => Ok(None),
+    if let Some(title) = &input.session_title
+        && let Err(e) = port.titled(title)
+    {
+        eprintln!("archagent: {e:#}");
     }
+    let event = input.hook_event_name.as_str();
+    let answer = match event {
+        "SessionStart" | "SubagentStart" => start(&input, port)?,
+        "PreToolUse" => edit(&input.tool_input, port)?,
+        "UserPromptSubmit" => None,
+        "Stop" => return Ok(finish::stop(&input.cwd, input.stop_hook_active, port)),
+        _ => return Ok(None),
+    };
+    Ok(told(answer, event, port))
+}
+
+/// The answer with what the session's claims gained added for the agent.
+fn told(answer: Option<Value>, event: &str, port: &mut dyn Port) -> Option<Value> {
+    let joined = port.joined().unwrap_or_else(|e| {
+        eprintln!("archagent: {e:#}");
+        vec![]
+    });
+    if joined.is_empty() {
+        return answer;
+    }
+    let mut answer = answer.unwrap_or_else(|| json!({ "hookSpecificOutput": { "hookEventName": event } }));
+    let out = &mut answer["hookSpecificOutput"];
+    let before = out["additionalContext"].as_str().map(|t| format!("{t}\n")).unwrap_or_default();
+    out["additionalContext"] = json!(before + &claims::joined(&joined));
+    Some(answer)
 }
 
 fn start(input: &Input, port: &mut dyn Port) -> anyhow::Result<Option<Value>> {
@@ -174,7 +215,15 @@ fn edit(tool: &ToolInput, port: &mut dyn Port) -> anyhow::Result<Option<Value>> 
     }
     let path = path.to_string_lossy().into_owned();
     let found = port.check_edit(&root, &path, &text)?;
-    let Some(first) = found.first() else { return Ok(None) };
+    let Some(first) = found.first() else {
+        let holders = port.claim_edit(&root, &path, &text)?;
+        if holders.is_empty() {
+            return Ok(None);
+        }
+        let on = port.engine(&root)?.policy.config.claims.on_conflict;
+        let (decision, reason) = claims::conflict(&holders, &path, on);
+        return Ok(Some(decide(decision, &reason)));
+    };
     let mut reason = String::from("archagent refused this edit. Nothing was written.\n");
     found.iter().for_each(|c| text::finding(&mut reason, c));
     reason += "The task can go on: apply the fix, then make this edit without the import.\n";

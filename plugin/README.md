@@ -6,7 +6,7 @@ Shows the architecture state of a Claude Code session while it works:
   files and findings, the first new findings and the claims. `▾ hide` folds it to one button; under 70 columns it hides
 - `/archagent`: brings a hidden card back; with the card shown, a pane with the rules, worktrees, new findings and
   claims (Esc closes it)
-- a toast when an edit brings a new finding
+- a toast when an edit brings a new finding, or when the user lets another session edit in a claim of this one
 
 It needs Claude Code 2.1.287 or later, `cargo`, and an `archagent.toml` in the repository. It brings the hooks that
 refuse edits and check each turn; remove any `archagent hook claude` hooks from `.claude/settings.json`, or each event

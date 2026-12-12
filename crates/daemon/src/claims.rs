@@ -17,7 +17,7 @@ use crate::rpc::{engine_for, ok, params, rpc_error, store_error, worktree};
 use crate::state::State;
 
 /// The session and its ancestors.
-fn lineage(state: &State, id: &str) -> Result<BTreeSet<String>, RpcError> {
+pub(crate) fn lineage(state: &State, id: &str) -> Result<BTreeSet<String>, RpcError> {
     let mut out = BTreeSet::new();
     let mut next = Some(id.to_string());
     while let Some(id) = next.filter(|id| out.insert(id.clone())) {
@@ -26,14 +26,15 @@ fn lineage(state: &State, id: &str) -> Result<BTreeSet<String>, RpcError> {
     Ok(out)
 }
 
-/// Live claims of other sessions. A session and its subagents share their claims.
-fn others(state: &State, session: Option<&str>) -> Result<Vec<Claim>, RpcError> {
+/// Live claims of other sessions, but for those shared with the caller. A session and its subagents share claims.
+pub(crate) fn others(state: &State, session: Option<&str>) -> Result<Vec<Claim>, RpcError> {
     let claims = state.store.claims(false).map_err(store_error)?;
     let Some(session) = session else { return Ok(claims) };
     let mine = lineage(state, session)?;
     let mut out = Vec::new();
     for claim in claims {
-        if !mine.contains(&claim.session) && !lineage(state, &claim.session)?.contains(session) {
+        let shared = claim.shared.iter().any(|s| mine.contains(&s.session));
+        if !shared && !mine.contains(&claim.session) && !lineage(state, &claim.session)?.contains(session) {
             out.push(claim);
         }
     }

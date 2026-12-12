@@ -16,7 +16,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use redb::backends::InMemoryBackend;
 use redb::{Database, TableDefinition};
 
-pub use claims::{Claim, NewClaim};
+pub use claims::{Claim, NewClaim, Share};
 pub use events::KEEP_EVENTS;
 pub use sessions::{EndReason, NewSession, Session};
 pub use views::{Closed, NewView, View};

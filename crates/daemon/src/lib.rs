@@ -7,6 +7,7 @@ mod board;
 mod changes;
 mod claims;
 pub mod client;
+mod conflicts;
 mod exits;
 mod findings;
 mod headroom;

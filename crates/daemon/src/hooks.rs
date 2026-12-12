@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, anyhow};
 use archagent_core::Compared;
+use archagent_core::claims::{Holder, Joined};
 use archagent_engine::{CheckOutput, Engine, Hidden};
 use archagent_hook::Port;
 use serde_json::Value;
@@ -16,6 +17,11 @@ use crate::state::State;
 
 pub(crate) fn claude(state: &State, p: Value) -> Result<Value, RpcError> {
     let HookParams { session, event, .. } = params(p)?;
+    if let Some(s) = &session
+        && let Err(e) = crate::conflicts::settle(state, s)
+    {
+        eprintln!("archagent daemon: {}", e.message);
+    }
     let answer = archagent_hook::answer(&event, &mut Daemon { state, session });
     ok(answer.map_err(|e| rpc_error(ENGINE_ERROR, format!("{e:#}")))?)
 }
@@ -97,5 +103,23 @@ impl Port for Daemon<'_> {
     fn hidden(&mut self, root: &Path, again: bool) -> anyhow::Result<Option<Hidden>> {
         let sent = || crate::findings::hidden(self.state, self.params(root));
         Ok(self.unsent(again, sent, || Ok(Some(archagent_hook::hidden_at_base(root)?)))?.flatten())
+    }
+
+    fn claim_edit(&mut self, root: &Path, path: &str, text: &str) -> anyhow::Result<Vec<Holder>> {
+        let Some(session) = &self.session else { return Ok(vec![]) };
+        crate::conflicts::edit(self.state, session, root, path, text).map_err(fail)
+    }
+
+    fn joined(&mut self) -> anyhow::Result<Vec<Joined>> {
+        let Some(session) = &self.session else { return Ok(vec![]) };
+        crate::conflicts::joined(self.state, session).map_err(fail)
+    }
+
+    fn titled(&mut self, title: &str) -> anyhow::Result<()> {
+        let Some(session) = &self.session else { return Ok(()) };
+        if self.state.store.title(session, title).map_err(|e| fail(store_error(e)))? {
+            self.state.changed();
+        }
+        Ok(())
     }
 }

@@ -74,3 +74,15 @@ test('the title names the version that runs', () => {
   expect(title(overview([]))).toBe('archagent')
   expect(title(null)).toBe('archagent')
 })
+
+test('a session let into a claim of this one is news once, and the card names it', async () => {
+  const mine = { id: 'c1', scope: 'context:cart', session: 's1' }
+  const shared = { ...mine, shared: [{ session: 's2', title: 'ui-tweaks', at: 1, told: false }] }
+  const theirs = { id: 'c2', scope: 'layer:ui', session: 's2', shared: [{ session: 's3', title: null, at: 1, told: false }] }
+  const before = overview([place(MAIN, change(0))], [mine, { ...theirs, shared: [] }])
+  const now = overview([place(MAIN, change(0))], [shared, theirs])
+  expect(news(before, now)).toBe('Shared claim: "ui-tweaks" edits in context:cart.')
+  expect(news(now, now)).toBe(null)
+  expect(news(null, now)).toBe(null)
+  expect(rows(now)).toContain('claims context:cart (yours + "ui-tweaks"), layer:ui (s2 + session s3)')
+})

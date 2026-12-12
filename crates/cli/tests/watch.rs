@@ -89,8 +89,10 @@ fn a_watcher_sees_the_files_findings_worktrees_and_claims_of_its_session() {
     assert_eq!(s.worktrees[1].root, side.canonicalize().unwrap());
 
     assert!(archagent(d, &["claim", "acquire", "layer:ui"], "").status.success());
-    let s = w.until("the claim", |s| !s.claims.is_empty());
-    assert_eq!((s.claims[0].scope.as_str(), &s.claims[0].session), ("layer:ui", &s.session));
+    let s = w.until("the claim", |s| s.claims.iter().any(|c| c.scope == "layer:ui"));
+    let first = &s.claims[0];
+    assert_eq!((first.scope.as_str(), first.reason.as_deref()), ("context:/", Some("first edit: src/export/track.ts")));
+    assert!(s.claims.iter().all(|c| c.session == s.session), "{:?}", s.claims);
 
     let mut w = w;
     assert!(archagent(d, &["session", "end", &s.session], "").status.success());

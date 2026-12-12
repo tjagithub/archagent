@@ -54,12 +54,17 @@ pub fn archagent(dir: &Path, args: &[&str], stdin: &str) -> std::process::Output
 }
 
 pub fn run(exe: &Path, dir: &Path, args: &[&str], stdin: &str) -> std::process::Output {
+    run_as(exe, dir, args, stdin, "hook-test")
+}
+
+/// As `run`, for the Claude Code session `agent`.
+pub fn run_as(exe: &Path, dir: &Path, args: &[&str], stdin: &str, agent: &str) -> std::process::Output {
     let mut child = Command::new(exe)
         .args(args)
         .current_dir(dir)
         .env_remove("ARCHAGENT_SESSION")
         .env_remove("ARCHAGENT_NO_DAEMON")
-        .env("CLAUDE_CODE_SESSION_ID", "hook-test")
+        .env("CLAUDE_CODE_SESSION_ID", agent)
         .env("CLAUDE_PID", std::process::id().to_string())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -72,10 +77,19 @@ pub fn run(exe: &Path, dir: &Path, args: &[&str], stdin: &str) -> std::process::
 
 /// The hook's answer; null when it prints nothing.
 pub fn hook(dir: &Path, daemon: bool, event: &str, more: Value) -> Value {
-    let mut input = json!({ "hook_event_name": event, "session_id": "hook-test", "cwd": dir });
-    input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
     let args: &[&str] = if daemon { &["hook", "claude"] } else { &["--no-daemon", "hook", "claude"] };
-    let out = archagent(dir, args, &input.to_string());
+    answer(dir, args, "hook-test", event, more)
+}
+
+/// The daemon's answer to a hook event of the Claude Code session `agent`.
+pub fn hook_as(dir: &Path, agent: &str, event: &str, more: Value) -> Value {
+    answer(dir, &["hook", "claude"], agent, event, more)
+}
+
+fn answer(dir: &Path, args: &[&str], agent: &str, event: &str, more: Value) -> Value {
+    let mut input = json!({ "hook_event_name": event, "session_id": agent, "cwd": dir });
+    input.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    let out = run_as(Path::new(env!("CARGO_BIN_EXE_archagent")), dir, args, &input.to_string(), agent);
     assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
     if out.stdout.is_empty() { Value::Null } else { serde_json::from_slice(&out.stdout).unwrap() }
 }

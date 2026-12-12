@@ -18,6 +18,21 @@ pub struct Claim {
     /// Unix seconds.
     pub at: i64,
     pub released: Option<i64>,
+    /// Sessions the user let edit in the scope too (ADR 18).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shared: Vec<Share>,
+}
+
+/// A session that edits in another's claim with the user's consent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Share {
+    pub session: String,
+    pub title: Option<String>,
+    /// Unix seconds.
+    pub at: i64,
+    /// The holder was told.
+    #[serde(default)]
+    pub told: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -53,6 +68,7 @@ impl Store {
                     reason: new.reason.clone(),
                     at: now(),
                     released: None,
+                    shared: Vec::new(),
                 };
                 t.insert(claim.id.as_str(), serde_json::to_vec(&claim)?.as_slice())?;
                 claim
@@ -62,8 +78,8 @@ impl Store {
         })
     }
 
-    /// Releasing a released claim changes nothing.
-    pub fn release(&self, id: &str) -> Result<Claim, StoreError> {
+    /// Writes the claim back when `change` returns true.
+    fn update_claim(&self, id: &str, change: impl FnOnce(&mut Claim) -> bool) -> Result<Claim, StoreError> {
         self.with(|db| {
             let tx = db.begin_write()?;
             let claim = {
@@ -71,8 +87,7 @@ impl Store {
                 let row = t.get(id)?.ok_or_else(|| StoreError::UnknownClaim(id.into()))?;
                 let mut claim: Claim = serde_json::from_slice(row.value())?;
                 drop(row);
-                if claim.released.is_none() {
-                    claim.released = Some(now());
+                if change(&mut claim) {
                     t.insert(id, serde_json::to_vec(&claim)?.as_slice())?;
                 }
                 claim
@@ -80,6 +95,37 @@ impl Store {
             tx.commit()?;
             Ok(claim)
         })
+    }
+
+    /// Releasing a released claim changes nothing.
+    pub fn release(&self, id: &str) -> Result<Claim, StoreError> {
+        self.update_claim(id, |c| {
+            let open = c.released.is_none();
+            if open {
+                c.released = Some(now());
+            }
+            open
+        })
+    }
+
+    /// Lets `session` edit in the claim's scope. False when it could already.
+    pub fn share(&self, id: &str, session: &str, title: Option<String>) -> Result<bool, StoreError> {
+        let mut added = false;
+        self.update_claim(id, |c| {
+            added = !c.shared.iter().any(|s| s.session == session);
+            if added {
+                c.shared.push(Share { session: session.into(), title, at: now(), told: false });
+            }
+            added
+        })?;
+        Ok(added)
+    }
+
+    /// The holder was told that `session` shares the claim.
+    pub fn told(&self, id: &str, session: &str) -> Result<(), StoreError> {
+        let share =
+            |c: &mut Claim| c.shared.iter_mut().find(|s| s.session == session && !s.told).map(|s| s.told = true);
+        self.update_claim(id, |c| share(c).is_some()).map(drop)
     }
 
     /// Live claims in ID order; with `all`, released ones and those of ended sessions too.

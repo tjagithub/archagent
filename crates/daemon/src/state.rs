@@ -24,9 +24,11 @@ use crate::outbox::Subscribers;
 use crate::protocol::{Event, Notice, WorktreeState};
 
 mod activity;
+mod asks;
 mod last;
 mod status;
 
+pub(crate) use asks::{Asked, Asks};
 pub(crate) use last::{LastCheck, severe_first};
 
 struct Tracked {
@@ -56,6 +58,8 @@ pub(crate) struct State {
     worktrees: Mutex<BTreeMap<PathBuf, Tracked>>,
     watched: Mutex<BTreeSet<PathBuf>>,
     pub(crate) update: Option<Arc<crate::update::Update>>,
+    /// Edits in other sessions' claims that the user was asked about.
+    pub(crate) asked: Asks,
 }
 
 impl State {
@@ -103,6 +107,7 @@ impl State {
             worktrees: Mutex::new(BTreeMap::new()),
             watched: Mutex::new(BTreeSet::new()),
             update: crate::update::Update::from_env().map(Arc::new),
+            asked: Asks::default(),
         }
     }
 

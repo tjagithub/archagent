@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use archagent_core::inbox::{Mark, Marked};
 use archagent_core::runtime::{Rollup, ViewSettings};
 
-use crate::{EndReason, KEEP_EVENTS, NewSession, NewView, Store, StoreError};
+use crate::{EndReason, KEEP_EVENTS, NewClaim, NewSession, NewView, Store, StoreError};
 
 fn new(parent: Option<&str>, client: Option<&str>) -> NewSession {
     NewSession {
@@ -152,4 +152,19 @@ fn events_count_up_survive_a_reopen_and_keep_the_newest() {
     assert_eq!((kept.len() as u64, kept[0].0), (KEEP_EVENTS, 4));
     s.close();
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_claim_is_shared_once_and_its_holder_told_once() {
+    let s = Store::in_memory().unwrap();
+    let (a, b) = (s.register(&new(None, None)).unwrap().id, s.register(&new(None, None)).unwrap().id);
+    assert!(s.title(&b, "ui-tweaks").unwrap() && !s.title(&b, "ui-tweaks").unwrap());
+    assert_eq!(s.session(&b).unwrap().title.as_deref(), Some("ui-tweaks"));
+    let new = NewClaim { session: a, worktree: PathBuf::from("/repo"), scope: "context:billing".into(), reason: None };
+    let id = s.claim(&new).unwrap().id;
+    assert!(s.share(&id, &b, Some("ui-tweaks".into())).unwrap() && !s.share(&id, &b, None).unwrap());
+    s.told(&id, &b).unwrap();
+    let shared = &s.claims(false).unwrap()[0].shared;
+    assert_eq!((shared.len(), shared[0].title.as_deref(), shared[0].told), (1, Some("ui-tweaks"), true));
+    assert!(s.release(&id).unwrap().released.is_some());
 }

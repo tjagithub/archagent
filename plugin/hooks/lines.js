@@ -50,6 +50,10 @@ function status(places) {
   return places.some((p) => !p.change) ? part('◐ checking') : part('● clean', 'good')
 }
 
+// A session by its title when it has one.
+const who = (s) => (s.title ? '"' + s.title + '"' : 'session ' + s.session)
+const sharers = (c) => (c.shared?.length ? ' + ' + c.shared.map(who).join(', ') : '')
+
 const CARD_PLACES = 4
 const CARD_FINDINGS = 3
 const label = (text) => part(text.padEnd(7))
@@ -76,7 +80,7 @@ export function card(state) {
   ])
   const all = places.reduce((n, p) => n + (p.change?.enforce ?? 0) + (p.change?.warn ?? 0), 0)
   const owner = (c) => (c.session === state.session ? 'yours' : c.session)
-  const claims = state.claims.map((c) => c.scope + ' (' + owner(c) + ')')
+  const claims = state.claims.map((c) => c.scope + ' (' + owner(c) + sharers(c) + ')')
   const rows = [
     ...rules,
     ...shown,
@@ -119,7 +123,7 @@ export function pane(state) {
   ])
   const findings = places.flatMap((p) => open(p, places.length > 1 ? ' in ' + p.name : ''))
   const owner = (c) => (c.session === state.session ? 'yours' : c.session)
-  const claims = state.claims.map((c) => [part(c.scope, 'plain'), part('  ' + owner(c))])
+  const claims = state.claims.map((c) => [part(c.scope, 'plain'), part('  ' + owner(c) + sharers(c))])
   return [
     section('Rules', rules),
     section('Worktrees', worktrees),
@@ -128,8 +132,23 @@ export function pane(state) {
   ]
 }
 
-/** The text for findings that came since the last state, or null. The first check of a worktree is not news. */
+// Sessions the user let into this session's claims since the last state.
+function joined(before, now) {
+  const known = new Set((before?.claims ?? []).flatMap((c) => (c.shared ?? []).map((s) => c.id + ' ' + s.session)))
+  const fresh = now.claims
+    .filter((c) => c.session === now.session)
+    .flatMap((c) => (c.shared ?? []).filter((s) => !known.has(c.id + ' ' + s.session)).map((s) => who(s) + ' edits in ' + c.scope))
+  return before && fresh.length ? 'Shared claim: ' + fresh.join(', ') + '.' : null
+}
+
+/** The text for findings and shared claims that came since the last state, or null. A first check is not news. */
 export function news(before, now) {
+  const shared = joined(before, now)
+  const found = findings(before, now)
+  return found && shared ? found + ' ' + shared : found ?? shared
+}
+
+function findings(before, now) {
   const known = new Map((before?.worktrees ?? []).filter((p) => p.change).map((p) => [p.root, p.change.open]))
   const fresh = now.worktrees.flatMap((p) => {
     const old = known.get(p.root)

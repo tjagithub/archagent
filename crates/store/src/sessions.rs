@@ -20,6 +20,9 @@ pub struct Session {
     /// A stable key from the agent, such as its own session ID.
     pub client: Option<String>,
     pub label: Option<String>,
+    /// The title the agent's user gave the session, such as Claude Code's `/rename`.
+    #[serde(default)]
+    pub title: Option<String>,
     /// `claude`, `codex`, or none when the session was registered by hand.
     pub harness: Option<String>,
     /// The agent process; the session ends when it exits.
@@ -148,6 +151,7 @@ impl Store {
                         worktree,
                         client,
                         label,
+                        title: None,
                         harness,
                         pid,
                         pid_start,
@@ -197,6 +201,14 @@ impl Store {
     /// Records activity of a session.
     pub fn seen(&self, id: &str) -> Result<(), StoreError> {
         self.update(id, |s| s.last_seen = now())
+    }
+
+    /// Keeps the session's title. False when it is the same.
+    pub fn title(&self, id: &str, title: &str) -> Result<bool, StoreError> {
+        if self.session(id)?.title.as_deref() == Some(title) {
+            return Ok(false);
+        }
+        self.update(id, |s| s.title.replace(title.into()).as_deref() != Some(title))
     }
 
     /// Adds a worktree to those the session works in. False when it is one of them already.

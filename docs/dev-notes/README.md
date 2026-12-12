@@ -81,3 +81,4 @@ below. Reference that stays true goes to its own file instead:
 - dev notes split by day (`docs/split-dev-notes`)
 - Markdown rules proposed (`docs/adr-markdown`)
 - Coordination between sessions proposed (`docs/adr-coordination`)
+- Claims between sessions: steps 1 and 2

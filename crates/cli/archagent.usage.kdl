@@ -1,7 +1,7 @@
 // @generated from the clap definitions; UPDATE_USAGE=1 cargo test -p archagent rewrites it
 name archagent
 bin archagent
-version "0.1.0"
+version "0.1.1"
 about "Keeps code on its architecture"
 usage "Usage: archagent [OPTIONS] <COMMAND>"
 flag -C help="Run as if started in this directory" global=#true {
@@ -191,7 +191,7 @@ cmd baseline subcommand_required=#true help="Record findings per commit in git n
     }
 }
 cmd hook subcommand_required=#true help="Answer an agent's hook events: introduce the rules, refuse an edit that breaks one, check the finished change" {
-    cmd claude help="Read a Claude Code hook event from stdin: SessionStart, SubagentStart, PreToolUse or Stop" effect=write
+    cmd claude help="Read a Claude Code hook event from stdin: SessionStart, SubagentStart, UserPromptSubmit, PreToolUse or Stop" effect=write
 }
 cmd usage help="Print the usage spec (usage.jdx.dev) for completions, docs and agents" effect=read
 cmd update subcommand_required=#true help="Update archagent itself, as the daemon does once a day" {

@@ -13,7 +13,7 @@ One file per milestone; each roadmap step gets its own branch (ADR index: `docs/
 | [2e](m2e-claude-code-hooks.md) | Claude Code hooks | done |
 | [3](m3-sessions-and-views.md) | sessions and views | in progress |
 | [4](m4-markdown.md) | Markdown | proposed, ADR 17 |
-| [5](m5-coordination-between-sessions.md) | coordination between sessions | proposed, ADR 18 (first) |
+| [5](m5-coordination-between-sessions.md) | coordination between sessions | in progress, steps 1–2 built |
 
 - [gaps.md](gaps.md): known gaps in what is shipped.
 - [questions.md](questions.md): open questions.

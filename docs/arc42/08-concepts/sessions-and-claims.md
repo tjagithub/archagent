@@ -38,3 +38,23 @@
 - A claim lapses when it is released or its session ends. `claim list --all` still shows it.
 - Limits: overlap is on files that exist, so two globs on a new directory do not conflict.
   Overlap through import edges is not built.
+
+**Claims between sessions (milestone 5, ADR 18, steps 1 and 2):** the hook makes and checks claims.
+
+- A session keeps its Claude Code title (`session_title` on `SessionStart` and `UserPromptSubmit`) and the
+  worktrees it edits in.
+- An edit (`PreToolUse` on `Edit` and `Write`) that no claim of the session, and none shared with it, covers claims
+  the file's context: `context:<name>`, the package directory or `context:/`, with the reason `first edit: <path>`.
+  Ignored files claim nothing. `archagent.toml` is asked about on its own terms.
+- An edit that another session's live claim covers gets `[claims] on_conflict`:
+  - `ask` (the default): a permission prompt that names the claim, its session (ID and title), its reason, its age
+    and its worktree. A run without a user refuses it.
+  - `deny`: refused with the same facts and the way to agree: `ListAgents` finds the other session by its title,
+    `SendMessage` asks it, and the holder can release its claim.
+- An allowed edit shows when the file holds the asked text at the session's next hook event. The claim is then
+  shared with the session (`shared` in `claim list`), so the prompt does not come back, and the session claims
+  nothing there itself. A file with other text drops the question; one still unchanged keeps it.
+- The holder is told once: a line for the agent at its next `UserPromptSubmit` or `PreToolUse`, and a toast on the
+  card, which lists the sharers after the owner.
+- Limits: the asked edits live in the daemon's memory, so a restart forgets them and the next edit asks again. Two
+  sessions whose first edits in one context come at the same moment can both claim it.

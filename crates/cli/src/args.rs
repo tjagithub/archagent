@@ -97,7 +97,7 @@ pub(crate) enum UpdateVerb {
 
 #[derive(Subcommand)]
 pub(crate) enum HookVerb {
-    /// Read a Claude Code hook event from stdin: SessionStart, SubagentStart, PreToolUse or Stop.
+    /// Read a Claude Code hook event from stdin: SessionStart, SubagentStart, UserPromptSubmit, PreToolUse or Stop.
     Claude,
 }
 

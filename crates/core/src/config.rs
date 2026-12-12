@@ -37,6 +37,26 @@ pub struct Config {
     pub delivery: DeliveryConfig,
     #[serde(default)]
     pub check: CheckConfig,
+    #[serde(default)]
+    pub claims: ClaimsConfig,
+}
+
+/// `[claims]`: what happens when an edit falls in another session's claim (ADR 18).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClaimsConfig {
+    #[serde(default)]
+    pub on_conflict: OnConflict,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OnConflict {
+    /// The user decides, in a permission prompt; once allowed, both sessions share the scope.
+    #[default]
+    Ask,
+    /// The edit is refused; the agents agree between them first.
+    Deny,
 }
 
 /// `[check]`: how checks gate.

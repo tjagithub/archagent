@@ -1,6 +1,7 @@
 //! Claim scopes (ADR 7): `layer:<name>`, `context:<name>` or a path glob, resolved to the files they cover.
 
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 use crate::config::Config;
 use crate::contexts::Contexts;
@@ -26,6 +27,28 @@ fn context(name: &str, config: &Config, paths: &[&str]) -> Result<BTreeSet<Strin
         ));
     }
     Ok(found)
+}
+
+/// Another session's claim that covers an edit, and who holds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Holder {
+    pub claim: String,
+    pub scope: String,
+    pub session: String,
+    pub title: Option<String>,
+    pub worktree: PathBuf,
+    /// Unix seconds.
+    pub since: i64,
+    pub reason: Option<String>,
+}
+
+/// A session the user let edit in one of the caller's claims.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Joined {
+    pub claim: String,
+    pub scope: String,
+    pub session: String,
+    pub title: Option<String>,
 }
 
 /// The paths a scope covers.
