@@ -82,3 +82,4 @@ below. Reference that stays true goes to its own file instead:
 - Markdown rules proposed (`docs/adr-markdown`)
 - Coordination between sessions proposed (`docs/adr-coordination`)
 - Claims between sessions: steps 1 and 2
+- User-level setup decided (`docs/adr-user-setup`)
