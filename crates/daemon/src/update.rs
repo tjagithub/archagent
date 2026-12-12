@@ -37,9 +37,9 @@ enum Now {
 }
 
 impl Way {
-    fn want(&self, home: &Path) -> Result<Option<String>, String> {
+    fn want(&self, home: &Path, now: bool) -> Result<Option<String>, String> {
         match self {
-            Way::Release(r) => r.want(home),
+            Way::Release(r) => r.want(home, now),
             Way::Source(s) => s.want(),
         }
     }
@@ -100,7 +100,7 @@ impl Update {
 
     /// Asks what is wanted, then fetches it unless the binary or a failed try already has it.
     fn run(&self, before: Now, changed: &dyn Fn()) -> Now {
-        let want = match self.way.want(&self.home) {
+        let want = match self.way.want(&self.home, false) {
             Ok(Some(want)) => want,
             Ok(None) if matches!(before, Now::Failed(..)) => return before,
             Ok(None) => return Now::Idle,
@@ -117,16 +117,19 @@ impl Update {
         }
         *lock(&self.now) = Now::Building(name.clone());
         changed();
+        self.install(&want).map_or_else(|why| Now::Failed(name, why), |()| Now::Idle)
+    }
+
+    /// Fetches `want` and swaps it in, one process at a time.
+    fn install(&self, want: &str) -> Result<(), String> {
         // Daemons of other repositories share the home; the second finds the work done.
         let held = crate::open_lock(&self.home.join("update.lock")).and_then(|f| f.lock().map(|()| f));
-        if let Err(e) = held {
-            return Now::Failed(name, e.to_string());
+        let _held = held.map_err(|e| e.to_string())?;
+        if self.has(want) {
+            return Ok(());
         }
-        if self.has(&want) {
-            return Now::Idle;
-        }
-        let done = self.way.fetch(&self.home, &want).and_then(|(bin, from)| self.swap(&bin, &from));
-        done.map_or_else(|why| Now::Failed(name, why), |()| Now::Idle)
+        let (bin, from) = self.way.fetch(&self.home, want)?;
+        self.swap(&bin, &from)
     }
 
     /// Renames the new binary over the old one, which the running daemon keeps open.
@@ -138,6 +141,25 @@ impl Update {
         fs::rename(&next, &bin).map_err(io)?;
         fs::write(self.key(), from).map_err(io)
     }
+}
+
+/// What `archagent update check` found: where the binary came from, and what it installed.
+#[derive(serde::Serialize)]
+pub struct Checked {
+    pub from: Option<String>,
+    pub installed: Option<String>,
+}
+
+/// Checks now, past the daily limit, and installs what is newer. Err for a binary the launcher does not run.
+pub fn check_now() -> Result<Checked, String> {
+    let no = "only the binary that plugin/bin/archagent runs updates itself; run this through it";
+    let update = Update::from_env().ok_or(no)?;
+    let from = fs::read_to_string(update.key()).ok().map(|k| k.trim().to_owned());
+    let installed = match update.way.want(&update.home, true)? {
+        Some(want) if !update.has(&want) => update.install(&want).map(|()| Some(want))?,
+        _ => None,
+    };
+    Ok(Checked { from, installed })
 }
 
 /// Checks in the background unless a check runs; calls `changed` as the note changes.

@@ -194,3 +194,6 @@ cmd hook subcommand_required=#true help="Answer an agent's hook events: introduc
     cmd claude help="Read a Claude Code hook event from stdin: SessionStart, SubagentStart, PreToolUse or Stop" effect=write
 }
 cmd usage help="Print the usage spec (usage.jdx.dev) for completions, docs and agents" effect=read
+cmd update subcommand_required=#true help="Update archagent itself, as the daemon does once a day" {
+    cmd check help="Look for a newer release (or branch head, with ARCHAGENT_SOURCE) now and install it. Daemons switch at their next call" effect=write
+}

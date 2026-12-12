@@ -168,6 +168,11 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Noun::Hook { verb: HookVerb::Claude } => Ok(hook::claude(no_daemon)),
+        Noun::Update { verb: UpdateVerb::Check } => {
+            let checked = archagent_daemon::check_now().map_err(|e| anyhow!(e))?;
+            print(json, &checked, render::checked)?;
+            Ok(ExitCode::SUCCESS)
+        }
         noun if no_daemon => {
             let name = match noun {
                 Noun::Daemon { .. } => "daemon",

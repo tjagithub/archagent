@@ -14,7 +14,7 @@ fn effect(path: &str) -> Option<Effect> {
         | "usage" => Effect::Read,
         "daemon start" | "daemon stop" | "session register" | "session end" | "baseline record" | "baseline push"
         | "baseline fetch" | "view open" | "view close" | "findings next" | "findings ack" | "findings defer"
-        | "claim acquire" | "claim release" | "hook claude" => Effect::Write,
+        | "claim acquire" | "claim release" | "hook claude" | "update check" => Effect::Write,
         _ => return None,
     })
 }

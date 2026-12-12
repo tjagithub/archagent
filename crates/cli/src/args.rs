@@ -81,6 +81,18 @@ pub(crate) enum Noun {
     },
     /// Print the usage spec (usage.jdx.dev) for completions, docs and agents.
     Usage,
+    /// Update archagent itself, as the daemon does once a day.
+    Update {
+        #[command(subcommand)]
+        verb: UpdateVerb,
+    },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum UpdateVerb {
+    /// Look for a newer release (or branch head, with ARCHAGENT_SOURCE) now and install it. Daemons switch at their
+    /// next call.
+    Check,
 }
 
 #[derive(Subcommand)]

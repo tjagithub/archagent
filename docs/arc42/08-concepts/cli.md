@@ -115,7 +115,8 @@ day (the mtime of `$ARCHAGENT_HOME/checked`), or the branch head (`git ls-remote
 daemon downloads and checks it, or fetches and builds it, renames the new binary into place and writes the key. A lock
 file lets one daemon update at a time. The card shows `◐ updating archagent to <tag>`, or the failure. The next client
 has another build ID and replaces the daemon. A failed tag or commit is not tried again by that daemon. Other binaries
-(`cargo run`, tests, an install) never update themselves.
+(`cargo run`, tests, an install) never update themselves. `archagent update check` does the same at once, past the
+daily limit, and says what it installed.
 
 A `v*` tag runs `.github/workflows/release.yml`: it builds `aarch64-apple-darwin` and `x86_64-unknown-linux-gnu` and
 attaches `archagent-<target>.tar.gz` with its `.sha256` to the release. The checksum catches a broken download, not a

@@ -7,6 +7,14 @@ use archagent_engine::{ModuleInfo, Recorded, ViewRow};
 pub use archagent_hook::text::check;
 use archagent_hook::text::finding;
 
+pub fn checked(c: &archagent_daemon::Checked) -> String {
+    let from = c.from.as_deref().unwrap_or("an unknown source");
+    match &c.installed {
+        Some(to) => format!("archagent: updated from {from} to {to}; each daemon switches at its next call\n"),
+        None => format!("archagent is up to date ({from})\n"),
+    }
+}
+
 pub fn modules(modules: &[ModuleInfo]) -> String {
     let mut out = String::new();
     for m in modules {

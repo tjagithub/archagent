@@ -616,6 +616,12 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - Not tested: the workflow itself (no tag pushed yet) and the Linux target.
 - Leftover gap: no automated test covers `update.rs`.
 
+## 2026-12-12: `archagent update check` (`feat/update-command`)
+
+- A release takes up to a day to reach the daemons, so `update check` asks now and installs in the CLI process,
+  under the same `update.lock`. Running daemons switch at their next call (build ID). A binary the launcher does not
+  run refuses with exit 2. Smoke with the stub `gh`: "up to date (v0.1.0)", then v0.1.0 → v0.1.2 with a fresh mark.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to

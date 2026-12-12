@@ -35,6 +35,7 @@ use std::time::UNIX_EPOCH;
 pub use client::{Client, ClientError};
 pub use options::Options;
 pub use server::{DaemonError, serve};
+pub use update::{Checked, check_now};
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)

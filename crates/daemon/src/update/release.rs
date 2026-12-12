@@ -12,12 +12,12 @@ pub(crate) struct Release {
 }
 
 impl Release {
-    /// The latest release's tag, asked at most once a day. None when there is no release yet, it is the version
-    /// that runs, or the last answer is younger than a day.
-    pub(crate) fn want(&self, home: &Path) -> Result<Option<String>, String> {
+    /// The latest release's tag, asked at most once a day unless `now`. None when there is no release yet, it is the
+    /// version that runs, or the last answer is younger than a day.
+    pub(crate) fn want(&self, home: &Path, now: bool) -> Result<Option<String>, String> {
         let mark = home.join("checked");
         let age = fs::metadata(&mark).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
-        if age.is_some_and(|age| age < DAY) {
+        if !now && age.is_some_and(|age| age < DAY) {
             return Ok(None);
         }
         let view = ["release", "view", "--repo", &self.repo, "--json", "tagName", "--jq", ".tagName"];
