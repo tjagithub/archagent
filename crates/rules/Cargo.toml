@@ -14,3 +14,4 @@ serde = { version = "1.0.229", features = ["derive"] }
 [dev-dependencies]
 archagent-lang-rust = { version = "0.1.0", path = "../lang-rust" }
 archagent-lang-ts = { version = "0.1.0", path = "../lang-ts" }
+proptest = "1.12.0"
