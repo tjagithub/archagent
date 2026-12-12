@@ -19,12 +19,14 @@ and it inherits settings from its parent. Views replace separate path-scope and 
 repo (global, from committed config)
 ├─ [[view]] legacy/**      levels lowered, observe only
 ├─ [[view]] src/domain/**  levels raised
+├─ docs/archagent.toml     a folder file: levels, layers and contexts for docs/** (ADR 19)
 └─ worktree feat-invoice   base = merge-base with main
    └─ session 7            extent = change
       └─ subagent 7.2      paths = src/billing/**
 ```
 
-- **Static views** come from `[[view]]` blocks in committed config. They set levels by path.
+- **Static views** come from `[[view]]` blocks in committed config. They set levels by path. A folder's
+  `archagent.toml` is a static view rooted at that folder; it can also hold layers and contexts for its subtree.
 - **Runtime views** open with a session or task (`view open`) and close when it ends.
 - Settings merge from the root to the innermost view. The innermost view wins.
 - A runtime view can raise a level. Only a static view in committed config can lower one.
