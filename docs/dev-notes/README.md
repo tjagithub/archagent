@@ -1,0 +1,81 @@
+# Development notes
+
+A log of what was built and learned, one file per day. Decisions go to `docs/adr/README.md`; gaps go to
+`docs/roadmap.md`.
+
+Add an entry to today's file (`YYYY-MM-DD.md`, `## <what>` with the branch) per milestone or surprise, and its title
+below. Reference that stays true goes to its own file instead:
+
+- [gotchas.md](gotchas.md): tooling gotchas (jouet, git, the REPL)
+- [profiling.md](profiling.md): profiling with hotpath, and the first timings
+
+## [2026-12-08](2026-12-08.md)
+
+- milestone 1, in-process engine (`feat/first-slice`, ae90972)
+- milestone 2, daemon (`feat/daemon`, 2612c83)
+- load review of the milestone 2 daemon
+- a load test crashed the host
+- running limit from headroom
+- archunit for our own architecture
+- milestone 3, sessions
+- what pueue's daemon teaches
+- what jouet already does (Rust, 0.0.5, source in the cargo registry)
+- other jdx tools worth borrowing from
+- milestone 3, agent identity and liveness
+- Rust adapter, and archagent checks itself
+- cycle rule
+- machine-wide permits
+
+## [2026-12-09](2026-12-09.md)
+
+- baselines in git notes, and accepts
+- usage spec
+- self-check clean
+- runtime views
+- findings next, ack, defer
+- claims on layers and globs
+- field test on zod (monorepo, three worktrees)
+- snapshots without text, one parse arena per thread
+- daemon memory after checks
+- lean check JSON
+- workspace package imports
+- stable cycle keys
+- less shadowing noise
+- milestone 3 step 4, event log
+- milestone 3 step 5, notification names
+- milestone 3 step 6, gix
+
+## [2026-12-10](2026-12-10.md)
+
+- tsconfig paths, baseUrl and `#` imports
+- profile with hotpath
+- homonyms, one name with two meanings
+- claims on contexts
+- checks name claimed files
+- trial on psx-music
+- dynamic, worker and JSON imports
+- findings follow moved files
+- conflicting-truth compares fixed values
+- missing files and cross-package paths
+- does a hooked agent listen?
+- `hook claude` (`feat/claude-hook`)
+
+## [2026-12-11](2026-12-11.md)
+
+- changed rules cannot hide a finding (`feat/agreed-rules`)
+- work on the base branch is checked too (`feat/session-base`)
+- the hook is set up in psx-music
+- the daemon waits for events, no sleep loops (`feat/event-driven-daemon`)
+- the hook tells the user what it does (`feat/hook-feedback`)
+- live state in Claude Code (`feat/state-mod`)
+- the state as a card (`feat/state-card`)
+- the hook as a thin adapter (`feat/thin-hook`)
+- bootstrap and self-update (`feat/self-update`)
+
+## [2026-12-12](2026-12-12.md)
+
+- releases (`feat/releases`)
+- `archagent update check` (`feat/update-command`)
+- version in the card (`feat/card-version`)
+- mise tasks (`feat/mise-tasks`)
+- dev notes split by day (`docs/split-dev-notes`)

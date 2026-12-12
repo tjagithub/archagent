@@ -5,7 +5,7 @@ Design: `docs/arc42/`, decisions: `docs/adr/README.md`, plan and gaps: `docs/roa
 
 ## Notes
 
-Keep `docs/dev-notes.md` current as you work: add a dated entry per milestone or surprise
+Keep `docs/dev-notes/` current as you work: add an entry to the day's file (`YYYY-MM-DD.md`) per milestone or surprise, and its title to `docs/dev-notes/README.md`
 (what was done, what was learned, doc/code mismatches). Record design decisions in the decision log, not there.
 
 ## Commands
@@ -15,7 +15,7 @@ Keep `docs/dev-notes.md` current as you work: add a dated entry per milestone or
 - Format: `cargo fmt --manifest-path Cargo.toml --all` (`rustfmt.toml`: 120 columns, `use_small_heuristics = "Max"`)
 - Self-check: `target/debug/archagent -C . --no-daemon check run` (rules in `archagent.toml`; exit 1 on an enforced finding).
 - Mod (`plugin/`): `claude plugin validate plugin`; `claude plugin test` with `plugin/` as the working directory.
-- Profile: build with `--release --features hotpath`; environment and reading notes in `docs/dev-notes.md` (hotpath).
+- Profile: build with `--release --features hotpath`; environment and reading notes in `docs/dev-notes/profiling.md`.
 - Release: `mise run release X.Y.Z` (`mise-tasks/release`): checks main is clean and not behind, runs `mise run ci`,
   bumps `Cargo.toml`, `Cargo.lock` and `plugin.json`, commits, tags and pushes; `.github/workflows/release.yml` publishes.
   Ask before running it (it pushes; CI minutes). `mise tasks` lists the others (`ci`, `update`).
