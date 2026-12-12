@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+#MISE description="Bump the version, commit, tag and push; the release workflow publishes it"
+#USAGE arg "<version>" help="The new version, as X.Y.Z"
+set -euo pipefail
+
+die() {
+  echo "release: $*" >&2
+  exit 1
+}
+
+version=${usage_version:?pass the version}
+version=${version#v}
+tag=v$version
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "$version is not X.Y.Z"
+current=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "archagent") | .version')
+newest=$(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -n 1)
+[[ $version != "$current" && $newest == "$version" ]] || die "$version is not newer than $current"
+
+# Cheap checks first, so a refusal does not wait for the build.
+[[ $(git branch --show-current) == main ]] || die "not on main"
+[[ -z $(git status --porcelain) ]] || die "the working tree has changes"
+git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "$tag exists"
+git fetch -q origin main
+git merge-base --is-ancestor origin/main HEAD || die "main is behind origin/main: pull first"
+
+mise run ci
+
+sed -i.bak "s/^version = \"$current\"$/version = \"$version\"/" Cargo.toml && rm Cargo.toml.bak
+manifest=plugin/.claude-plugin/plugin.json
+jq --arg v "$version" '.version = $v' "$manifest" >"$manifest.new" && mv "$manifest.new" "$manifest"
+cargo update -q --workspace
+now=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "archagent") | .version')
+[[ $now == "$version" ]] || die "Cargo.toml still says $now"
+
+git add Cargo.toml Cargo.lock "$manifest"
+git commit -q -m "release: $tag"
+git tag -a "$tag" -m "archagent $version"
+git push -q origin main
+git push -q origin "$tag"
+echo "pushed $tag: the release workflow builds it (gh run list --workflow release.yml)"
+echo "once it is out, mise run update installs it here"

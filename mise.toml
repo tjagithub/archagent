@@ -1,0 +1,30 @@
+# Tasks for working on archagent: `mise tasks` lists them. `mise run release X.Y.Z` ships a version.
+
+[tasks.test]
+description = "Run the workspace tests"
+run = "cargo test --workspace"
+
+[tasks.lint]
+description = "Clippy, warnings as errors"
+run = "cargo clippy --workspace --all-targets -- -D warnings"
+
+[tasks.fmt]
+description = "Format the workspace"
+run = "cargo fmt --all"
+
+[tasks.check]
+description = "archagent checks its own architecture (archagent.toml)"
+run = "cargo run -q -p archagent -- --no-daemon check run"
+
+[tasks.plugin]
+description = "Validate and test the plugin"
+dir = "{{config_root}}/plugin"
+run = ["claude plugin validate .", "claude plugin test"]
+
+[tasks.ci]
+description = "Everything a release needs to pass"
+depends = ["test", "lint", "check", "plugin"]
+
+[tasks.update]
+description = "Install the newest archagent release now, past the daily check"
+run = "plugin/bin/archagent update check"

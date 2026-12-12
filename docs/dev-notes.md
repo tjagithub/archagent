@@ -629,6 +629,12 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - `session.state` now carries the daemon's `version`; the card header and the pane title read `archagent v0.1.0`.
   The plugin loads from the checkout but the binary comes from a release, so the version shows only from the next one.
 
+## 2026-12-12: mise tasks (`feat/mise-tasks`)
+
+- `mise.toml` holds `test`, `lint`, `fmt`, `check`, `plugin`, `ci` and `update`; `mise-tasks/release X.Y.Z` bumps,
+  commits, tags and pushes after `ci`. Its cheap checks (version, branch, clean tree, tag, origin) run before the build.
+- mise needs `mise trust` once per checkout; jouet refuses `trust` for agents, so the user runs it.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
