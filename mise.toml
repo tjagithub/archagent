@@ -31,3 +31,4 @@ run = "plugin/bin/archagent update check"
 
 [tools]
 cargo-nextest = "0.9.152"
+"github:taiki-e/cargo-llvm-cov" = "0.9.4"

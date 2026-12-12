@@ -1,0 +1,51 @@
+#!/usr/bin/env bun
+//MISE description="Line, branch and condition coverage (llvm-cov, nextest); gaps per crate in target/coverage/gaps/"
+// mise run coverage [package...]. rustc dropped MC/DC; condition coverage (each && / || operand both ways) is the nearest.
+import { $ } from "bun";
+
+type Count = { count: number; covered: number };
+type Summary = Record<"lines" | "branches" | "regions" | "functions", Count>;
+type File = { filename: string; segments: number[][]; branches?: number[][]; summary: Summary };
+
+const root = (await $`git -C ${import.meta.dir} rev-parse --show-toplevel`.text()).trim();
+const out = process.env.COVERAGE_OUT ?? `${root}/target/coverage`;
+const packages = Bun.argv.slice(2);
+const llvm = process.env.LLVM_COV ? "" : (await $`brew --prefix llvm`.text()).trim();
+const env = {
+  ...process.env,
+  RUSTC_BOOTSTRAP: "1",
+  RUSTFLAGS: `${process.env.RUSTFLAGS ?? ""} -Zcoverage-options=condition`.trim(),
+  LLVM_COV: process.env.LLVM_COV ?? `${llvm}/bin/llvm-cov`,
+  LLVM_PROFDATA: process.env.LLVM_PROFDATA ?? `${llvm}/bin/llvm-profdata`,
+};
+
+const selection = packages.length ? packages.flatMap((p) => ["-p", p]) : ["--workspace"];
+const json = `${out}/coverage.json`;
+await $`mkdir -p ${out}/gaps`;
+await $`cargo llvm-cov nextest --manifest-path ${root}/Cargo.toml ${selection} --branch --json --output-path ${json}`.env(env);
+
+const meta = await $`cargo metadata --manifest-path ${root}/Cargo.toml --no-deps --format-version 1`.json();
+const dirs: string[] = meta.packages
+  .filter((p: { name: string }) => !packages.length || packages.includes(p.name))
+  .map((p: { manifest_path: string }) => p.manifest_path.replace(/\/Cargo\.toml$/, ""));
+const isTest = (path: string) => /\/tests(\.rs|\/)/.test(path);
+const files: File[] = (await Bun.file(json).json()).data[0].files;
+
+const pct = ({ count, covered }: Count) => (count ? `${((100 * covered) / count).toFixed(1)}% (${count - covered} missed)` : "n/a");
+for (const dir of dirs) {
+  const name = dir.split("/").pop()!;
+  const own = files.filter((f) => f.filename.startsWith(`${dir}/src/`) && !isTest(f.filename));
+  const total = (k: keyof Summary) =>
+    own.reduce((a, f) => ({ count: a.count + f.summary[k].count, covered: a.covered + f.summary[k].covered }), { count: 0, covered: 0 });
+  const gaps = new Set<string>();
+  for (const f of own) {
+    const rel = f.filename.slice(root.length + 1).replace(/^.*?crates\//, "crates/");
+    for (const [line, col, count, hasCount, entry, gap] of f.segments)
+      if (hasCount && entry && !gap && count === 0) gaps.add(`${rel}:${line}:${col} never runs`);
+    for (const [line, col, , , yes, no] of f.branches ?? [])
+      if (yes + no > 0 && (yes === 0 || no === 0)) gaps.add(`${rel}:${line}:${col} condition never ${yes === 0 ? "true" : "false"}`);
+  }
+  await Bun.write(`${out}/gaps/${name}.txt`, [...gaps].join("\n") + (gaps.size ? "\n" : ""));
+  console.log(`${name.padEnd(10)} lines ${pct(total("lines")).padEnd(20)} branches ${pct(total("branches")).padEnd(20)} gaps ${gaps.size}`);
+}
+console.log(`gaps: ${out}/gaps/<crate>.txt`);
