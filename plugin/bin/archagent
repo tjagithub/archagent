@@ -1,20 +1,61 @@
 #!/bin/sh
-# Runs archagent from its home, built once from a branch of its source; the daemon rebuilds it when the branch moves.
+# Runs archagent from its home: the latest release, or a build of a branch when ARCHAGENT_SOURCE is set.
+# The daemon keeps it current the same way.
 set -eu
 plugin=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 : "${ARCHAGENT_HOME:=${XDG_DATA_HOME:-$HOME/.local/share}/archagent}"
-: "${ARCHAGENT_SOURCE:=$(dirname -- "$plugin")}"
+: "${ARCHAGENT_REPO:=tjagithub/archagent}"
 : "${ARCHAGENT_BRANCH:=main}"
-export ARCHAGENT_HOME ARCHAGENT_SOURCE ARCHAGENT_BRANCH
+export ARCHAGENT_HOME ARCHAGENT_REPO ARCHAGENT_BRANCH
 bin=$ARCHAGENT_HOME/bin/archagent
-if [ ! -x "$bin" ]; then
-  mkdir -p "$ARCHAGENT_HOME/bin"
-  log=$ARCHAGENT_HOME/build.log
-  # A clone of the branch, not the checkout: work in progress there never reaches other projects.
+log=$ARCHAGENT_HOME/build.log
+
+target() {
+  case "$(uname -s)-$(uname -m)" in
+    Darwin-arm64) echo aarch64-apple-darwin ;;
+    Darwin-x86_64) echo x86_64-apple-darwin ;;
+    Linux-x86_64) echo x86_64-unknown-linux-gnu ;;
+    Linux-aarch64 | Linux-arm64) echo aarch64-unknown-linux-gnu ;;
+    *) return 1 ;;
+  esac
+}
+
+sums() {
+  if command -v shasum >/dev/null; then
+    (cd "$1" && shasum -a 256 -c "$2" >/dev/null)
+  else
+    (cd "$1" && sha256sum -c "$2" >/dev/null)
+  fi
+}
+
+# The latest release for this machine, through gh, as the repository is private.
+download() {
+  triple=$(target) || return 1
+  command -v gh >/dev/null || return 1
+  dir=$ARCHAGENT_HOME/download.$$
+  rm -rf "$dir"
+  mkdir -p "$dir"
+  if tag=$(gh release view --repo "$ARCHAGENT_REPO" --json tagName --jq .tagName 2>/dev/null) &&
+    gh release download "$tag" --repo "$ARCHAGENT_REPO" --pattern "archagent-$triple.tar.gz*" --dir "$dir" 2>/dev/null &&
+    sums "$dir" "archagent-$triple.tar.gz.sha256" &&
+    tar -xzf "$dir/archagent-$triple.tar.gz" -C "$dir" &&
+    "$dir/archagent" --version | grep -q " ${tag#v}$"; then
+    echo "$tag" >"$bin.from"
+    cp "$dir/archagent" "$bin.$$"
+    mv -f "$bin.$$" "$bin"
+    rm -rf "$dir"
+    return 0
+  fi
+  rm -rf "$dir"
+  return 1
+}
+
+# A clone of the branch, not the checkout: work in progress there never reaches other projects.
+build() {
   work=$ARCHAGENT_HOME/src
   mkdir "$work" 2>/dev/null || work=$ARCHAGENT_HOME/src.$$
-  echo "archagent: building once from $ARCHAGENT_BRANCH of $ARCHAGENT_SOURCE; the log is $log" >&2
-  if ! { git clone -q --no-checkout "$ARCHAGENT_SOURCE" "$work" &&
+  echo "archagent: building once from $ARCHAGENT_BRANCH of $1; the log is $log" >&2
+  if ! { git clone -q --no-checkout "$1" "$work" &&
     git -C "$work" checkout -q --detach "origin/$ARCHAGENT_BRANCH" &&
     cargo build --release --quiet -p archagent --manifest-path "$work/Cargo.toml" \
       --target-dir "$ARCHAGENT_HOME/target"; } >"$log.$$" 2>&1; then
@@ -25,9 +66,23 @@ if [ ! -x "$bin" ]; then
     exit 1
   fi
   mv -f "$log.$$" "$log"
-  git -C "$work" rev-parse HEAD >"$bin.commit"
+  git -C "$work" rev-parse HEAD >"$bin.from"
   cp "$ARCHAGENT_HOME/target/release/archagent" "$bin.$$"
   mv -f "$bin.$$" "$bin"
   [ "$work" = "$ARCHAGENT_HOME/src" ] || rm -rf "$work"
+}
+
+if [ ! -x "$bin" ]; then
+  mkdir -p "$ARCHAGENT_HOME/bin"
+  if [ -n "${ARCHAGENT_SOURCE:-}" ]; then
+    build "$ARCHAGENT_SOURCE"
+  elif ! download; then
+    # Not exported: the daemon goes on looking for a release and takes the first one.
+    echo "archagent: no release of $ARCHAGENT_REPO for this machine (gh needs a login)" >&2
+    build "$(dirname -- "$plugin")"
+  fi
+fi
+if [ -n "${ARCHAGENT_SOURCE:-}" ]; then
+  export ARCHAGENT_SOURCE
 fi
 exec "$bin" "$@"

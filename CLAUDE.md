@@ -16,6 +16,8 @@ Keep `docs/dev-notes.md` current as you work: add a dated entry per milestone or
 - Self-check: `target/debug/archagent -C . --no-daemon check run` (rules in `archagent.toml`; exit 1 on an enforced finding).
 - Mod (`plugin/`): `claude plugin validate plugin`; `claude plugin test` with `plugin/` as the working directory.
 - Profile: build with `--release --features hotpath`; environment and reading notes in `docs/dev-notes.md` (hotpath).
+- Release: bump `version` in `[workspace.package]` of `Cargo.toml`, commit, push `main`, then push a tag `vX.Y.Z`;
+  `.github/workflows/release.yml` builds and publishes it. Ask before pushing a tag (CI minutes).
 - Binary: `target/debug/archagent`. Smoke tests use a `mktemp -d` git repo; stop any daemon they start (`archagent -C <dir> daemon stop`).
 
 ## Conventions

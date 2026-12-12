@@ -100,18 +100,27 @@ no memory of what a session was sent.
 ### Bootstrap and self-update
 
 Nothing is installed by hand. `plugin/bin/archagent` runs `$ARCHAGENT_HOME/bin/archagent` (default
-`~/.local/share/archagent`). The first time, it clones `$ARCHAGENT_SOURCE` (default: the checkout that holds the
-plugin; a path or a git URL) into `$ARCHAGENT_HOME/src` and builds the branch `$ARCHAGENT_BRANCH` (default `main`)
-there with `cargo build --release`, with the log in `build.log`. What the source has checked out, other branches and
-uncommitted edits never reach the binary. A plugin copied to the plugin cache has no checkout around it, so it needs
-`ARCHAGENT_SOURCE`.
+`~/.local/share/archagent`). The first time, it downloads the latest GitHub release of `$ARCHAGENT_REPO` (default
+`tjagithub/archagent`) with `gh`, as the repository is private. It checks the archive against its `.sha256` file and
+that the binary reports the tag's version. Without `gh` or a release, it builds `main` of the checkout that holds the
+plugin instead.
 
-A daemon that runs that binary compares the branch (`git ls-remote`) with `bin/archagent.commit` when it starts and
-when a session registers, in the background. When they differ it fetches the branch into its clone, builds, renames the
-new binary into place and writes the key. A lock file lets one daemon build at a time.
-The card shows `◐ updating archagent to <sha>`, or the failure and the log. The next client has another build ID and
-replaces the daemon. A failed commit is not built again by that daemon. Other binaries (`cargo run`, tests, an
-install) never update themselves.
+With `ARCHAGENT_SOURCE` set (a path or a git URL), it builds the branch `$ARCHAGENT_BRANCH` (default `main`) of that
+source in a clone of its own, `$ARCHAGENT_HOME/src`, with `cargo build --release` and the log in `build.log`. What the
+source has checked out, other branches and uncommitted edits never reach the binary.
+
+`bin/archagent.from` holds where the binary came from: a release tag or a commit. A daemon that runs that binary looks
+for something newer when it starts and when a session registers, in the background: the latest release at most once a
+day (the mtime of `$ARCHAGENT_HOME/checked`), or the branch head (`git ls-remote`) each time. When it differs, the
+daemon downloads and checks it, or fetches and builds it, renames the new binary into place and writes the key. A lock
+file lets one daemon update at a time. The card shows `◐ updating archagent to <tag>`, or the failure. The next client
+has another build ID and replaces the daemon. A failed tag or commit is not tried again by that daemon. Other binaries
+(`cargo run`, tests, an install) never update themselves.
+
+A `v*` tag runs `.github/workflows/release.yml`: it builds `aarch64-apple-darwin` and `x86_64-unknown-linux-gnu` and
+attaches `archagent-<target>.tar.gz` with its `.sha256` to the release. The checksum catches a broken download, not a
+forged one. Artifact attestations (`gh attestation verify`) need a public repository or GitHub Enterprise Cloud, so they
+wait until the repository is public.
 
 The hook does nothing outside a git repository or without an `archagent.toml`. Its own errors exit 1, never 2, so they
 do not block the agent. Edits made through the shell skip `PreToolUse`; `Stop` finds them, but only in a worktree it

@@ -601,6 +601,21 @@ zod at 9758cb6: 518 TS files, 9 packages; v4 `core`, `classic`, `mini`, `locales
 - `CLAUDE_PLUGIN_DATA` is not used: the mod spawn and the Bash `PATH` do not get it, so every entry would not agree.
 - Not tested in CI: a real update needs a release build. No automated test covers `update.rs`.
 
+## 2026-12-12: releases (`feat/releases`)
+
+- Pushed `main` to the private repository `tjagithub/archagent`. Release mode is now the default: the launcher and the
+  daemon (`update/release.rs`) follow the latest release with `gh`; `ARCHAGENT_SOURCE` keeps the branch build
+  (`update/source.rs`). The key file is now `bin/archagent.from` (a tag or a commit).
+- Daily check through the mtime of `$ARCHAGENT_HOME/checked`; a `.sha256` per archive; the new binary must report the
+  tag's version before the swap. Attestations need a public repository or Enterprise Cloud.
+- Smoke with a stub `gh` on `PATH`: bootstrap from `v0.1.0`; a `v0.1.1` with a bad checksum showed the failure on
+  the card and was not swapped; `v0.1.2` was swapped; a fresh `checked` mark made no `gh release view` call.
+- Surprise: the `sha256sum` fallback ran after any `shasum` failure, so a checksum mismatch showed the error of a
+  program that is not on macOS. It now falls back only when `shasum` is missing. `cmd::run` no longer repeats the
+  program name when its stderr already starts with it.
+- Not tested: the workflow itself (no tag pushed yet) and the Linux target.
+- Leftover gap: no automated test covers `update.rs`.
+
 ## Tooling gotchas
 
 - jouet hooks deny `git add .` and `git add -A` (name the paths), `git stash`, and piping build output to
