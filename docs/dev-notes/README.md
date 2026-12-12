@@ -79,3 +79,4 @@ below. Reference that stays true goes to its own file instead:
 - version in the card (`feat/card-version`)
 - mise tasks (`feat/mise-tasks`)
 - dev notes split by day (`docs/split-dev-notes`)
+- Markdown rules proposed (`docs/adr-markdown`)
