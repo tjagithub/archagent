@@ -25,6 +25,7 @@ const START = { surface: 'terminal', isInteractive: true, cwd: '/work' } as cons
 function world(on: any) {
   const spawned: any[] = []
   const toasts: string[] = []
+  const opened: string[] = []
   let id = 's1'
   on('session.start', () => ({ cwd: '/work' }))
   on('classic.SessionStart', () => ({}))
@@ -32,7 +33,10 @@ function world(on: any) {
   on('session.id', () => ({ value: id }))
   on('session.surfaces', () => ({ value: ['terminal'] }))
   on('prompt.submit', ($: any, e: any) => ({ text: e.text }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.open', ($: any, e: any) => {
+    opened.push(e.id)
+    return { value: { isPlaced: true } }
+  })
   on('ui.render', () => ({ type: 'Box', props: {}, children: [] }))
   on('ui.toast', ($: any, e: any) => {
     toasts.push(e.text)
@@ -53,7 +57,7 @@ function world(on: any) {
       yield { stream: 'stdout', text }
     }
   })
-  return { spawned, toasts, become: (next: string) => (id = next) }
+  return { spawned, toasts, opened, become: (next: string) => (id = next) }
 }
 
 // Lets the mod's own loop read what a child wrote.
@@ -155,4 +159,19 @@ test('a run without a person starts nothing', async ($, on) => {
   await $.session.start({ ...START, surface: null, isInteractive: false })
   await settle()
   expect(spawned.length).toBe(0)
+})
+
+test('/archagent brings a hidden card back, then opens the pane', async ($, on) => {
+  const { spawned, opened } = world(on)
+  await $.session.start(START)
+  await settle()
+  spawned[0].say(line(overview([place(MAIN, change(0))])))
+  await settle()
+  const ui = await $.ui.mount(BAND)
+  await ui.press({ key: 'hide' })
+  await $.command.run({ command: 'archagent', args: '' })
+  expect(Boolean(await ui.find({ key: 'hide' }))).toBe(true)
+  expect(opened).toEqual([])
+  await $.command.run({ command: 'archagent', args: '' })
+  expect(opened).toEqual(['archagent'])
 })

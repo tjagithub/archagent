@@ -127,7 +127,12 @@ export function register(on) {
     return next(e)
   })
 
+  // A hidden card comes back first; the pane is for when the card already shows.
   on('command.run', { command: 'archagent' }, async ($) => {
+    if (hidden && card(state)) {
+      toggle($)
+      return {}
+    }
     await $.ui.open({ id: PANE, title: title(state), focus: true, closeOnEscape: true })
     return {}
   })
