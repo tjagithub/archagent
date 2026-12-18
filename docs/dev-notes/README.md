@@ -85,3 +85,7 @@ below. Reference that stays true goes to its own file instead:
 - User-level setup decided (`docs/adr-user-setup`)
 - Symbol claims: step 3
 - Tests for every crate (`test/crate-coverage`)
+
+## [2026-12-18](2026-12-18.md)
+
+- what the stopped coverage agents did (`test/crate-coverage`)

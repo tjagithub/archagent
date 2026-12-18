@@ -39,3 +39,7 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
 - cccc-es parses each TS file a second time in its own arena; it needs an entry point that takes a parsed program.
 - Recursive watches are cheap with FSEvents. With inotify they cost one watch per directory, including ignored ones.
 - Staged changes and new commits do not trigger a recheck; only worktree files do.
+- Levels such as `tests` match paths only, so a `#[cfg(test)] mod tests` inside a source file gets the rules of
+  production code. The Rust adapter already recognizes `cfg(test)`, and facts hold symbol spans to build on.
+- Nothing limits what a session may edit: claims only protect it from other sessions. A parent agent cannot give a
+  subagent a write scope ("these crates, test code only") that the hook enforces; "test code only" needs the line above.
