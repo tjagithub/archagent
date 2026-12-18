@@ -148,4 +148,22 @@ mod tests {
         assert_eq!(exits.next().unwrap(), b.id(), "the first exit came once, though it was watched twice");
         assert_eq!(exits.watch(a.id()).unwrap_err().raw_os_error(), Some(libc::ESRCH));
     }
+
+    #[test]
+    fn exits_machine_table_walks_watch_twice_exit_and_gone() {
+        let exits = Exits::new().unwrap();
+        let mut child = Command::new("sleep").arg("60").spawn().unwrap();
+        let pid = child.id();
+        assert!(!exits.watches(pid), "unwatched");
+        exits.watch(pid).unwrap();
+        exits.watch(pid).unwrap();
+        assert!(exits.watches(pid), "watched once, though asked twice");
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!(exits.next().unwrap(), pid);
+        assert!(!exits.watches(pid), "reported, then forgotten");
+        let err = exits.watch(pid).unwrap_err();
+        assert_eq!((err.raw_os_error(), exits.watches(pid)), (Some(libc::ESRCH), false), "gone: refused");
+        assert!(check(-1).is_err() && check(0).is_ok());
+    }
 }

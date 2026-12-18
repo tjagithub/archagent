@@ -5,6 +5,8 @@ use archagent_core::runtime::{Rollup, ViewSettings};
 
 use crate::{EndReason, KEEP_EVENTS, NewClaim, NewSession, NewView, Store, StoreError};
 
+mod machines;
+
 fn new(parent: Option<&str>, client: Option<&str>) -> NewSession {
     NewSession {
         worktree: PathBuf::from("/repo"),

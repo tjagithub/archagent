@@ -7,6 +7,8 @@ use proptest::prelude::*;
 use serde_json::Value;
 
 use super::*;
+
+mod turn;
 use crate::tests::support::{Dir, MockPort, output, sample};
 
 fn open(out: &CheckOutput) -> Vec<&Compared> {

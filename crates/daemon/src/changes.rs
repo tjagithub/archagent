@@ -59,4 +59,23 @@ mod tests {
         c.rediscover = true;
         assert_eq!(c.next(t + q, q), Look::Done(Settled { rediscover: true, roots: vec![] }), "at once");
     }
+
+    #[test]
+    fn changes_machine_table_walks_every_state_and_operation() {
+        let q = Duration::from_millis(300);
+        let mut c = Changes::default();
+        assert!(c.rediscover() && !c.rediscover(), "a second request merges");
+        let t = Instant::now();
+        assert!(c.changed("a".into()) && !c.changed("a".into()), "a second change only moves the deadline");
+        let due =
+            |r: &[&str], rediscover| Look::Done(Settled { rediscover, roots: r.iter().map(Into::into).collect() });
+        assert_eq!(c.next(t, q), due(&[], true), "rediscover is due at once, before the quiet time");
+        let early = c.next(t, q);
+        assert!(matches!(early, Look::Until(d) if d >= t + q), "pending, not quiet: {early:?}");
+        assert_eq!(c.next(t + q * 10, q), due(&["a"], false), "pending and quiet");
+        assert_eq!(c.next(t + q * 10, q), Look::Wait, "taken once");
+        assert!(c.changed("b".into()) && c.rediscover());
+        assert_eq!(c.next(t + q * 10, q), due(&["b"], true), "both at once");
+        assert!(c.changed("a".into()), "settled roots may change again");
+    }
 }

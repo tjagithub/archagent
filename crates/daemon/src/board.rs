@@ -62,4 +62,26 @@ mod tests {
         assert!(b.leave(id) && !b.leave(id));
         assert_eq!(b.next(id, Some(1)), Look::Done(None));
     }
+
+    #[test]
+    fn board_machine_table_walks_every_state_and_operation() {
+        // States: no watcher, a watcher behind, a watcher up to date, a watcher that left, closed.
+        let mut b = Board::default();
+        assert_eq!((b.watchers(), b.next(1, None)), (0, Look::Done(None)), "unknown watcher");
+        assert!(!b.changed() && !b.leave(1), "nobody watches; leaving twice is refused");
+        let (a, c) = (b.join(), b.join());
+        assert_eq!((a, c, b.watchers()), (1, 2, 2));
+        let table = [(None, Look::Done(Some(1))), (Some(0), Look::Done(Some(1))), (Some(1), Look::Wait)];
+        for (seen, want) in table {
+            assert_eq!(b.next(a, seen), want, "seen {seen:?} at version 1");
+        }
+        assert!(b.changed(), "a watcher is woken");
+        assert_eq!((b.next(a, Some(1)), b.next(c, Some(2))), (Look::Done(Some(2)), Look::Wait));
+        assert!(b.leave(a) && !b.leave(a));
+        assert_eq!((b.next(a, Some(2)), b.next(c, Some(2))), (Look::Done(None), Look::Wait));
+        assert!(b.close() && b.watchers() == 0);
+        assert_eq!(b.next(c, Some(2)), Look::Done(None), "closing ends every watcher");
+        assert!(!b.changed() && b.close(), "closed twice");
+        assert_eq!(b.join(), 3, "ids are not reused");
+    }
 }

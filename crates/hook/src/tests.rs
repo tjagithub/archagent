@@ -1,5 +1,8 @@
 //! The hook's answer to each event, through a mocked `Port` and real git repositories.
 
+mod edit;
+mod routing;
+mod start;
 pub(crate) mod support;
 
 use archagent_core::claims::{Holder, Joined};

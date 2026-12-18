@@ -92,4 +92,49 @@ mod tests {
         assert_eq!(life.next(t + s(2), 0, &opts), Look::Until(t + s(60)), "the last agent left: the linger time");
         assert_eq!(life.next(t + s(60), 0, &opts), Look::Done(Due::Stop(s(60))));
     }
+
+    #[test]
+    fn life_machine_table_walks_every_state_and_operation() {
+        let opts = Options { idle: s(1800), linger: s(60), ..Options::default() };
+        let t = Instant::now();
+        let life = |seen, live, tidy: Option<u64>| Life { last: t, live, seen, tidy: tidy.map(|d| t + s(d)) };
+        // (seen, live, subscribers, tidy in, now, expected)
+        type Row = (bool, usize, usize, Option<u64>, u64, Look<Due>);
+        let table: [Row; 14] = [
+            (false, 0, 0, None, 0, Look::Until(t + s(1800))),
+            (false, 0, 0, None, 1800, Look::Done(Due::Stop(s(1800)))),
+            (true, 0, 0, None, 59, Look::Until(t + s(60))),
+            (true, 0, 0, None, 60, Look::Done(Due::Stop(s(60)))),
+            (true, 1, 0, None, 9000, Look::Wait),
+            (false, 0, 1, None, 9000, Look::Wait),
+            (true, 1, 1, None, 9000, Look::Wait),
+            (true, 1, 0, Some(2), 0, Look::Until(t + s(2))),
+            (true, 1, 0, Some(2), 2, Look::Done(Due::Tidy)),
+            (false, 0, 0, Some(2), 0, Look::Until(t + s(2))),
+            (false, 0, 0, Some(5000), 0, Look::Until(t + s(1800))),
+            (false, 0, 0, Some(1), 1800, Look::Done(Due::Tidy)),
+            (false, 0, 1, Some(5000), 0, Look::Until(t + s(5000))),
+            (true, 0, 1, None, 9000, Look::Wait),
+        ];
+        for (seen, live, subs, tidy, now, want) in table {
+            let mut l = life(seen, live, tidy);
+            let got = l.next(t + s(now), subs, &opts);
+            let tidied = got == Look::Done(Due::Tidy);
+            assert_eq!(got, want, "seen {seen} live {live} subs {subs} tidy {tidy:?} at {now}");
+            assert_eq!(l.tidy.is_none(), tidy.is_none() || tidied, "a due tidy is taken once");
+        }
+        let long = Options { idle: s(30), linger: s(60), ..Options::default() };
+        assert_eq!(life(true, 0, None).next(t, 0, &long), Look::Until(t + s(30)), "linger never exceeds idle");
+        for (seen, live, after) in [(false, 0, false), (false, 2, true), (true, 0, true), (true, 3, true)] {
+            let mut l = life(seen, 0, None);
+            l.set_live(live);
+            assert_eq!((l.live, l.seen), (live, after), "set_live({live}) from seen {seen}");
+        }
+        let mut l = life(false, 0, None);
+        assert!(l.worked(), "the first job sets the deadline");
+        let first = l.tidy;
+        assert!(!l.worked() && l.tidy == first, "later jobs keep it");
+        l.touch();
+        assert!(l.last >= t && l.idle() < s(60));
+    }
 }

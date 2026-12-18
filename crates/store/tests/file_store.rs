@@ -110,3 +110,15 @@ fn a_closed_store_refuses_every_call() {
     assert!(closed(s.marks("view:v1").map(drop)) && closed(s.mark("view:v1", &[])));
     assert!(closed(s.append_event(b"x").map(drop)) && closed(s.events_after(0).map(drop)));
 }
+
+#[test]
+fn opening_fails_where_no_database_file_can_be() {
+    let dir = Dir::new("open-errors");
+    std::fs::create_dir_all(&dir.0).unwrap();
+    let file = dir.0.join("plain");
+    std::fs::write(&file, b"not a directory").unwrap();
+    // The parent is a file, the path is a directory, and an empty path has no parent at all.
+    assert!(matches!(Store::open(&file.join("store.redb")), Err(StoreError::Io(_))));
+    assert!(matches!(Store::open(&dir.0), Err(StoreError::Io(_) | StoreError::Db(_))));
+    assert!(Store::open(Path::new("")).is_err());
+}

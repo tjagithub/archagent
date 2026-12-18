@@ -7,6 +7,8 @@ use proptest::sample::Index;
 use super::{EndReason, NewSession, Session};
 use crate::Store;
 
+mod register;
+
 fn new(parent: Option<&str>) -> NewSession {
     NewSession { worktree: PathBuf::from("/repo"), parent: parent.map(Into::into), ..NewSession::default() }
 }
