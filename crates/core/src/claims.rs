@@ -30,6 +30,11 @@ fn context(name: &str, config: &Config, paths: &[&str]) -> Result<BTreeSet<Strin
     Ok(found)
 }
 
+/// The scope that covers one file: its path, as a glob that matches nothing else.
+pub fn file(path: &str) -> String {
+    globset::escape(path)
+}
+
 /// Another session's claim that covers an edit, and who holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Holder {

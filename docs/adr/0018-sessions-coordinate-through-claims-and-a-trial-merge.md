@@ -1,6 +1,6 @@
 # 18. Sessions coordinate through named claims, symbol claims and a trial merge
 
-- Status: accepted (steps 1 and 2 of milestone 5 built)
+- Status: accepted (steps 1 and 2 of milestone 5 and symbol claims built)
 - Date: 2026-12-12
 
 > In the context of several agent sessions that change the same repository, often the same file, facing claims nobody makes, conflicts found only at merge time, and agents that cannot tell who holds a scope, we decided for claims made on the first edit, conflicts that name the other session and go to the user or to the agents, claims on symbols that follow the code, and a trial merge against the other sessions' worktrees before each edit, and neglected line-range reservations and an archagent message channel, to achieve two sessions that each own a method of one file and still merge cleanly, accepting symbol spans in the language facts, a blob merge in the daemon, and semantic conflicts that a clean merge does not show.
@@ -24,7 +24,8 @@
 - A session stores its Claude session ID, its title (refreshed on each prompt, for `/rename`), its process and its
   worktrees. Naming an unnamed session through `sessionTitle` is opt-in: it changes the user's session list.
 - The first edit of a session in a context claims that context (the innermost one) for the session.
-  `claim acquire` stays for a wider scope, before a large change.
+  `claim acquire` stays for a wider scope, before a large change. Changed on 2026-12-18: an edit claims only the
+  symbols it changes (decision log).
 
 ### A conflict
 

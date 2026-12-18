@@ -11,7 +11,7 @@ Grammar: `archagent <noun> <verb> [--param]`.
 | `findings` | `next [<range>] [--view] [--session] [--extent] [--budget]`, `ack <key>...`, `defer <key>... [--reason]` |
 | `events` | `watch [--view]` |
 | `session` | `register [--parent] [--client] [--label]`, `end [<id>]`, `list [--all]`, `tree [--all]`, `watch [<id>]` |
-| `claim` | `acquire <context:name, layer:name or glob> [--reason] [--force]`, `release <id>...`, `list [--all]` |
+| `claim` | `acquire <context:name, layer:name, symbol:path#name or glob> [--reason] [--force]`, `release <id>...`, `list [--all]` |
 | `worktree` | `list`, `status`, `conflicts` |
 | `merge` | `order` |
 | `vector` | `show <path\|view> [--compare]`, `compare <a> [<b>]`, `bisect <a>..<b>` |

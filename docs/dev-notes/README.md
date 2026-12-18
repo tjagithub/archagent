@@ -89,3 +89,4 @@ below. Reference that stays true goes to its own file instead:
 ## [2026-12-18](2026-12-18.md)
 
 - what the stopped coverage agents did (`test/crate-coverage`)
+- an edit claims the symbols it changes (`feat/edit-claims`)

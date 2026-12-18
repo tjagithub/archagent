@@ -84,14 +84,15 @@ fn a_watcher_sees_the_files_findings_worktrees_and_claims_of_its_session() {
     put(d, "src/export/track.ts", CLEAN);
     w.until("the fix", |s| counts(&s.worktrees[0]) == Some((0, 0, 0)));
 
-    hook(d, true, "PreToolUse", write_call(&side, "src/export/track.ts", CLEAN));
+    hook(d, true, "PreToolUse", write_call(&side, "src/export/track.ts", "export const track = 3;\n"));
     let s = w.until("the other worktree", |s| s.worktrees.len() == 2);
     assert_eq!(s.worktrees[1].root, side.canonicalize().unwrap());
 
     assert!(archagent(d, &["claim", "acquire", "layer:ui"], "").status.success());
     let s = w.until("the claim", |s| s.claims.iter().any(|c| c.scope == "layer:ui"));
     let first = &s.claims[0];
-    assert_eq!((first.scope.as_str(), first.reason.as_deref()), ("context:/", Some("first edit: src/export/track.ts")));
+    let (scope, reason) = (first.scope.as_str(), first.reason.as_deref());
+    assert_eq!((scope, reason), ("symbol:src/export/track.ts#track", Some("first edit: src/export/track.ts")));
     assert!(s.claims.iter().all(|c| c.session == s.session), "{:?}", s.claims);
 
     let mut w = w;

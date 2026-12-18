@@ -1,11 +1,12 @@
-//! Claims between sessions (ADR 18), end to end: the first edit claims its context, an edit of another session
-//! there is asked about or refused, a written edit shares the scope, and the holder is told.
+//! Claims between sessions (ADR 18), end to end: an edit claims the symbols it changes, an edit of another
+//! session there is asked about or refused, a written edit shares the scope, and the holder is told.
 
 mod common;
 
 use common::*;
 use serde_json::{Value, json};
 
+const TRACK: &str = "symbol:src/export/track.ts#track";
 const MINE: &str = "export const track = 2;\n";
 const THEIRS: &str = "export const track = 3;\n";
 
@@ -29,31 +30,33 @@ fn an_edit_in_another_session_s_claim_is_asked_about_then_shared() {
 
     assert!(hook_as(d, "a", "UserPromptSubmit", json!({ "session_title": "billing" })).is_null());
     assert!(hook_as(d, "a", "PreToolUse", write_call(d, "src/export/track.ts", MINE)).is_null());
-    assert!(hook_as(d, "a", "PreToolUse", write_call(d, "src/ui/time.ts", MINE)).is_null(), "its own claim");
+    assert!(hook_as(d, "a", "PreToolUse", write_call(d, "src/export/track.ts", THEIRS)).is_null(), "its own claim");
     let held = claims(d);
     assert_eq!(held.len(), 1, "{held:?}");
     assert_eq!(
         (held[0]["scope"].as_str(), held[0]["reason"].as_str()),
-        (Some("context:/"), Some("first edit: src/export/track.ts"))
+        (Some(TRACK), Some("first edit: src/export/track.ts"))
     );
 
     let asked = hook_as(d, "b", "PreToolUse", write_call(&side, "src/export/track.ts", THEIRS));
     let (verdict, reason) = decision(&asked);
     assert_eq!(verdict, "ask");
     assert!(
-        reason.contains("session 1 (\"billing\") claims context:/ (c1, first edit: src/export/track.ts"),
+        reason.contains(&format!("session 1 (\"billing\") claims {TRACK} (c1, first edit: src/export/track.ts")),
         "{reason}"
     );
     let again = hook_as(d, "b", "PreToolUse", write_call(&side, "src/export/track.ts", THEIRS));
     assert_eq!(decision(&again).0, "ask", "not written: the user did not allow it yet");
 
     put(&side, "src/export/track.ts", THEIRS);
-    assert!(hook_as(d, "b", "PreToolUse", write_call(&side, "src/ui/time.ts", THEIRS)).is_null(), "shared now");
+    assert!(hook_as(d, "b", "PreToolUse", write_call(&side, "src/export/track.ts", MINE)).is_null(), "shared now");
     let held = claims(d);
     assert_eq!((held.len(), held[0]["shared"][0]["session"].as_str()), (1, Some("2")), "no claim of its own: {held:?}");
+    let time = write_call(&side, "src/ui/time.ts", "export const time = 2;\n");
+    assert!(hook_as(d, "b", "PreToolUse", time).is_null(), "other code of the same context is free");
 
     let told = hook_as(d, "a", "UserPromptSubmit", json!({}));
-    assert!(context(&told).contains("the user let session 2 edit in your claim context:/ (c1)"), "{told}");
+    assert!(context(&told).contains(&format!("the user let session 2 edit in your claim {TRACK} (c1)")), "{told}");
     assert!(hook_as(d, "a", "UserPromptSubmit", json!({})).is_null(), "told once");
     archagent(d, &["daemon", "stop"], "");
 }
@@ -69,7 +72,7 @@ fn with_deny_the_edit_is_refused_and_names_the_way_to_agree() {
     let refused = hook_as(d, "b", "PreToolUse", write_call(d, "src/export/track.ts", THEIRS));
     let (verdict, reason) = decision(&refused);
     assert_eq!(verdict, "deny");
-    assert!(reason.contains("session 1 claims context:/") && reason.contains("SendMessage"), "{reason}");
+    assert!(reason.contains(&format!("session 1 claims {TRACK}")) && reason.contains("SendMessage"), "{reason}");
     put(d, "src/export/track.ts", THEIRS);
     let still = hook_as(d, "b", "PreToolUse", write_call(d, "src/export/track.ts", MINE));
     assert_eq!(decision(&still).0, "deny", "a refusal shares nothing");

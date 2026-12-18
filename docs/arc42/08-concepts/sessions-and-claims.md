@@ -20,7 +20,8 @@
   `--no-daemon` refuses `session` commands.
 - Claims reserve graph scope: a bounded context, a module or a SKOS concept. archagent owns claims.
 
-**Claims as built (milestone 3):** a scope is `context:<name>`, `layer:<name>` or a path glob. Concepts do not exist yet.
+**Claims as built (milestone 3):** a scope is `context:<name>`, `layer:<name>`, `symbol:<path>#<name>`
+(milestone 5) or a path glob. Concepts do not exist yet.
 
 - `context:shipping` names a `[[context]]` block. `context:packages/core` names a package or crate directory, and
   `context:/` the root one. A file belongs to one context (see [Vectors](vectors.md)), so a claim on an outer context
@@ -39,13 +40,19 @@
 - Limits: overlap is on files that exist, so two globs on a new directory do not conflict.
   Overlap through import edges is not built.
 
-**Claims between sessions (milestone 5, ADR 18, steps 1 and 2):** the hook makes and checks claims.
+**Claims between sessions (milestone 5, ADR 18, steps 1 to 3):** the hook makes and checks claims.
 
 - A session keeps its Claude Code title (`session_title` on `SessionStart` and `UserPromptSubmit`) and the
   worktrees it edits in.
-- An edit (`PreToolUse` on `Edit` and `Write`) that no claim of the session, and none shared with it, covers claims
-  the file's context: `context:<name>`, the package directory or `context:/`, with the reason `first edit: <path>`.
-  Ignored files claim nothing. `archagent.toml` is asked about on its own terms.
+- An edit (`PreToolUse` on `Edit` and `Write`) claims the symbols it changes or creates, `symbol:<path>#<name>`, with
+  the reason `first edit: <path>`. Symbols that a claim of the session, or one shared with it, covers are left out.
+  - The innermost symbol counts: `Plan.stop`, not `Plan`. A method added to a class claims the method only.
+  - A new file, and one no adapter reads (Markdown, TOML), is claimed whole, by its path.
+  - A line outside every symbol, such as an import, claims nothing.
+  - A wider scope, such as a context before a large change, needs `claim acquire`.
+- A symbol claim covers the lines of the definition in the file as it is before the edit, wherever they moved. A claim
+  on a type covers its members.
+- Ignored files claim nothing. `archagent.toml` is asked about on its own terms.
 - An edit that another session's live claim covers gets `[claims] on_conflict`:
   - `ask` (the default): a permission prompt that names the claim, its session (ID and title), its reason, its age
     and its worktree. A run without a user refuses it.
@@ -57,4 +64,5 @@
 - The holder is told once: a line for the agent at its next `UserPromptSubmit` or `PreToolUse`, and a toast on the
   card, which lists the sharers after the owner.
 - Limits: the asked edits live in the daemon's memory, so a restart forgets them and the next edit asks again. Two
-  sessions whose first edits in one context come at the same moment can both claim it.
+  sessions whose edits of one symbol come at the same moment can both claim it. Check notices still compare files,
+  so a check names a claim on another symbol of a file it touches.

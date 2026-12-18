@@ -14,13 +14,14 @@ pub fn claim(path: &str, name: &str) -> String {
     format!("symbol:{path}#{name}")
 }
 
-fn named(symbol: &Symbol, name: &str) -> bool {
-    symbol.name == name || symbol.name.strip_prefix(name).is_some_and(|rest| rest.starts_with('.'))
+/// `name` is `of` or one of its members.
+pub fn within(name: &str, of: &str) -> bool {
+    name.strip_prefix(of).is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
 }
 
 /// The line spans that `name` covers.
 pub fn spans(symbols: &[Symbol], name: &str) -> Vec<(u32, u32)> {
-    symbols.iter().filter(|s| named(s, name)).map(|s| (s.line, s.end)).collect()
+    symbols.iter().filter(|s| within(&s.name, name)).map(|s| (s.line, s.end)).collect()
 }
 
 /// Lines `first..=last` of the old text are replaced; `last == first - 1` inserts before line `first`.
@@ -65,6 +66,21 @@ pub fn touched(symbols: &[Symbol], change: Change) -> Vec<String> {
 pub fn created(old: &[Symbol], new: &[Symbol]) -> Vec<String> {
     let mut out: Vec<String> =
         new.iter().filter(|n| !old.iter().any(|o| o.name == n.name)).map(|n| n.name.clone()).collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// What an edit should claim: the innermost symbols it changes and the outermost it creates.
+/// Text inserted into a type to add a member claims the member, not the type.
+pub fn to_claim(old: &[Symbol], new: &[Symbol], change: Change) -> Vec<String> {
+    let mut made = created(old, new);
+    let all = made.clone();
+    made.retain(|m| !all.iter().any(|o| o != m && within(m, o)));
+    let insertion = change.last < change.first;
+    let mut out = touched(old, change);
+    out.retain(|t| !(insertion && made.iter().any(|m| within(m, t))));
+    out.extend(made);
     out.sort();
     out.dedup();
     out

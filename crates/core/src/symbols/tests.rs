@@ -47,6 +47,16 @@ fn a_type_covers_its_members_and_touched_keeps_the_innermost() {
 }
 
 #[test]
+fn an_edit_claims_the_members_it_changes_or_adds() {
+    let old = [sym("A", 1, 10), sym("A.run", 2, 4), sym("A.stop", 6, 8)];
+    let added = [sym("A", 1, 14), sym("A.run", 2, 4), sym("A.stop", 6, 8), sym("A.go", 10, 12)];
+    assert_eq!(to_claim(&old, &added, Change { first: 10, last: 9 }), ["A.go"], "not A, which holds the others");
+    assert_eq!(to_claim(&old, &added, Change { first: 9, last: 9 }), ["A", "A.go"], "a line of A changed too");
+    assert_eq!(to_claim(&old, &old, Change { first: 3, last: 7 }), ["A.run", "A.stop"]);
+    assert_eq!(to_claim(&[], &old, Change { first: 1, last: 0 }), ["A"], "a new type covers its members");
+}
+
+#[test]
 fn a_claim_on_a_path_with_a_hash_round_trips() {
     assert_eq!(scope(&claim("docs/#1.ts", "f")), Some(("docs/#1.ts", "f")));
 }
@@ -127,6 +137,20 @@ proptest! {
         let want: Vec<String> = names(&new).difference(&names(&old)).cloned().collect();
         prop_assert_eq!(created(&old, &new), want);
         prop_assert!(created(&new, &new).is_empty());
+    }
+
+    #[test]
+    fn an_edit_claims_only_what_it_touched_or_created_and_misses_no_created_name(
+        old in symbols(), new in symbols(), first in 1u32..25, len in 0u32..5,
+    ) {
+        let c = Change { first, last: first + len - 1 };
+        let (hit, made, got) = (touched(&old, c), created(&old, &new), to_claim(&old, &new, c));
+        prop_assert!(got.windows(2).all(|w| w[0] < w[1]));
+        prop_assert!(got.iter().all(|n| hit.contains(n) || made.contains(n)));
+        prop_assert!(made.iter().all(|m| got.iter().any(|g| within(m, g))), "{:?} lacks one of {:?}", got, made);
+        if len > 0 {
+            prop_assert!(hit.iter().all(|h| got.contains(h)), "a replaced line counts for what holds it");
+        }
     }
 
     #[test]

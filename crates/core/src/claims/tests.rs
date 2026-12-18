@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use proptest::prelude::*;
 
-use super::files;
+use super::{file, files};
 use crate::config::Config;
 
 const PATHS: [&str; 9] = [
@@ -56,6 +56,14 @@ fn a_package_context_is_its_directory_with_or_without_the_slash() {
     assert_eq!(files("context:crates/x/", &c, PATHS), Ok(crate_x));
     let root = set(&["Cargo.toml", "src/a.rs", "src/b/c.rs", "docs/r.md", "docs/sub/s.md"]);
     assert_eq!(files("context:/", &c, PATHS), Ok(root));
+}
+
+#[test]
+fn a_file_scope_covers_that_file_only() {
+    let paths = ["src/[id].ts", "src/i.ts", "src/*.ts", "src/{a,b}.ts", "src/a.ts"];
+    for path in paths {
+        assert_eq!(files(&file(path), &Config::default(), paths), Ok(set(&[path])), "{path}");
+    }
 }
 
 proptest! {
