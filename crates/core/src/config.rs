@@ -9,12 +9,13 @@ pub const FILE_NAME: &str = "archagent.toml";
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
-    #[error("cannot read {path}: {source}")]
-    Read { path: String, source: std::io::Error },
-    #[error("invalid {path}: {source}")]
-    Parse { path: String, source: toml::de::Error },
-    #[error("invalid glob {glob:?} in {owner}: {source}")]
-    Glob { glob: String, owner: String, source: globset::Error },
+    // The message tells the cause, so it is not also the source: `{:#}` would print it twice.
+    #[error("cannot read {path}: {cause}")]
+    Read { path: String, cause: std::io::Error },
+    #[error("invalid {path}: {cause}")]
+    Parse { path: String, cause: toml::de::Error },
+    #[error("invalid glob {glob:?} in {owner}: {cause}")]
+    Glob { glob: String, owner: String, cause: globset::Error },
 }
 
 /// `archagent.toml`, as committed in the repository.
@@ -174,7 +175,7 @@ fn default_budget() -> usize {
 
 impl Config {
     pub fn parse(text: &str, path: &str) -> Result<Self, ConfigError> {
-        toml::from_str(text).map_err(|source| ConfigError::Parse { path: path.into(), source })
+        toml::from_str(text).map_err(|cause| ConfigError::Parse { path: path.into(), cause })
     }
 
     /// Reads `archagent.toml` from `root`. A missing file gives the default config.
@@ -183,7 +184,7 @@ impl Config {
         match std::fs::read_to_string(&path) {
             Ok(text) => Self::parse(&text, &path.display().to_string()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(source) => Err(ConfigError::Read { path: path.display().to_string(), source }),
+            Err(cause) => Err(ConfigError::Read { path: path.display().to_string(), cause }),
         }
     }
 }

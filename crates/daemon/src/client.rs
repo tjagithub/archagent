@@ -29,12 +29,19 @@ pub enum ClientError {
     #[error(transparent)]
     Repo(#[from] SnapshotError),
     #[error("daemon connection: {0}")]
-    Io(#[from] io::Error),
+    Io(io::Error),
     #[error("daemon protocol: {0}")]
     Protocol(String),
     /// The daemon answered with an error. Running in-process gives the same error.
     #[error("{message}")]
     Rpc { code: i64, message: String },
+}
+
+// Not `#[from]`: the message has the cause, and a source would print it twice.
+impl From<io::Error> for ClientError {
+    fn from(e: io::Error) -> Self {
+        ClientError::Io(e)
+    }
 }
 
 impl From<serde_json::Error> for ClientError {

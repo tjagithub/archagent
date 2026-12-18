@@ -25,7 +25,7 @@ pub enum SnapshotError {
     Git { args: String, stderr: String },
     #[error("git: {0}")]
     Gix(String),
-    #[error("{0}")]
+    #[error(transparent)]
     Io(#[from] std::io::Error),
 }
 
