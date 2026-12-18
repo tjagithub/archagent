@@ -90,3 +90,4 @@ below. Reference that stays true goes to its own file instead:
 
 - what the stopped coverage agents did (`test/crate-coverage`)
 - an edit claims the symbols it changes (`feat/edit-claims`)
+- every command of the cli is tested (`test/cli-coverage`)

@@ -36,6 +36,16 @@ fn a_recorded_commit_shows_its_findings_and_json_agrees_with_text() {
 }
 
 #[test]
+fn findings_recorded_under_other_rules_are_shown_but_not_reused() {
+    let tmp = repo();
+    let d = tmp.path();
+    ok(d, &["baseline", "record"]);
+    common::put(d, "archagent.toml", &format!("[modules]\ncomplexity = \"observe\"\n{}", common::CONFIG));
+    let shown = ok(d, &["baseline", "show"]);
+    assert!(shown.ends_with("(another build or policy)\n"), "{shown}");
+}
+
+#[test]
 fn notes_pushed_to_a_remote_are_fetched_by_a_clone() {
     let (tmp, remote) = (repo(), tempfile::tempdir().unwrap());
     let (d, r) = (tmp.path(), remote.path());

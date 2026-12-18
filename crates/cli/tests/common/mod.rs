@@ -75,6 +75,54 @@ pub fn run_as(exe: &Path, dir: &Path, args: &[&str], stdin: &str, agent: &str) -
     child.wait_with_output().unwrap()
 }
 
+/// A repository whose daemon stops with the test.
+pub struct Repo(tempfile::TempDir);
+
+impl Repo {
+    pub fn new() -> Self {
+        Self(repo())
+    }
+
+    pub fn path(&self) -> &Path {
+        self.0.path()
+    }
+
+    /// Runs `archagent` outside any agent, with only these `ARCHAGENT_*` variables: exit code, stdout, stderr.
+    pub fn cli(&self, args: &[&str], env: &[(&str, &str)]) -> (i32, String, String) {
+        let out = self.command(args, env).output().unwrap();
+        let text = |b: Vec<u8>| String::from_utf8(b).unwrap();
+        (out.status.code().unwrap(), text(out.stdout), text(out.stderr))
+    }
+
+    /// The output of a command that must succeed outside any agent.
+    pub fn ok(&self, args: &[&str]) -> String {
+        let (code, out, err) = self.cli(args, &[]);
+        assert_eq!(code, 0, "{args:?}: {out}{err}");
+        out
+    }
+
+    pub fn json(&self, args: &[&str]) -> Value {
+        serde_json::from_str(&self.ok(&[&["--json"], args].concat())).unwrap()
+    }
+
+    pub fn command(&self, args: &[&str], env: &[(&str, &str)]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_archagent"));
+        c.args(args).current_dir(self.path()).stdin(Stdio::null());
+        for k in ["ARCHAGENT_SESSION", "ARCHAGENT_VIEW", "ARCHAGENT_NO_DAEMON", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID"]
+        {
+            c.env_remove(k);
+        }
+        c.env_remove("CODEX_THREAD_ID").envs(env.iter().copied());
+        c
+    }
+}
+
+impl Drop for Repo {
+    fn drop(&mut self) {
+        let _ = self.command(&["daemon", "stop"], &[]).output();
+    }
+}
+
 /// The hook's answer; null when it prints nothing.
 pub fn hook(dir: &Path, daemon: bool, event: &str, more: Value) -> Value {
     let args: &[&str] = if daemon { &["hook", "claude"] } else { &["--no-daemon", "hook", "claude"] };
