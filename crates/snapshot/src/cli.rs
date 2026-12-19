@@ -13,7 +13,8 @@ pub fn run(dir: &Path, args: &[&str]) -> Result<Vec<u8>> {
 /// Runs git with `input` on stdin; without `has_identity` it writes as archagent.
 pub fn committing(dir: &Path, args: &[&str], input: Option<&str>, has_identity: bool) -> Result<Vec<u8>> {
     let mut cmd = Command::new("git");
-    cmd.arg("-C").arg(dir);
+    // Callers match on git's messages, which it translates.
+    cmd.arg("-C").arg(dir).env("LC_ALL", "C");
     if !has_identity {
         cmd.args(["-c", "user.name=archagent", "-c", "user.email=archagent@localhost"]);
     }
