@@ -1,7 +1,10 @@
 //! `parse_range` and `Spec` names, the grammar of `git diff`.
 
-use archagent_snapshot::{Spec, parse_range};
+mod support;
+
+use archagent_snapshot::{Repo, Spec, parse_range};
 use proptest::prelude::*;
+use support::{git, init};
 
 fn args(a: &[&str]) -> Vec<String> {
     a.iter().map(|s| s.to_string()).collect()
@@ -73,4 +76,16 @@ fn a_special_name_names_itself() {
     for name in ["base", "head", "staged", "worktree"] {
         assert_eq!(Spec::named(name).name(), name);
     }
+}
+
+#[test]
+fn the_default_branch_is_the_one_a_clone_records() {
+    let tmp = init(&[("a.ts", "1;")]);
+    let d = tmp.path();
+    git(d, &["branch", "-q", "-m", "team/trunk"]);
+    assert_eq!(Repo::discover(d, "main").unwrap().default_branch(), None, "no remote");
+    let parent = tempfile::tempdir().unwrap();
+    git(parent.path(), &["clone", "-q", d.to_str().unwrap(), "clone"]);
+    let clone = Repo::discover(&parent.path().join("clone"), "main").unwrap();
+    assert_eq!(clone.default_branch().as_deref(), Some("team/trunk"));
 }

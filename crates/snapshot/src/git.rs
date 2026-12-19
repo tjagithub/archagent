@@ -37,6 +37,12 @@ pub fn rev(repo: &gix::Repository, rev: &str) -> Option<String> {
     repo.rev_parse_single(format!("{rev}^{{commit}}").as_str()).ok().map(|id| id.to_string())
 }
 
+pub fn default_branch(repo: &gix::Repository) -> Option<String> {
+    let head = repo.find_reference("refs/remotes/origin/HEAD").ok()?;
+    let name = head.target().try_name()?.as_bstr().to_string();
+    name.strip_prefix("refs/remotes/origin/").map(str::to_string)
+}
+
 pub fn merge_base(repo: &gix::Repository, a: &str, b: &str) -> Option<String> {
     repo.merge_base(oid(a).ok()?, oid(b).ok()?).ok().flatten().map(|id| id.to_string())
 }

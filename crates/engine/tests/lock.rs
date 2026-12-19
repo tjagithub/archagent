@@ -124,9 +124,11 @@ fn a_break_that_both_rules_report_is_not_hidden_beside_one_that_is() {
 
 #[test]
 fn naming_its_own_branch_does_not_make_a_change_agreed() {
-    for default in ["main", "master"] {
+    for default in ["main", "trunk"] {
         let tmp = repo_on(default, &target(default));
         let d = tmp.path();
+        git(d, &["update-ref", &format!("refs/remotes/origin/{default}"), default]);
+        git(d, &["symbolic-ref", "refs/remotes/origin/HEAD", &format!("refs/remotes/origin/{default}")]);
         put(d, "src/domain/order.ts", ORDER);
         put(d, "archagent.toml", &target("feature").replace("enforce", "observe"));
         git(d, &["add", "."]);
