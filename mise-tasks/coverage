@@ -31,6 +31,16 @@ const dirs: string[] = meta.packages
 const isTest = (path: string) => /\/tests(\.rs|\/)/.test(path);
 const files: File[] = (await Bun.file(json).json()).data[0].files;
 
+/** A crate compiled into several test binaries has a record per copy: add them up by position. */
+function merged(f: File): [at: string, yes: number, no: number][] {
+  const sites = new Map<string, [number, number]>();
+  for (const [line, col, , , yes, no] of f.branches ?? []) {
+    const sum = sites.get(`${line}:${col}`) ?? [0, 0];
+    sites.set(`${line}:${col}`, [sum[0] + yes, sum[1] + no]);
+  }
+  return [...sites].map(([at, [yes, no]]) => [at, yes, no]);
+}
+
 const pct = ({ count, covered }: Count) => (count ? `${((100 * covered) / count).toFixed(1)}% (${count - covered} missed)` : "n/a");
 for (const dir of dirs) {
   const name = dir.split("/").pop()!;
@@ -38,14 +48,18 @@ for (const dir of dirs) {
   const total = (k: keyof Summary) =>
     own.reduce((a, f) => ({ count: a.count + f.summary[k].count, covered: a.covered + f.summary[k].covered }), { count: 0, covered: 0 });
   const gaps = new Set<string>();
+  const branches: Count = { count: 0, covered: 0 };
   for (const f of own) {
     const rel = f.filename.slice(root.length + 1).replace(/^.*?crates\//, "crates/");
     for (const [line, col, count, hasCount, entry, gap] of f.segments)
       if (hasCount && entry && !gap && count === 0) gaps.add(`${rel}:${line}:${col} never runs`);
-    for (const [line, col, , , yes, no] of f.branches ?? [])
-      if (yes + no > 0 && (yes === 0 || no === 0)) gaps.add(`${rel}:${line}:${col} condition never ${yes === 0 ? "true" : "false"}`);
+    for (const [at, yes, no] of merged(f)) {
+      branches.count += 2;
+      branches.covered += Number(yes > 0) + Number(no > 0);
+      if (yes + no > 0 && (yes === 0 || no === 0)) gaps.add(`${rel}:${at} condition never ${yes === 0 ? "true" : "false"}`);
+    }
   }
   await Bun.write(`${out}/gaps/${name}.txt`, [...gaps].join("\n") + (gaps.size ? "\n" : ""));
-  console.log(`${name.padEnd(10)} lines ${pct(total("lines")).padEnd(20)} branches ${pct(total("branches")).padEnd(20)} gaps ${gaps.size}`);
+  console.log(`${name.padEnd(10)} lines ${pct(total("lines")).padEnd(20)} branches ${pct(branches).padEnd(20)} gaps ${gaps.size}`);
 }
 console.log(`gaps: ${out}/gaps/<crate>.txt`);
