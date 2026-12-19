@@ -16,7 +16,7 @@ use archagent_core::facts::FileFacts;
 use archagent_core::finding::compare;
 use archagent_core::moves::follow;
 use archagent_core::runtime::Resolved;
-use archagent_core::{Compared, Config, Level, Policy};
+use archagent_core::{Compared, Config, Finding, Level, Policy};
 use archagent_rules::{Analysis, Evaluation, evaluate, missing_target};
 use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, blob_id, parse_range};
 use serde::{Deserialize, Serialize};
@@ -40,7 +40,7 @@ pub enum EngineError {
 
 pub type Result<T> = std::result::Result<T, EngineError>;
 
-/// Parsed facts keyed by blob ID and extension. Shared by the engines of all worktrees.
+/// Parsed facts keyed by blob ID and kind of file (`cache_key`). Shared by the engines of all worktrees.
 pub type Cache = Arc<Mutex<HashMap<String, Arc<FileFacts>>>>;
 
 pub struct Engine {
@@ -146,9 +146,11 @@ impl Report {
     }
 }
 
+/// One text gives other facts under another extension, and as `package.json` others than as `tsconfig.json`.
 fn cache_key(path: &str, blob: &str) -> String {
-    let ext = Path::new(path).extension().and_then(|e| e.to_str()).unwrap_or("");
-    format!("{blob}.{ext}")
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let kind = if name.ends_with(".json") { name } else { name.rsplit('.').next().unwrap_or("") };
+    format!("{blob}.{kind}")
 }
 
 impl Engine {
@@ -203,12 +205,18 @@ impl Engine {
         Ok(Analysis { files, others: snap.others.clone() })
     }
 
-    /// Findings of one snapshot. A missing file that git ignores is generated, so importing it is no finding.
+    /// Findings of one snapshot.
     fn evaluate(&self, snap: &Snapshot) -> Result<Evaluation> {
         let mut eval = evaluate(&self.analyze(snap)?, &self.policy)?;
-        let ignored = self.repo.ignored(&eval.findings.iter().filter_map(missing_target).collect())?;
-        eval.findings.retain(|f| missing_target(f).is_none_or(|t| !ignored.contains(t)));
+        self.drop_generated(&mut eval.findings)?;
         Ok(eval)
+    }
+
+    /// A missing file that git ignores is generated, so importing it is no finding.
+    fn drop_generated(&self, findings: &mut Vec<Finding>) -> Result<()> {
+        let ignored = self.repo.ignored(&findings.iter().filter_map(missing_target).collect())?;
+        findings.retain(|f| missing_target(f).is_none_or(|t| !ignored.contains(t)));
+        Ok(())
     }
 
     /// Evaluates both snapshots against the current policy and compares the findings. The original side
@@ -219,8 +227,9 @@ impl Engine {
         let base = self.repo.resolve(original)?.map(|(sha, _)| sha);
         let mut label = before.label.clone();
         let mut old = match base.as_deref().and_then(|sha| self.reuse(sha)) {
-            Some(recorded) => {
+            Some(mut recorded) => {
                 label.push_str(" (recorded)");
+                self.drop_generated(&mut recorded)?;
                 recorded
             }
             None => self.evaluate(&before)?.findings,

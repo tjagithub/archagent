@@ -48,3 +48,30 @@ fn only_files_that_neither_exist_nor_are_generated_are_unresolved() {
     git(d, &["add", "src"]);
     assert_eq!(unresolved(&Spec::Staged), want);
 }
+
+#[test]
+fn a_recorded_base_knows_generated_files_too() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    git(d, &["init", "-q", "-b", "main"]);
+    put(d, ".gitignore", "*.gen.ts\n");
+    put(d, "src/a.ts", "import './routes.gen';\nimport './gone';\n");
+    git(d, &["add", "."]);
+    git(d, &["commit", "-q", "-m", "base"]);
+    let engine = Engine::open(d).unwrap();
+    let compared = || -> Vec<(String, Status)> {
+        let report = engine.check(&Spec::Head, &Spec::Worktree, &[]).unwrap();
+        report.compared.into_iter().map(|c| (c.finding.key, c.status)).collect()
+    };
+    let gone = ("unresolved:src/a.ts:src/gone".to_string(), Status::Unchanged);
+    assert_eq!(compared(), std::slice::from_ref(&gone));
+    let recorded = engine.record("HEAD").unwrap();
+    assert_eq!(compared(), std::slice::from_ref(&gone), "a recorded base changes no result");
+    for set in engine.recorded("HEAD").unwrap().into_iter().chain([recorded]) {
+        assert_eq!(set.findings.iter().map(|f| &f.key).collect::<Vec<_>>(), [&gone.0]);
+    }
+
+    put(d, ".gitignore", "");
+    let both = [gone, ("unresolved:src/a.ts:src/routes.gen".to_string(), Status::Unchanged)];
+    assert_eq!(compared(), both, "the ignore rules of now count for both sides");
+}

@@ -90,7 +90,8 @@ fn render(existing: &str, tool: &str, policy: &str, findings: &[Finding]) -> Str
 }
 
 impl Engine {
-    /// Evaluates commit `rev` and records its findings in the commit's note.
+    /// Evaluates commit `rev` and records its findings in the commit's note. Imports of files that git ignores are
+    /// recorded too, and dropped by each reader: the ignore rules of the worktree can change later.
     pub fn record(&self, rev: &str) -> Result<Recorded> {
         let spec = Spec::Rev(rev.into());
         let commit = self.commit(&spec)?;
@@ -100,6 +101,7 @@ impl Engine {
         let tool = tool_id();
         let text = render(&self.repo.note(&commit).unwrap_or_default(), &tool, &self.policy_id, &findings);
         self.repo.set_note(&commit, &text)?;
+        self.drop_generated(&mut findings)?;
         Ok(Recorded { commit, tool, policy: self.policy_id.clone(), current: true, findings })
     }
 
@@ -108,11 +110,12 @@ impl Engine {
         let commit = self.commit(&Spec::Rev(rev.into()))?;
         let tool = tool_id();
         let sets = parse(&self.repo.note(&commit).unwrap_or_default());
-        let set = |(t, p, findings): Set| {
+        let set = |(t, p, mut findings): Set| {
             let current = t == tool && p == self.policy_id;
-            Recorded { commit: commit.clone(), tool: t, policy: p, current, findings }
+            self.drop_generated(&mut findings)?;
+            Ok(Recorded { commit: commit.clone(), tool: t, policy: p, current, findings })
         };
-        Ok(sets.into_iter().map(set).collect())
+        sets.into_iter().map(set).collect()
     }
 
     /// The findings this build recorded on `commit` under this policy.
