@@ -1,4 +1,5 @@
-//! The self-update's helper runs, its notes, and the checks that find no work to do. Fetches and builds are not run.
+//! The self-update's helper runs, its notes, and the checks that find no work to do. Installs are in the
+//! cli crate's tests, which have the binary.
 
 use std::cell::Cell;
 use std::path::Path;
@@ -167,4 +168,16 @@ fn nothing_new_keeps_an_earlier_failure_and_is_otherwise_idle() {
 fn a_test_binary_never_updates_itself() {
     let err = check_now().err().unwrap();
     assert!(err.starts_with("only the binary that plugin/bin/archagent runs"), "{err}");
+}
+
+#[test]
+fn work_that_another_daemon_did_is_not_done_again() {
+    let (home, src) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let head = repo(src.path());
+    let u = update(home.path(), source(src.path(), "main"));
+    std::fs::create_dir_all(home.path().join("bin")).unwrap();
+    std::fs::write(u.key(), &head).unwrap();
+    assert_eq!(u.install(&head), Ok(()), "found under the lock");
+    let (now, calls) = step(&u, Now::Failed("an older".into(), "broke".into()));
+    assert!(matches!(now, Now::Idle) && calls == 0, "the failure is over");
 }

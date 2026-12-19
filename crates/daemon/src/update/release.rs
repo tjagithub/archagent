@@ -49,7 +49,7 @@ impl Release {
         run(Command::new("tar").arg("-xzf").arg(dir.join(&asset)).arg("-C").arg(&dir))?;
         let bin = dir.join("archagent");
         let version = run(Command::new(&bin).arg("--version"))?;
-        if !version.ends_with(tag.trim_start_matches('v')) {
+        if version.split_whitespace().last() != Some(tag.trim_start_matches('v')) {
             return Err(format!("{asset} of {tag} says {version}"));
         }
         Ok((bin, tag.to_owned()))
