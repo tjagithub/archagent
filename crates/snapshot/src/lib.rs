@@ -142,7 +142,7 @@ impl Repo {
             })?),
             Spec::Parent(r) => self.rev(&format!("{r}^")),
             Spec::Base => {
-                let target = self.target_rev();
+                let target = self.branch(&self.target);
                 let head = self.rev("HEAD");
                 match (head, target) {
                     (Some(h), Some(t)) => self.merge_base(&h, &t).or(Some(h)),
@@ -178,8 +178,13 @@ impl Repo {
         git::rev(&git::open(&self.root).ok()?, rev)
     }
 
-    fn target_rev(&self) -> Option<String> {
-        self.rev(&self.target).or_else(|| self.rev(&format!("origin/{}", self.target)))
+    /// Whether `name` is a branch here or on `origin`.
+    pub fn has_branch(&self, name: &str) -> bool {
+        self.branch(name).is_some()
+    }
+
+    fn branch(&self, name: &str) -> Option<String> {
+        self.rev(name).or_else(|| self.rev(&format!("origin/{name}")))
     }
 
     fn merge_base(&self, a: &str, b: &str) -> Option<String> {

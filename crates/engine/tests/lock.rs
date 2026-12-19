@@ -77,3 +77,78 @@ fn rules_that_do_not_load_hide_every_break() {
     let a = agreed(d).expect("the text changed");
     assert_eq!(hidden(&a), [BREAK]);
 }
+
+/// `repo(config)` with its default branch renamed to `name`.
+fn repo_on(name: &str, config: &str) -> tempfile::TempDir {
+    let tmp = repo(config);
+    git(tmp.path(), &["branch", "-q", "-m", "main", name]);
+    tmp
+}
+
+fn target(name: &str) -> String {
+    format!("{CONFIG}\n[repo]\ntarget = \"{name}\"\n")
+}
+
+#[test]
+fn the_agreed_rules_are_those_of_the_branch_they_name() {
+    let tmp = repo_on("trunk", &target("trunk"));
+    let d = tmp.path();
+    assert!(agreed(d).is_none());
+    put(d, "src/domain/order.ts", ORDER);
+    put(d, "archagent.toml", &target("trunk").replace("enforce", "observe"));
+    git(d, &["add", "."]);
+    git(d, &["commit", "-q", "-m", "loosened and broken"]);
+    assert_eq!(hidden(&agreed(d).expect("trunk has other rules")), [BREAK]);
+}
+
+#[test]
+fn a_base_whose_rules_do_not_load_has_nothing_to_agree_to() {
+    let tmp = repo("[modules\nnot toml");
+    put(tmp.path(), "archagent.toml", CONFIG);
+    assert!(agreed(tmp.path()).is_none());
+}
+
+#[test]
+fn a_break_that_both_rules_report_is_not_hidden_beside_one_that_is() {
+    let tmp = repo(CONFIG);
+    let d = tmp.path();
+    put(d, "src/domain/order.ts", ORDER);
+    put(d, "src/domain/old/order.ts", &ORDER.replace("../infra", "../../infra"));
+    put(
+        d,
+        "archagent.toml",
+        &format!("{CONFIG}\n[[view]]\nname = \"old\"\npaths = [\"src/domain/old/**\"]\nlayers = \"off\"\n"),
+    );
+    assert_eq!(hidden(&agreed(d).unwrap()), ["layers:src/domain/old/order.ts:src/infra/db.ts"]);
+}
+
+#[test]
+fn naming_its_own_branch_does_not_make_a_change_agreed() {
+    for default in ["main", "master"] {
+        let tmp = repo_on(default, &target(default));
+        let d = tmp.path();
+        put(d, "src/domain/order.ts", ORDER);
+        put(d, "archagent.toml", &target("feature").replace("enforce", "observe"));
+        git(d, &["add", "."]);
+        git(d, &["commit", "-q", "-m", "my own target"]);
+        assert_eq!(agreed(d).map(|a| hidden(&a)), Some(vec![BREAK.to_string()]), "default branch {default}");
+    }
+}
+
+#[test]
+fn a_finding_that_only_warned_is_not_hidden() {
+    let warn = CONFIG.replace("enforce", "warn");
+    let tmp = repo(&warn);
+    let d = tmp.path();
+    put(d, "src/domain/order.ts", ORDER);
+    put(d, "archagent.toml", &warn.replace("warn", "off"));
+    assert!(hidden(&agreed(d).unwrap()).is_empty());
+}
+
+#[test]
+fn a_repository_without_commits_has_nothing_to_agree_to() {
+    let tmp = tempfile::tempdir().unwrap();
+    git(tmp.path(), &["init", "-q", "-b", "main"]);
+    put(tmp.path(), "archagent.toml", CONFIG);
+    assert!(agreed(tmp.path()).is_none());
+}

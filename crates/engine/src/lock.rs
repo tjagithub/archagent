@@ -34,6 +34,9 @@ pub struct Hidden {
     pub out: CheckOutput,
 }
 
+/// The default branch of a repository that has no `main`.
+const MASTER: &str = "master";
+
 struct AtBase {
     base: String,
     text: String,
@@ -43,8 +46,10 @@ struct AtBase {
 /// The agreed file, its config and its commit. Leaves `repo` at the target branch that this file names.
 fn at_base(repo: &mut Repo, now: Option<&str>, start: Option<&str>) -> Result<Option<AtBase>> {
     let named = now.and_then(|t| Config::parse(t, FILE_NAME).ok()).map(|c| c.repo.target);
+    let main = Config::default().repo.target;
+    let master = (!repo.has_branch(&main) && repo.has_branch(MASTER)).then(|| MASTER.to_string());
     // The default branch goes first: a changed `target` could name a branch that already holds the new rules.
-    for target in std::iter::once(Config::default().repo.target).chain(named) {
+    for target in master.into_iter().chain([main]).chain(named) {
         repo.target = target;
         for _ in 0..3 {
             let Some(base) = repo.base_since(start)? else { break };
