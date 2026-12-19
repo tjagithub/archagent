@@ -7,11 +7,11 @@ publish.workspace = true
 
 [dependencies]
 anyhow = "1.0.105"
-archagent-core = { version = "0.1.0", path = "../core" }
-archagent-daemon = { version = "0.1.0", path = "../daemon" }
-archagent-engine = { version = "0.1.0", path = "../engine" }
-archagent-hook = { version = "0.1.0", path = "../hook" }
-archagent-snapshot = { version = "0.1.0", path = "../snapshot" }
+archagent-core = { path = "../core" }
+archagent-daemon = { path = "../daemon" }
+archagent-engine = { path = "../engine" }
+archagent-hook = { path = "../hook" }
+archagent-snapshot = { path = "../snapshot" }
 clap = { version = "4.6.10", features = ["derive", "env"] }
 dhat = { version = "0.3.3", optional = true }
 hotpath = { version = "0.33.3", default-features = false }
