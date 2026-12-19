@@ -94,8 +94,10 @@ fn an_edit_that_does_not_merge_is_refused_after_the_rules() {
     assert!(reason.contains("  here:\n        1\n  there: these lines are removed\n"), "{reason}");
     assert_eq!(
         refused["systemMessage"],
-        "archagent refused an edit: src/a.rs would not merge with the change of session 2 (\"plan\") in /w"
+        "archagent refused an edit: src/a.rs would not merge with the change of session 2 (\"plan\") in /w. \
+         If that session is no longer needed: archagent session end 2"
     );
+    assert!(!reason.contains("session end"), "the agent does not end another session: {reason}");
     let rules = ask(&d, vec![sample()], Ok(vec![one()]), event()).unwrap();
     assert!(rules["systemMessage"].as_str().unwrap().contains("a imports b"), "{rules}");
     assert_eq!(ask(&d, vec![], Ok(vec![]), event()), None);

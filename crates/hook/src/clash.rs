@@ -19,6 +19,11 @@ pub(crate) fn line(c: &Clash) -> String {
     format!("{} would not merge with the change of {other} in {}", c.path, c.worktree.display())
 }
 
+/// For the user of a refused edit, who alone decides that the other session is over.
+pub(crate) fn for_user(c: &Clash) -> String {
+    format!("{}. If that session is no longer needed: archagent session end {}", line(c), c.session)
+}
+
 pub(crate) fn refusal(clashes: &[Clash], path: &str) -> String {
     let mut text = format!("archagent refused this edit of {path}. Nothing was written.\n");
     clashes.iter().for_each(|c| places(&mut text, c));

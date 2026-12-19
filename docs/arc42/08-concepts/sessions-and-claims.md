@@ -82,6 +82,8 @@
 - A clash is refused. The text names the other session and its worktree, shows both sides, and gives the ways on: other
   lines, the same lines, or an agreement through `ListAgents` and `SendMessage`. It comes after the rules and before
   the question about a claim, and `on_conflict` does not change it.
+- An open session counts even when it is idle, with its uncommitted work. The user's line for a refused edit names
+  `archagent session end <ID>`, which takes it out; the agent's text does not.
 - Only a session whose change is in the file is named: the file differs there from what it was when the session
   began. A session that claims the file comes first.
 - An edit is refused only for a clash it adds, so a file that clashes already can be resolved in steps.

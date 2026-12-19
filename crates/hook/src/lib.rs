@@ -232,7 +232,7 @@ fn edit(tool: &ToolInput, port: &mut dyn Port) -> anyhow::Result<Option<Value>> 
         });
         if let Some(first) = clashes.first() {
             let mut answer = decide("deny", &clash::refusal(&clashes, &path));
-            answer["systemMessage"] = json!(format!("archagent refused an edit: {}", clash::line(first)));
+            answer["systemMessage"] = json!(format!("archagent refused an edit: {}", clash::for_user(first)));
             return Ok(Some(answer));
         }
         let holders = port.claim_edit(&root, &path, &text)?;
