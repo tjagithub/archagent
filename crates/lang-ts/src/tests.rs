@@ -189,3 +189,84 @@ fn symbols_span_definitions_and_class_members() {
     let spans: Vec<(&str, u32, u32)> = f.symbols.iter().map(|s| (s.name.as_str(), s.line, s.end)).collect();
     assert_eq!(spans, [("Plan", 1, 6), ("Plan.start", 2, 4), ("x", 7, 7)]);
 }
+
+fn names(f: &FileFacts) -> Vec<(&str, DefKind, bool)> {
+    f.defs.iter().map(|d| (d.name.as_str(), d.kind, d.exported)).collect()
+}
+
+#[test]
+fn a_default_export_keeps_its_own_name_and_members() {
+    let f = analyze("src/d.ts", "export default class Plan {\n  start() {}\n}\n");
+    assert_eq!(names(&f), [("Plan", DefKind::Class, true)]);
+    assert_eq!(f.defs[0].members, ["start"]);
+    assert_eq!(f.symbols[1].name, "Plan.start");
+    let f = analyze("src/d.ts", "export default function run() {}");
+    assert_eq!(names(&f), [("run", DefKind::Function, true)]);
+    let f = analyze("src/d.ts", "export default interface Port { send(): void }");
+    assert_eq!(names(&f), [("Port", DefKind::Interface, true)]);
+    assert_eq!(f.defs[0].members, ["send"]);
+    let f = analyze("src/d.ts", "export default 1;");
+    assert!(f.defs.is_empty() && f.parse_errors.is_empty(), "a bare value has no name");
+}
+
+#[test]
+fn statements_that_name_nothing_leave_no_facts() {
+    for src in ["const { a, b: [c] } = load();", "declare module 'x' {}", "run();", "export {};", "export = run;"] {
+        let f = analyze("src/n.ts", src);
+        assert!(f.defs.is_empty() && f.imports.is_empty(), "{src}: {:?} {:?}", f.defs, f.imports);
+        assert!(f.parse_errors.is_empty(), "{src}: {:?}", f.parse_errors);
+    }
+}
+
+#[test]
+fn nameless_declarations_are_not_definitions() {
+    for src in ["function () {}", "class {}"] {
+        let f = analyze("src/n.ts", src);
+        assert!(f.defs.is_empty() && f.symbols.is_empty(), "{src}: {:?}", f.defs);
+    }
+}
+
+/// Half of a surrogate pair is legal in a JS string, but it is no text: no path and no member name.
+#[test]
+fn half_a_surrogate_pair_names_nothing() {
+    let src = r#"import "\u{D800}";
+import "./real";
+export interface Odd { "\u{D800}": string; plain: string }
+"#;
+    let f = analyze("src/s.ts", src);
+    let imports: Vec<&str> = f.imports.iter().map(|i| i.specifier.as_str()).collect();
+    assert_eq!(imports, ["./real"]);
+    assert!(f.defs[0].members.is_empty(), "{:?}", f.defs[0].members);
+}
+
+#[test]
+fn a_destructured_parameter_property_makes_the_member_list_incomplete() {
+    let f = analyze("src/c.ts", "class A { constructor(private { x }: P) {} run() {} }");
+    assert!(f.defs.is_empty() || f.defs[0].members.is_empty(), "{:?}", f.defs);
+}
+
+#[test]
+fn an_import_of_a_computed_path_is_skipped() {
+    let f = analyze("src/i.ts", "const load = (p: string) => [import(p), import('./known')];");
+    let imports: Vec<&str> = f.imports.iter().map(|i| i.specifier.as_str()).collect();
+    assert_eq!(imports, ["./known"]);
+}
+
+#[test]
+fn exports_without_subpaths_are_conditions_of_the_package_itself() {
+    let f = analyze("package.json", r#"{"exports": {"types": "./i.d.ts", "default": "./i.js", "node": null}}"#);
+    assert_eq!(f.exports, [(".".to_string(), vec!["./i.d.ts".to_string(), "./i.js".to_string()])]);
+    let cfg = analyze("tsconfig.json", r#"{"extends": 3}"#).tsconfig.expect("a tsconfig");
+    assert!(cfg.extends.is_empty());
+    let cfg = analyze("tsconfig.json", r#"{"extends": "./base.json"}"#).tsconfig.expect("a tsconfig");
+    assert_eq!(cfg.extends, ["./base.json"]);
+}
+
+#[test]
+fn a_file_after_a_huge_one_gets_its_own_facts() {
+    let huge: String = (0..20_000).map(|i| format!("const c{i} = {i};\n")).collect();
+    assert_eq!(analyze("src/huge.ts", &huge).defs.len(), 20_000);
+    let kept = ARENA.with_borrow(Allocator::capacity);
+    assert!(kept <= KEEP_ARENA, "{kept} bytes kept");
+    assert_eq!(names(&analyze("src/a.ts", "const a = 1;")), [("a", DefKind::Const, false)]);
+}

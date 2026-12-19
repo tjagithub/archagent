@@ -8,7 +8,7 @@ use archagent_core::facts::{Def, DefKind, FileFacts, FnMetric, Import, Symbol};
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     BindingPattern, Class, Declaration, ExportDefaultDeclarationKind, Expression, ImportDeclarationSpecifier,
-    ModuleDeclaration, Statement, VariableDeclarationKind,
+    ModuleDeclaration, Statement, TSInterfaceDeclaration, VariableDeclarationKind,
 };
 use oxc_ast_visit::Visit;
 use oxc_parser::Parser;
@@ -93,6 +93,10 @@ impl Collector<'_> {
         self.facts.defs.push(Def { name: name.into(), kind, line, exported, value: None, fixed: false, members });
     }
 
+    fn interface(&mut self, i: &TSInterfaceDeclaration, exported: bool) {
+        self.typed(i.id.name.as_str(), DefKind::Interface, i.span, exported, members::interface(i));
+    }
+
     /// Without a bundler query: `./w.ts?worker` depends on `./w.ts`.
     fn import(&mut self, specifier: Option<&str>, span: Span, names: Option<Vec<String>>) {
         if let Some(specifier) = specifier.and_then(|s| s.split('?').next()) {
@@ -125,9 +129,7 @@ impl Collector<'_> {
                     self.class(id.name.as_str(), c);
                 }
             }
-            Declaration::TSInterfaceDeclaration(i) => {
-                self.typed(i.id.name.as_str(), DefKind::Interface, i.span, exported, members::interface(i))
-            }
+            Declaration::TSInterfaceDeclaration(i) => self.interface(i, exported),
             Declaration::TSTypeAliasDeclaration(t) => {
                 self.typed(t.id.name.as_str(), DefKind::Type, t.span, exported, members::alias(&t.type_annotation))
             }
@@ -164,6 +166,7 @@ impl Collector<'_> {
                     self.typed(id.name.as_str(), DefKind::Class, c.span, true, members::class(c));
                     self.class(id.name.as_str(), c);
                 }
+                ExportDefaultDeclarationKind::TSInterfaceDeclaration(i) => self.interface(i, true),
                 _ => {}
             },
             _ => {}

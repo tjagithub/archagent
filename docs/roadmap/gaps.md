@@ -29,6 +29,8 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
   `extends` of a package (`@tsconfig/node20`), `references` and `rootDirs`.
 - A cycle is keyed by its members' common directory. A cycle that spreads into a parent directory gets a new key.
 - `shadowing` reads only top-level definitions, so a local that hides an import is not seen.
+- Names bound by destructuring (`export const { a, b } = load()`) are not TS definitions or symbols, so no rule sees
+  them and an edit to one claims nothing.
 - `homonym` compares only complete member lists, so a type that inherits is never compared (rollup's two
   `ImportSpecifier`). `export { X }` after the declaration does not count as exported.
 - Rust paths: `#[path]` attributes, macro bodies and paths inside inline modules are not followed; a path
