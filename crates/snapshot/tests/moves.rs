@@ -77,3 +77,32 @@ fn a_mass_move_compares_only_files_that_keep_their_name() {
     assert_eq!(found.len(), n - 1, "every file that kept its name");
     assert!(!found.contains_key("a/f0.ts"), "the renamed file is not compared");
 }
+
+#[test]
+fn files_only_added_or_only_removed_did_not_move() {
+    let tmp = init(&[("a.ts", &lines("a", 20)), ("b.ts", &lines("b", 20))]);
+    let d = tmp.path();
+    write(d, "new.ts", &lines("new", 20));
+    assert!(moves(d).is_empty(), "only added");
+    std::fs::rename(d.join("a.ts"), d.join("moved.ts")).unwrap();
+    assert_eq!(moves(d), [("a.ts".to_string(), "moved.ts".to_string())].into(), "an added file stays unpaired");
+    std::fs::remove_file(d.join("moved.ts")).unwrap();
+    std::fs::remove_file(d.join("new.ts")).unwrap();
+    assert!(moves(d).is_empty(), "only removed");
+    write(d, "c.ts", &lines("b", 20));
+    std::fs::remove_file(d.join("b.ts")).unwrap();
+    assert_eq!(moves(d), [("b.ts".to_string(), "c.ts".to_string())].into(), "a removed file stays unpaired");
+}
+
+#[test]
+fn a_file_deleted_after_the_snapshot_did_not_move() {
+    let tmp = init(&[("a.ts", &lines("a", 20))]);
+    let d = tmp.path();
+    std::fs::rename(d.join("a.ts"), d.join("b.ts")).unwrap();
+    write(d, "b.ts", &lines("a", 21));
+    let repo = Repo::discover(d, "main").unwrap();
+    let [head, worktree] = [Spec::Head, Spec::Worktree].map(|s| repo.snapshot(&s, &|_| true).unwrap());
+    assert_eq!(repo.moves(&head, &worktree).unwrap().len(), 1);
+    std::fs::remove_file(d.join("b.ts")).unwrap();
+    assert!(repo.moves(&head, &worktree).unwrap().is_empty());
+}

@@ -67,3 +67,10 @@ fn special_names() {
     assert_eq!(named, [Spec::Base, Spec::Head, Spec::Head, Spec::Staged, Spec::Worktree]);
     assert_eq!(Spec::MergeBase(Box::new(Spec::Base), Box::new(Spec::Rev("x".into()))).name(), "merge-base(base, x)");
 }
+
+#[test]
+fn a_special_name_names_itself() {
+    for name in ["base", "head", "staged", "worktree"] {
+        assert_eq!(Spec::named(name).name(), name);
+    }
+}
