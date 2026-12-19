@@ -22,6 +22,8 @@ const env = {
 const selection = packages.length ? packages.flatMap((p) => ["-p", p]) : ["--workspace"];
 const json = `${out}/coverage.json`;
 await $`mkdir -p ${out}/gaps`;
+// Test binaries of an earlier run hold the code as it was then, and llvm-cov would read them too.
+await $`cargo llvm-cov clean --workspace --manifest-path ${root}/Cargo.toml`.env(env).quiet();
 await $`cargo llvm-cov nextest --manifest-path ${root}/Cargo.toml ${selection} --branch --json --output-path ${json}`.env(env);
 
 const meta = await $`cargo metadata --manifest-path ${root}/Cargo.toml --no-deps --format-version 1`.json();
