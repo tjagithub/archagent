@@ -1,6 +1,6 @@
 # Milestone 5: coordination between sessions
 
-Status: in progress, ADR 18; steps 1 and 2 and the symbol claims of step 3 built. Built before milestone 4.
+Status: in progress, ADR 18; steps 1, 2 and 5 and the symbol claims of step 3 built. Built before milestone 4.
 
 1. Built: sessions store their Claude title and worktrees; an edit claims what it changes (step 3).
 2. Built: conflicts, `[claims] on_conflict = "ask" | "deny"`, naming the other session; a notice to the holder
@@ -9,4 +9,4 @@ Status: in progress, ADR 18; steps 1 and 2 and the symbol claims of step 3 built
 3. Built: end lines for definitions and members; `symbol:` claims, which each edit makes for the symbols it changes.
    Open: `lines:` claims for files no adapter reads, which are claimed whole until then.
 4. The trial merge in `edit.check` and at the stop (gix blob merge, checked against `git merge-file`).
-5. A notice when a change uses a symbol another session changes (overlap through imports).
+5. Built: a notice when a change uses a symbol another session changes (overlap through imports).

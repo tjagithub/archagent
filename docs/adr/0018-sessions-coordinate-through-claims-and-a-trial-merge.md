@@ -1,6 +1,6 @@
 # 18. Sessions coordinate through named claims, symbol claims and a trial merge
 
-- Status: accepted (steps 1 and 2 of milestone 5 and symbol claims built)
+- Status: accepted (steps 1, 2 and 5 of milestone 5 and symbol claims built)
 - Date: 2026-12-12
 
 > In the context of several agent sessions that change the same repository, often the same file, facing claims nobody makes, conflicts found only at merge time, and agents that cannot tell who holds a scope, we decided for claims made on the first edit, conflicts that name the other session and go to the user or to the agents, claims on symbols that follow the code, and a trial merge against the other sessions' worktrees before each edit, and neglected line-range reservations and an archagent message channel, to achieve two sessions that each own a method of one file and still merge cleanly, accepting symbol spans in the language facts, a blob merge in the daemon, and semantic conflicts that a clean merge does not show.
@@ -59,6 +59,6 @@
 - Agents can split one file by method and agree on it in messages; archagent holds them to what they claimed.
 - Claims appear by themselves, so the claim notices of `check run` and `findings next` start to matter.
 - A clean merge can still break the build: B renames what A's new code calls. A notice when a change uses a symbol
-  another session changes comes later, with overlap through imports (roadmap, milestone 3).
+  another session changes covers the uses that imports show (decision log, 2026-12-19).
 - Two sessions in one worktree never merge; only their claims apply.
 - The daemon reads other worktrees' text on each edit to a shared file; the blob cache keeps that cheap.

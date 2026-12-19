@@ -160,6 +160,38 @@ fn a_check_names_touched_files_that_another_session_claims() {
 }
 
 #[test]
+fn a_check_names_a_symbol_it_uses_that_a_session_elsewhere_claims() {
+    let (tmp, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (d, w) = (tmp.path(), other.path().join("feat"));
+    let (server, mut client) = start(d);
+    git(d, &["worktree", "add", "-q", "-b", "feat", w.to_str().unwrap()]);
+    let (a, b) = (session(&mut client, d, None), session(&mut client, &w, None));
+    let own = session(&mut client, &w, None);
+    assert!(acquire(&mut client, d, &a, "symbol:src/shipping/box.ts#box", false).claim.is_some());
+    assert!(acquire(&mut client, &w, &own, "symbol:src/infra/db.ts#db", false).claim.is_some());
+
+    put(&w, "src/shipping/box.ts", "export const box = 1;\nexport const lid = 1;\n");
+    assert!(noted(&mut client, &w, Some(&b), &[], None).is_empty(), "another symbol of the file");
+    put(&w, "src/domain/order.ts", "import { box } from '../shipping/box';\nexport const order = box;\n");
+    put(&w, "src/domain/row.ts", "import { db } from '../infra/db';\nexport const row = db;\n");
+    let uses = "session 1 claims symbol:src/shipping/box.ts#box (c1), and this change uses it in src/domain/order.ts";
+    assert_eq!(noted(&mut client, &w, Some(&b), &[], None), [uses], "a claim in this worktree is no news");
+    assert!(noted(&mut client, &w, Some(&a), &[], None).iter().all(|n| !n.contains("(c1)")), "its own claim");
+
+    let settings = ViewSettings { paths: vec!["src/infra/**".into()], ..ViewSettings::default() };
+    let open = ViewOpenParams { dir: w.clone(), session: Some(b.clone()), settings, ..ViewOpenParams::default() };
+    let view: View = client.call("view.open", &open).unwrap();
+    assert!(noted(&mut client, &w, None, &[], Some(&view.id)).is_empty(), "outside the view");
+
+    put(&w, "src/shipping/box.ts", "export const box = 2;\n");
+    let edits = "session 1 claims symbol:src/shipping/box.ts#box (c1), and this change touches src/shipping/box.ts";
+    assert_eq!(noted(&mut client, &w, Some(&b), &[], None), [edits]);
+
+    let _: Value = client.call("daemon.stop", &json!({})).unwrap();
+    server.join().unwrap().unwrap();
+}
+
+#[test]
 fn claims_conflict_on_shared_files_across_sessions_only() {
     let tmp = tempfile::tempdir().unwrap();
     let d = tmp.path();

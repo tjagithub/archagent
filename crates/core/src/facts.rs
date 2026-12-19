@@ -46,6 +46,9 @@ pub struct Import {
     /// Names it binds unqualified in the importing file; `None` when unknown or all (`export *`, Rust).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub names: Option<Vec<String>>,
+    /// `export … from` or a visible `use`: files that import this one can reach the target through it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub reexport: bool,
 }
 
 /// tsconfig settings that move imports: `extends`, `compilerOptions.baseUrl` and `compilerOptions.paths`.

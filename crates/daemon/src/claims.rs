@@ -1,13 +1,13 @@
-//! `claim.*` methods (ADR 7): sessions reserve a context, a layer, a path glob or a symbol; overlap is checked on
-//! files, and on lines between two symbols of one file.
-//! Checks add a notice when the change touches files that another session claims.
+//! `claim.*` methods (ADR 7): sessions reserve a context, a layer, a path glob or a symbol. Checks add a notice when
+//! the change touches what another session claims, or uses a symbol that it claims in another worktree.
 
+use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
 use archagent_core::claims::files;
 use archagent_core::runtime::Resolved;
 use archagent_core::symbols;
-use archagent_engine::{Engine, Notice, Report};
+use archagent_engine::{Changes, Engine, Notice, Report};
 use archagent_snapshot::Spec;
 use archagent_store::{Claim, NewClaim};
 use serde_json::Value;
@@ -52,7 +52,7 @@ pub(crate) fn caller(state: &State, session: Option<&str>, view: Option<&str>) -
 /// Files named in one notice.
 const SHOWN: usize = 5;
 
-/// One notice per claim of another session that covers touched files. They never fail a check.
+/// One notice per claim of another session that the change touches or uses; it never fails a check.
 /// Without a session, the claims made in this worktree count as the caller's own.
 pub(crate) fn notices(
     state: &State,
@@ -65,36 +65,59 @@ pub(crate) fn notices(
     if !report.current || report.touched.is_empty() {
         return Ok(out);
     }
+    let changes = OnceCell::new();
     for claim in others(state, session)? {
         let here = claim.worktree == engine.repo.root;
         if here && session.is_none() {
             continue;
         }
-        // Touched paths include deleted files, which the changed side no longer has.
-        let paths = report.after.files.keys().chain(&report.touched).map(String::as_str);
-        let covered = files(&claim.scope, &engine.policy.config, paths).unwrap_or_default();
-        let hit: Vec<&str> = covered
-            .intersection(&report.touched)
-            .map(String::as_str)
-            .filter(|p| view.is_none_or(|v| v.contains(p)))
-            .collect();
+        let (verb, mut hit) = met(&claim, engine, report, &changes)?;
+        hit.retain(|p| view.is_none_or(|v| v.contains(p)));
         if !hit.is_empty() {
-            out.push(Notice { module: "claim".into(), message: message(&claim, &hit, here) });
+            out.push(Notice { module: "claim".into(), message: message(&claim, verb, &hit, here) });
         }
     }
     Ok(out)
 }
 
-fn message(claim: &Claim, hit: &[&str], here: bool) -> String {
+/// How the change meets a claim, and in which files. A symbol claim is met in the symbol's lines, else where new
+/// lines use it. In one worktree both sessions see the same text, so a use there is no news.
+fn met(
+    claim: &Claim,
+    engine: &Engine,
+    report: &Report,
+    changes: &OnceCell<Changes>,
+) -> Result<(&'static str, Vec<String>), RpcError> {
+    // Touched paths include deleted files, which the changed side no longer has.
+    let paths = report.after.files.keys().chain(&report.touched).map(String::as_str);
+    let covered = files(&claim.scope, &engine.policy.config, paths).unwrap_or_default();
+    let hit = covered.intersection(&report.touched).cloned().collect();
+    let Some((path, name)) = symbols::scope(&claim.scope) else { return Ok(("touches", hit)) };
+    let changes = match changes.get() {
+        Some(c) => c,
+        None => {
+            let read = engine.changes(report).map_err(|e| rpc_error(ENGINE_ERROR, e))?;
+            changes.get_or_init(|| read)
+        }
+    };
+    if changes.edits(path, name) {
+        return Ok(("touches", hit));
+    }
+    let here = claim.worktree == engine.repo.root;
+    let uses = if here { vec![] } else { changes.uses(path, name) };
+    Ok(("uses it in", uses.into_iter().map(str::to_string).collect()))
+}
+
+fn message(claim: &Claim, verb: &str, hit: &[String], here: bool) -> String {
     let reason = claim.reason.as_deref().map(|r| format!(": {r}")).unwrap_or_default();
-    let shown = hit.iter().take(SHOWN).copied().collect::<Vec<_>>().join(", ");
+    let shown = hit.iter().take(SHOWN).map(String::as_str).collect::<Vec<_>>().join(", ");
     let more = match hit.len().saturating_sub(SHOWN) {
         0 => String::new(),
         n => format!(" and {n} more"),
     };
     let own = if here { "; it uses this worktree too, so the edit may be its own" } else { "" };
     let Claim { id, session, scope, .. } = claim;
-    format!("session {session} claims {scope} ({id}{reason}), and this change touches {shown}{more}{own}")
+    format!("session {session} claims {scope} ({id}{reason}), and this change {verb} {shown}{more}{own}")
 }
 
 /// Runs in the pool: resolves the scope on the worktree's files and compares it with other sessions' claims.
@@ -111,7 +134,7 @@ pub(crate) fn acquire(state: &State, p: Value) -> Result<Value, RpcError> {
     let paths = || snap.files.keys().map(String::as_str);
     let covered = files(&p.scope, config, paths()).map_err(|e| rpc_error(INVALID_PARAMS, e))?;
     let target = symbols::scope(&p.scope);
-    let parsed = std::cell::OnceCell::new();
+    let parsed = OnceCell::new();
     let symbols_of = |path: &str| {
         let text = std::fs::read_to_string(worktree.join(path)).unwrap_or_default();
         parsed.get_or_init(|| archagent_engine::facts(path, &text).symbols).clone()

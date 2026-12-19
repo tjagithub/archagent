@@ -15,6 +15,7 @@ fn snapshot(edges: &[(&str, &str, Option<&[&str]>)]) -> Analysis {
             specifier: format!("./{}", to.trim_start_matches("src/").trim_end_matches(".ts")),
             line: 1,
             names: names.map(|n| n.iter().map(|s| s.to_string()).collect()),
+            reexport: false,
         });
         (p.to_string(), FileFacts { imports: imports.collect(), ..FileFacts::default() })
     });

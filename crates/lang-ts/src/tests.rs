@@ -270,3 +270,13 @@ fn a_file_after_a_huge_one_gets_its_own_facts() {
     assert!(kept <= KEEP_ARENA, "{kept} bytes kept");
     assert_eq!(names(&analyze("src/a.ts", "const a = 1;")), [("a", DefKind::Const, false)]);
 }
+
+#[test]
+fn only_exports_from_another_file_are_reexports() {
+    let f = analyze(
+        "src/y.ts",
+        "import { a } from './a';\nexport * from './b';\nexport { c } from './c';\nimport './d';\n",
+    );
+    let passed: Vec<_> = f.imports.iter().filter(|i| i.reexport).map(|i| i.specifier.as_str()).collect();
+    assert_eq!(passed, ["./b", "./c"]);
+}

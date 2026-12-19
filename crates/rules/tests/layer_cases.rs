@@ -7,7 +7,8 @@ use archagent_rules::{Analysis, evaluate, gate, missing_target};
 use common::{analysis, def, function, policy};
 
 fn file(specs: &[&str], defs: Vec<Def>) -> FileFacts {
-    let imports = specs.iter().zip(1..).map(|(s, line)| Import { specifier: s.to_string(), line, names: None });
+    let imports =
+        specs.iter().zip(1..).map(|(s, line)| Import { specifier: s.to_string(), line, names: None, reexport: false });
     FileFacts { imports: imports.collect(), defs, ..FileFacts::default() }
 }
 

@@ -4,29 +4,33 @@ mod accept;
 mod baseline;
 mod edit;
 mod lock;
+mod report;
 mod source;
+mod uses;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use archagent_core::config::{ConfigError, FILE_NAME};
-use archagent_core::delivery::{self, Extent, Selection};
+use archagent_core::delivery::Extent;
 use archagent_core::facts::FileFacts;
 use archagent_core::finding::compare;
 use archagent_core::moves::follow;
 use archagent_core::runtime::Resolved;
-use archagent_core::{Compared, Config, Finding, Level, Policy};
+use archagent_core::{Config, Finding, Level, Policy};
 use archagent_rules::{Analysis, Evaluation, evaluate, missing_target};
-use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, blob_id, parse_range};
+use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, parse_range};
 use serde::{Deserialize, Serialize};
 
 pub use accept::TRAILER;
 pub use archagent_rules::{GATED, ModuleInfo, Notice};
 pub use baseline::{Recorded, tool_id};
 pub use lock::{Agreed, Hidden, policy_sha};
+pub use report::{CheckOutput, Prepared, Report};
 use source::analyze;
 pub use source::{facts, is_source};
+pub use uses::Changes;
 
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
@@ -51,21 +55,6 @@ pub struct Engine {
     cache: Cache,
 }
 
-/// One comparison of two snapshots.
-#[derive(Debug, Clone)]
-pub struct Report {
-    pub original: String,
-    pub changed: String,
-    pub compared: Vec<Compared>,
-    /// Paths whose content differs between the two snapshots.
-    pub touched: BTreeSet<String>,
-    /// The files of the changed side.
-    pub after: Snapshot,
-    /// The changed side is this worktree, its index or its HEAD, not a revision named by the caller.
-    pub current: bool,
-    pub notices: Vec<Notice>,
-}
-
 /// What `run` checks. Unset fields come from the view, then the config.
 #[derive(Debug, Clone, Default)]
 pub struct Request {
@@ -74,39 +63,6 @@ pub struct Request {
     pub budget: Option<usize>,
     pub page: usize,
     pub accept: Vec<String>,
-}
-
-pub struct Prepared {
-    pub report: Report,
-    pub extent: Extent,
-    pub budget: usize,
-}
-
-/// What `check run` prints and `check.run` returns.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CheckOutput {
-    pub original: String,
-    pub changed: String,
-    pub extent: Extent,
-    pub selection: Selection,
-    /// How many source files differ between the two sides.
-    #[serde(default)]
-    pub files: usize,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub notices: Vec<Notice>,
-    /// `findings next`: keys sent before that changed since.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub redelivered: Vec<String>,
-    /// `findings next` at the end of a turn: the files are those of the turn before.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub repeat: bool,
-}
-
-impl CheckOutput {
-    /// The findings on this page that must pass.
-    pub fn failing(&self) -> usize {
-        self.selection.groups.iter().flat_map(|g| &g.findings).filter(|c| c.fails()).count()
-    }
 }
 
 /// The effective level of one module at one path.
@@ -118,32 +74,6 @@ pub struct ViewRow {
     pub views: Vec<String>,
     #[serde(default, skip_serializing_if = "toml::Table::is_empty")]
     pub params: toml::Table,
-}
-
-impl Report {
-    pub fn select(&self, extent: Extent, budget: usize, page: usize) -> Selection {
-        delivery::select(&self.compared, extent, &self.touched, budget, page)
-    }
-
-    pub fn output(&self, extent: Extent, budget: usize, page: usize) -> CheckOutput {
-        CheckOutput {
-            original: self.original.clone(),
-            changed: self.changed.clone(),
-            extent,
-            selection: self.select(extent, budget, page),
-            files: self.touched.len(),
-            notices: self.notices.clone(),
-            redelivered: vec![],
-            repeat: false,
-        }
-    }
-
-    /// A hash of the changed files and their content.
-    pub fn work(&self) -> String {
-        let blob = |p: &String| self.after.files.get(p).map_or("-", |f| f.blob.as_str());
-        let files: Vec<String> = self.touched.iter().map(|p| format!("{p} {}", blob(p))).collect();
-        blob_id(files.join("\n").as_bytes())
-    }
 }
 
 /// One text gives other facts under another extension, and as `package.json` others than as `tsconfig.json`.
@@ -246,6 +176,7 @@ impl Engine {
             changed: after.label.clone(),
             compared,
             touched: before.changed_paths(&after).into_iter().collect(),
+            before,
             after,
             current: matches!(changed, Spec::Worktree | Spec::Staged | Spec::Head),
             notices,

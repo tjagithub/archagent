@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use archagent_core::contexts::Contexts;
+use archagent_core::facts::Import;
 
 use crate::aliases::Aliases;
 use crate::packages::Packages;
@@ -14,6 +15,8 @@ pub struct Graph {
     /// importer → (target, line)
     pub imports: BTreeMap<String, Vec<(Target, u32)>>,
     pub file_edges: BTreeSet<(String, String)>,
+    /// The file edges that pass the target's names on.
+    reexports: BTreeSet<(String, String)>,
     /// (importer, file) → the names the importer binds from it unqualified; `None` for all.
     names: BTreeMap<(String, String), Option<BTreeSet<String>>>,
     pub contexts: Contexts,
@@ -36,7 +39,7 @@ impl Graph {
                 } else {
                     resolve_ts(path, &i.specifier, &files, (&aliases, &packages))
                 };
-                g.link(path, &t, i.names.as_deref());
+                g.link(path, &t, i);
                 // One edge per target: Rust names a module in many paths. An item of this file is no edge.
                 if matches!(&t, Target::File(f) if f == path) || edges.iter().any(|(e, _)| *e == t) {
                     continue;
@@ -48,12 +51,27 @@ impl Graph {
         g
     }
 
-    fn link(&mut self, from: &str, target: &Target, names: Option<&[String]>) {
+    fn link(&mut self, from: &str, target: &Target, import: &Import) {
         let Target::File(to) = target else { return };
         if to != from {
             self.file_edges.insert((from.to_string(), to.clone()));
+            if import.reexport {
+                self.reexports.insert((from.to_string(), to.clone()));
+            }
         }
-        self.bind(from, to, names);
+        self.bind(from, to, import.names.as_deref());
+    }
+
+    /// Files that import `file`, directly or through files that re-export it.
+    pub fn importers(&self, file: &str) -> BTreeSet<&str> {
+        let mut sources = BTreeSet::from([file]);
+        let mut next = vec![file];
+        while let Some(source) = next.pop() {
+            let passing = self.reexports.iter().filter(|(_, to)| to == source).map(|(from, _)| from.as_str());
+            next.extend(passing.filter(|from| sources.insert(from)));
+        }
+        let into = self.file_edges.iter().filter(|(from, to)| from != file && sources.contains(to.as_str()));
+        into.map(|(from, _)| from.as_str()).collect()
     }
 
     fn bind(&mut self, from: &str, to: &str, names: Option<&[String]>) {
@@ -109,3 +127,6 @@ pub fn resolve(importer: &str, spec: &str, files: &BTreeSet<&str>) -> Target {
         None => normalize(&base).map_or(Target::Unresolved, Target::Missing),
     }
 }
+
+#[cfg(test)]
+mod tests;

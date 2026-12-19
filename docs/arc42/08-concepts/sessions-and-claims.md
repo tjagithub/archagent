@@ -32,13 +32,19 @@
 - `check run` and `findings next` add one `claim` notice per claim of another session that covers files the change
   touches, deleted files included. A notice never fails a check. It covers the worktree, staged and `HEAD` sides, not
   a revision that the caller names, and only the files inside the view.
+- For a symbol claim the notice looks closer:
+  - It names the file when the change falls in the symbol's lines, not when it touches another symbol of the file.
+  - Else it names the touched files that use the symbol: they import its file, directly or through files that re-export
+    it, and a line that is new in them names it. A member counts after `.` or `::`, a constructor by its class.
+  - A use counts only when the claim was made in another worktree. A merge can be clean there and still break the code.
 - The caller is `ARCHAGENT_SESSION`, else the agent's session, else the view's. Without one, claims made in the same
   worktree count as the caller's own. When two sessions share a worktree, the notice says that the edit may be the
   claimant's: changes are not attributed inside a worktree.
 - Pushed events and `--no-daemon` checks do not report claims.
 - A claim lapses when it is released or its session ends. `claim list --all` still shows it.
 - Limits: overlap is on files that exist, so two globs on a new directory do not conflict.
-  Overlap through import edges is not built.
+  A use is found by name, not by type: `x.stop()` counts for `Plan.stop` when the file imports `Plan`'s file, and a
+  call through a renamed import does not. Claims on contexts, layers and globs give no notice about uses.
 
 **Claims between sessions (milestone 5, ADR 18, steps 1 to 3):** the hook makes and checks claims.
 
@@ -64,5 +70,5 @@
 - The holder is told once: a line for the agent at its next `UserPromptSubmit` or `PreToolUse`, and a toast on the
   card, which lists the sharers after the owner.
 - Limits: the asked edits live in the daemon's memory, so a restart forgets them and the next edit asks again. Two
-  sessions whose edits of one symbol come at the same moment can both claim it. Check notices still compare files,
-  so a check names a claim on another symbol of a file it touches.
+  sessions whose edits of one symbol come at the same moment can both claim it. When a
+  file has two changes, a check counts every line between them as changed.

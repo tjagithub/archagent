@@ -112,3 +112,11 @@ fn a_raw_identifier_names_its_symbol_without_r_hash() {
     let names: Vec<&str> = f.symbols.iter().map(|s| s.name.as_str()).collect();
     assert_eq!(names, ["type", "S", "S.match"]);
 }
+
+#[test]
+fn only_a_visible_use_is_a_reexport() {
+    let src = "use crate::a::A;\npub use crate::b::{B, C};\npub(crate) use crate::d::D;\nfn f() { crate::e::run() }\n";
+    let f = analyze("crates/a/src/lib.rs", src);
+    let passed: Vec<_> = f.imports.iter().filter(|i| i.reexport).map(|i| i.specifier.as_str()).collect();
+    assert_eq!(passed, ["crate::b::B", "crate::b::C", "crate::d::D"]);
+}

@@ -19,6 +19,7 @@ pub(crate) fn facts(file: &syn::File, src: &str) -> FileFacts {
         aliases: BTreeMap::new(),
         mods: BTreeSet::new(),
         seen: BTreeSet::new(),
+        reexport: false,
     };
     c.items(&file.items);
     c.local_uses();
@@ -34,6 +35,8 @@ struct Collector<'s> {
     /// Modules declared in this file.
     mods: BTreeSet<String>,
     seen: BTreeSet<String>,
+    /// The `use` being read is visible outside its module.
+    reexport: bool,
 }
 
 fn line(span: Span) -> u32 {
@@ -49,7 +52,7 @@ fn is_test(attrs: &[Attribute]) -> bool {
 impl Collector<'_> {
     fn import(&mut self, spec: String, at: u32) {
         if self.seen.insert(spec.clone()) {
-            self.facts.imports.push(Import { specifier: spec, line: at, names: None });
+            self.facts.imports.push(Import { specifier: spec, line: at, names: None, reexport: self.reexport });
         }
     }
 
@@ -122,7 +125,11 @@ impl Collector<'_> {
             let span = item.span();
             self.members(item);
             match item {
-                Item::Use(u) => self.use_tree(&u.tree, String::new(), line(span)),
+                Item::Use(u) => {
+                    self.reexport = !matches!(u.vis, Visibility::Inherited);
+                    self.use_tree(&u.tree, String::new(), line(span));
+                    self.reexport = false;
+                }
                 Item::Mod(m) if !is_test(&m.attrs) => {
                     self.mods.insert(m.ident.to_string());
                     if let Some((_, inner)) = &m.content {

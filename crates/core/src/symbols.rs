@@ -86,6 +86,22 @@ pub fn to_claim(old: &[Symbol], new: &[Symbol], change: Change) -> Vec<String> {
     out
 }
 
+/// `line` names the symbol: the name as a word, or for `Type.member` the member after `.` or `::`.
+/// A class is named where its constructor runs.
+pub fn named(line: &str, name: &str) -> bool {
+    let (member, word) = match name.rsplit_once('.') {
+        Some((class, "constructor")) => (false, class),
+        Some((_, member)) => (true, member),
+        None => (false, name),
+    };
+    let part = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    line.match_indices(word).any(|(at, _)| {
+        let (head, tail) = (&line[..at], &line[at + word.len()..]);
+        let whole = !head.ends_with(part) && !tail.starts_with(part);
+        whole && (!member || head.ends_with('.') || head.ends_with("::"))
+    })
+}
+
 /// Two claims on the same file overlap when their spans share a line.
 pub fn overlap(symbols: &[Symbol], a: &str, b: &str) -> bool {
     let (a, b) = (spans(symbols, a), spans(symbols, b));

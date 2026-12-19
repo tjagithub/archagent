@@ -101,8 +101,14 @@ impl Collector<'_> {
     fn import(&mut self, specifier: Option<&str>, span: Span, names: Option<Vec<String>>) {
         if let Some(specifier) = specifier.and_then(|s| s.split('?').next()) {
             let line = self.lines.line(span);
-            self.facts.imports.push(Import { specifier: specifier.into(), line, names });
+            self.facts.imports.push(Import { specifier: specifier.into(), line, names, reexport: false });
         }
+    }
+
+    fn reexport(&mut self, specifier: Option<&str>, span: Span, names: Option<Vec<String>>) {
+        let known = self.facts.imports.len();
+        self.import(specifier, span, names);
+        self.facts.imports[known..].iter_mut().for_each(|i| i.reexport = true);
     }
 
     fn declaration(&mut self, decl: &Declaration, exported: bool) {
@@ -150,10 +156,10 @@ impl Collector<'_> {
                 self.import(i.source.value.as_str(), i.span, Some(i.specifiers.as_ref().map_or(vec![], |s| bound(s))));
             }
             ModuleDeclaration::ExportAllDeclaration(e) => {
-                self.import(e.source.value.as_str(), e.span, e.exported.as_ref().map(|_| vec![]));
+                self.reexport(e.source.value.as_str(), e.span, e.exported.as_ref().map(|_| vec![]));
             }
             // Re-exported names are not bound in this file.
-            ModuleDeclaration::ExportFromDeclaration(e) => self.import(e.source.value.as_str(), e.span, Some(vec![])),
+            ModuleDeclaration::ExportFromDeclaration(e) => self.reexport(e.source.value.as_str(), e.span, Some(vec![])),
             ModuleDeclaration::ExportDeclaration(e) => self.declaration(&e.declaration, true),
             ModuleDeclaration::ExportDefaultDeclaration(e) => match &e.declaration {
                 ExportDefaultDeclarationKind::FunctionDeclaration(f) => {

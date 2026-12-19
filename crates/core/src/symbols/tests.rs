@@ -57,6 +57,25 @@ fn an_edit_claims_the_members_it_changes_or_adds() {
 }
 
 #[test]
+fn a_line_names_a_symbol_by_whole_words() {
+    for (line, name, expected) in [
+        ("let p = plan(1);", "plan", true),
+        ("let p = replan(1) + plan2;", "plan", false),
+        ("$plan + plan_", "plan", false),
+        ("replan(); plan();", "plan", true),
+        ("p.stop();", "Plan.stop", true),
+        ("Plan::stop(p)", "Plan.stop", true),
+        ("stop();", "Plan.stop", false),
+        ("p.stopped()", "Plan.stop", false),
+        ("new Plan()", "Plan.constructor", true),
+        ("new Other()", "Plan.constructor", false),
+        ("é.plan", "plan", true),
+    ] {
+        assert_eq!(named(line, name), expected, "{name} in {line}");
+    }
+}
+
+#[test]
 fn a_claim_on_a_path_with_a_hash_round_trips() {
     assert_eq!(scope(&claim("docs/#1.ts", "f")), Some(("docs/#1.ts", "f")));
 }
@@ -179,5 +198,17 @@ proptest! {
             prop_assert!(!path.is_empty() && !name.is_empty() && !name.contains('#'));
             prop_assert_eq!(claim(path, name), text);
         }
+    }
+
+    #[test]
+    fn a_name_is_found_between_any_separators(name in "[a-z]{1,6}", head in "([a-z]{0,4}[ (.,])?", tail in "([ ).,][a-z]{0,4})?") {
+        let (alone, joined) = (format!("{head}{name}{tail}"), format!("{head}_{name}_{tail}"));
+        prop_assert!(named(&alone, &name));
+        prop_assert!(!named(&joined, &name) || head.contains(&name) || tail.contains(&name));
+    }
+
+    #[test]
+    fn named_never_panics(line in "\\PC{0,30}", name in "\\PC{0,6}") {
+        named(&line, &name);
     }
 }
