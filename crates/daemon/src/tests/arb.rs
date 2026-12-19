@@ -126,6 +126,7 @@ pub(crate) fn claim() -> impl Strategy<Value = Claim> {
         session,
         worktree,
         scope,
+        blob: None,
         reason,
         at,
         released,

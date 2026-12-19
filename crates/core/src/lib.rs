@@ -9,6 +9,7 @@ pub mod facts;
 pub mod finding;
 pub mod inbox;
 pub mod level;
+pub mod lines;
 pub mod moves;
 pub mod runtime;
 pub mod symbols;

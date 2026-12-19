@@ -31,8 +31,10 @@ jq --arg v "$version" '.version = $v' "$manifest" >"$manifest.new" && mv "$manif
 cargo update -q --workspace
 now=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "archagent") | .version')
 [[ $now == "$version" ]] || die "Cargo.toml still says $now"
+usage=crates/cli/archagent.usage.kdl
+UPDATE_USAGE=1 cargo test -q -p archagent the_usage_spec_is_current >/dev/null
 
-git add Cargo.toml Cargo.lock "$manifest"
+git add Cargo.toml Cargo.lock "$manifest" "$usage"
 git commit -q -m "release: $tag"
 git tag -a "$tag" -m "archagent $version"
 git push -q origin main

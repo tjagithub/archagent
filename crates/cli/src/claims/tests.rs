@@ -16,6 +16,7 @@ fn claim() -> impl Strategy<Value = Claim> {
         session,
         worktree: PathBuf::from("/w"),
         scope,
+        blob: None,
         reason,
         at: 0,
         released,

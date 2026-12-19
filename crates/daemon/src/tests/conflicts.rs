@@ -9,7 +9,8 @@ use crate::lock;
 const PATH: &str = "src/domain/order.ts";
 
 fn claim(r: &Repo, session: &str, scope: &str) -> String {
-    let new = NewClaim { session: session.into(), worktree: r.dir.clone(), scope: scope.into(), reason: None };
+    let new =
+        NewClaim { session: session.into(), worktree: r.dir.clone(), scope: scope.into(), reason: None, blob: None };
     r.state.store.claim(&new).unwrap().id
 }
 

@@ -1,6 +1,6 @@
 # 18. Sessions coordinate through named claims, symbol claims and a trial merge
 
-- Status: accepted (milestone 5 built, without `lines:` claims)
+- Status: accepted (milestone 5 built)
 - Date: 2026-12-12
 
 > In the context of several agent sessions that change the same repository, often the same file, facing claims nobody makes, conflicts found only at merge time, and agents that cannot tell who holds a scope, we decided for claims made on the first edit, conflicts that name the other session and go to the user or to the agents, claims on symbols that follow the code, and a trial merge against the other sessions' worktrees before each edit, and neglected line-range reservations and an archagent message channel, to achieve two sessions that each own a method of one file and still merge cleanly, accepting symbol spans in the language facts, a blob merge in the daemon, and semantic conflicts that a clean merge does not show.
@@ -44,7 +44,7 @@
   of each definition and of each member with a body, so a claim covers the code wherever it moves.
 - A symbol a session creates is its own. Two sessions can each claim one method of the same type or file.
 - `lines:<path>:<a>-<b>` is the fallback for files no adapter reads, mapped through the holder's diff after each
-  edit. Markdown sections use their heading once `lang-md` exists (ADR 17).
+  edit. Built 2026-12-19 on the committed file and its blob ID (decision log). Markdown sections use their heading once `lang-md` exists (ADR 17).
 
 ### A trial merge before each edit
 

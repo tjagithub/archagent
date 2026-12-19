@@ -162,7 +162,13 @@ fn a_claim_is_shared_once_and_its_holder_told_once() {
     let (a, b) = (s.register(&new(None, None)).unwrap().id, s.register(&new(None, None)).unwrap().id);
     assert!(s.title(&b, "ui-tweaks").unwrap() && !s.title(&b, "ui-tweaks").unwrap());
     assert_eq!(s.session(&b).unwrap().title.as_deref(), Some("ui-tweaks"));
-    let new = NewClaim { session: a, worktree: PathBuf::from("/repo"), scope: "context:billing".into(), reason: None };
+    let new = NewClaim {
+        session: a,
+        worktree: PathBuf::from("/repo"),
+        scope: "context:billing".into(),
+        reason: None,
+        blob: None,
+    };
     let id = s.claim(&new).unwrap().id;
     assert!(s.share(&id, &b, Some("ui-tweaks".into())).unwrap() && !s.share(&id, &b, None).unwrap());
     s.told(&id, &b).unwrap();

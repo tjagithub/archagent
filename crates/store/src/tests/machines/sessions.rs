@@ -31,7 +31,8 @@ enum SessionOp {
 fn session_op(s: &Store, id: &str, op: SessionOp) -> String {
     let wt = Path::new("/repo/wt");
     let view = NewView { worktree: "/repo".into(), session: Some(id.into()), ..NewView::default() };
-    let claim = NewClaim { session: id.into(), worktree: "/repo".into(), scope: "src/**".into(), reason: None };
+    let claim =
+        NewClaim { session: id.into(), worktree: "/repo".into(), scope: "src/**".into(), reason: None, blob: None };
     match op {
         SessionOp::Register => shown(s.register(&session(Some("c"), None)), |n| (n.id == id).to_string()),
         SessionOp::End => shown(s.end(id, EndReason::ProcessExited), |ids| format!("ended {}", ids.len())),

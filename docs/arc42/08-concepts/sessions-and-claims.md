@@ -21,7 +21,7 @@
 - Claims reserve graph scope: a bounded context, a module or a SKOS concept. archagent owns claims.
 
 **Claims as built (milestone 3):** a scope is `context:<name>`, `layer:<name>`, `symbol:<path>#<name>`
-(milestone 5) or a path glob. Concepts do not exist yet.
+(milestone 5), `lines:<path>:<first>-<last>` or a path glob. Concepts do not exist yet.
 
 - `context:shipping` names a `[[context]]` block. `context:packages/core` names a package or crate directory, and
   `context:/` the root one. A file belongs to one context (see [Vectors](vectors.md)), so a claim on an outer context
@@ -41,6 +41,9 @@
   worktree count as the caller's own. When two sessions share a worktree, the notice says that the edit may be the
   claimant's: changes are not attributed inside a worktree.
 - Pushed events and `--no-daemon` checks do not report claims.
+- A `lines:` claim counts the lines of the file as HEAD had it when the claim was made, and stores that blob's ID. A
+  diff of the blob and a worktree's file places the lines there. It is for files no adapter reads; source takes
+  `symbol:`. `claim acquire` refuses a file that HEAD lacks. Files the rules do not read, such as Markdown, get no notice.
 - A claim lapses when it is released or its session ends. `claim list --all` still shows it.
 - Limits: overlap is on files that exist, so two globs on a new directory do not conflict.
   A use is found by name, not by type: `x.stop()` counts for `Plan.stop` when the file imports `Plan`'s file, and a
@@ -53,7 +56,9 @@
 - An edit (`PreToolUse` on `Edit` and `Write`) claims the symbols it changes or creates, `symbol:<path>#<name>`, with
   the reason `first edit: <path>`. Symbols that a claim of the session, or one shared with it, covers are left out.
   - The innermost symbol counts: `Plan.stop`, not `Plan`. A method added to a class claims the method only.
-  - A new file, and one no adapter reads (Markdown, TOML), is claimed whole, by its path.
+  - A file no adapter reads (Markdown, TOML) is claimed by `lines:`, the committed lines that the change replaces.
+    Inserted text claims the place it went to (`12-11`: before line 12).
+  - A new or binary file, and one HEAD lacks that the rules do not read, is claimed whole, by its path.
   - A line outside every symbol, such as an import, claims nothing.
   - A wider scope, such as a context before a large change, needs `claim acquire`.
 - A symbol claim covers the lines of the definition in the file as it is before the edit, wherever they moved. A claim
@@ -69,7 +74,8 @@
   nothing there itself. A file with other text drops the question; one still unchanged keeps it.
 - The holder is told once: a line for the agent at its next `UserPromptSubmit` or `PreToolUse`, and a toast on the
   card, which lists the sharers after the owner.
-- Limits: the asked edits live in the daemon's memory, so a restart forgets them and the next edit asks again. Two
+- Limits: in one worktree, text that two sessions insert at the same place cannot be told apart: a change of it asks
+  each of them about the other. The asked edits live in the daemon's memory, so a restart forgets them and the next edit asks again. Two
   sessions whose edits of one symbol come at the same moment can both claim it. When a
   file has two changes, a check counts every line between them as changed.
 

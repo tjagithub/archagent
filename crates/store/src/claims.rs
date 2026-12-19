@@ -14,6 +14,9 @@ pub struct Claim {
     pub worktree: PathBuf,
     /// `context:<name>`, `layer:<name>` or a path glob.
     pub scope: String,
+    /// For a `lines:` scope, the blob whose lines it counts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blob: Option<String>,
     pub reason: Option<String>,
     /// Unix seconds.
     pub at: i64,
@@ -40,6 +43,7 @@ pub struct NewClaim {
     pub session: String,
     pub worktree: PathBuf,
     pub scope: String,
+    pub blob: Option<String>,
     pub reason: Option<String>,
 }
 
@@ -65,6 +69,7 @@ impl Store {
                     session: new.session.clone(),
                     worktree: new.worktree.clone(),
                     scope: new.scope.clone(),
+                    blob: new.blob.clone(),
                     reason: new.reason.clone(),
                     at: now(),
                     released: None,

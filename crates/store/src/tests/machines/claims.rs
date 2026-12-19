@@ -52,7 +52,8 @@ fn claim_in(state: ClaimState) -> (Store, String) {
     for _ in 0..3 {
         s.register(&session(None, None)).unwrap();
     }
-    let new = NewClaim { session: "1".into(), worktree: "/repo".into(), scope: "src/**".into(), reason: None };
+    let new =
+        NewClaim { session: "1".into(), worktree: "/repo".into(), scope: "src/**".into(), reason: None, blob: None };
     let id = s.claim(&new).unwrap().id;
     match state {
         ClaimState::Live => {}

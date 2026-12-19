@@ -56,7 +56,7 @@ proptest! {
             match op {
                 Op::Claim(i) => {
                     let scope = format!("src/{i}/**");
-                    match s.claim(&NewClaim { session: sessions[i].clone(), worktree: "/repo".into(), scope, reason: None }) {
+                    match s.claim(&NewClaim { session: sessions[i].clone(), worktree: "/repo".into(), scope, reason: None , blob: None }) {
                         Ok(c) => {
                             prop_assert!(!ended[i] && c.id == id(claims.len()));
                             claims.push((i, None, vec![]));

@@ -45,6 +45,11 @@ impl Changes {
         }
     }
 
+    /// Both texts of a touched file that was and still is.
+    pub fn texts(&self, path: &str) -> Option<(&str, &str)> {
+        self.before.get(path).map(String::as_str).zip(self.after.get(path).map(String::as_str))
+    }
+
     /// Touched files that import `path` and have a line that names `name` and that the file did not have before.
     pub fn uses(&self, path: &str, name: &str) -> Vec<&str> {
         let added = |file: &str| {

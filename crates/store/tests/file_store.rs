@@ -38,8 +38,13 @@ fn fill(s: &Store) -> String {
     s.turn_ended(&id, Path::new("/repo"), "abc").unwrap();
     let other = s.register(&session(None)).unwrap().id;
     s.end(&other, EndReason::ProcessExited).unwrap();
-    let claim =
-        NewClaim { session: id.clone(), worktree: "/repo".into(), scope: "src/**".into(), reason: Some("r".into()) };
+    let claim = NewClaim {
+        session: id.clone(),
+        worktree: "/repo".into(),
+        scope: "src/**".into(),
+        reason: Some("r".into()),
+        blob: None,
+    };
     let c = s.claim(&claim).unwrap().id;
     s.share(&c, &other, Some("t".into())).unwrap();
     let v =
@@ -76,7 +81,7 @@ fn everything_survives_a_reopen_and_numbering_goes_on() {
     assert_eq!(snapshot(&s), before);
     assert_eq!(s.register(&NewSession { client: Some("k".into()), ..session(None) }).unwrap().id, id);
     assert_eq!(s.register(&session(None)).unwrap().id, "3");
-    let claim = NewClaim { session: id.clone(), worktree: "/repo".into(), scope: "x".into(), reason: None };
+    let claim = NewClaim { session: id.clone(), worktree: "/repo".into(), scope: "x".into(), reason: None, blob: None };
     assert_eq!(s.claim(&claim).unwrap().id, "c2");
     assert_eq!(s.open_view(&NewView { worktree: "/repo".into(), ..NewView::default() }).unwrap().id, "v2");
     assert_eq!(s.append_event(b"e2").unwrap(), 2);

@@ -3,6 +3,7 @@
 
 mod cli;
 mod git;
+mod lines;
 mod merge;
 mod moves;
 mod notes;
@@ -10,6 +11,7 @@ mod range;
 mod worktrees;
 
 pub use git::blob_id;
+pub use lines::moves as line_moves;
 pub use merge::Trial;
 pub use notes::NOTES_REF;
 pub use range::{Spec, parse_range};

@@ -19,6 +19,7 @@ mod memory;
 mod options;
 mod outbox;
 mod overview;
+mod placed;
 pub mod protocol;
 mod rpc;
 mod server;

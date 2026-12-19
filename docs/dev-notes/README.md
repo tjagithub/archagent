@@ -102,3 +102,4 @@ below. Reference that stays true goes to its own file instead:
 - an edit that would not merge with another session's is refused (`feat/trial-merge`)
 - a function without a name is named by its place (`fix/anonymous-function-names`)
 - the first minor release did not resolve (`fix/release-path-versions`)
+- claims on lines of files no adapter reads (`feat/line-claims`)

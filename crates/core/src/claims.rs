@@ -1,5 +1,5 @@
-//! Claim scopes (ADR 7): `layer:<name>`, `context:<name>`, `symbol:<path>#<name>` or a path glob, resolved to
-//! the files they cover. A symbol covers only its lines in that file ([`crate::symbols`]).
+//! Claim scopes (ADR 7): `layer:<name>`, `context:<name>`, `symbol:<path>#<name>`, `lines:<path>:<first>-<last>`
+//! or a path glob, resolved to the files they cover. The two middle ones cover only some lines of their file.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -71,7 +71,11 @@ pub fn files<'a>(
         let layer = config.layers.iter().find(|l| l.name == name);
         return matching(&layer.ok_or_else(|| format!("no layer {name} in archagent.toml"))?.paths, scope, &paths);
     }
-    if let Some((path, _)) = crate::symbols::scope(scope) {
+    let part = crate::symbols::scope(scope).map(|(p, _)| p).or_else(|| crate::lines::scope(scope).map(|(p, _)| p));
+    if part.is_none() && scope.starts_with("lines:") {
+        return Err(format!("{scope} is not lines:<path>:<first>-<last>"));
+    }
+    if let Some(path) = part {
         if !paths.contains(&path) {
             return Err(format!("no file {path} for {scope}"));
         }
