@@ -18,7 +18,7 @@ use crate::protocol::{ENGINE_ERROR, RpcError};
 use crate::rpc::{engine_for, rpc_error, store_error};
 use crate::state::{Asked, State};
 
-fn digest(bytes: &[u8]) -> u64 {
+pub(crate) fn digest(bytes: &[u8]) -> u64 {
     let mut h = DefaultHasher::new();
     bytes.hash(&mut h);
     h.finish()

@@ -113,3 +113,30 @@ fn inside_an_agent_a_claim_goes_to_the_agent_s_session() {
     assert_eq!(sessions[0]["client"], "claude:agent-a");
     assert_eq!(r.json(&["claim", "list"])[0]["session"], sessions[0]["id"]);
 }
+
+#[test]
+fn a_codex_session_belongs_to_the_process_named_codex() {
+    let r = Repo::new();
+    let codex = r.path().join("codex");
+    std::os::unix::fs::symlink("/bin/bash", &codex).unwrap();
+    let script = r#""$0" session register >/dev/null; "$0" --json session list; echo $$"#;
+    let mut c = std::process::Command::new(&codex);
+    c.args(["-c", script, env!("CARGO_BIN_EXE_archagent")]).current_dir(r.path()).env("CODEX_THREAD_ID", "t1");
+    for k in ["ARCHAGENT_SESSION", "ARCHAGENT_VIEW", "ARCHAGENT_NO_DAEMON", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID"] {
+        c.env_remove(k);
+    }
+    let out = String::from_utf8(c.output().unwrap().stdout).unwrap();
+    let (list, pid) = out.trim().rsplit_once('\n').unwrap();
+    let list: serde_json::Value = serde_json::from_str(list).unwrap();
+    assert_eq!((&list[0]["harness"], list[0]["pid"].to_string()), (&"codex".into(), pid.to_owned()), "{list}");
+}
+
+#[test]
+fn the_permits_of_the_machine_can_be_moved_and_counted() {
+    let r = Repo::new();
+    let permits = tempfile::tempdir().unwrap();
+    let env = [("ARCHAGENT_PERMITS", "1"), ("ARCHAGENT_PERMITS_DIR", permits.path().to_str().unwrap())];
+    let (code, out, err) = r.cli(&["check", "run"], &env);
+    assert_eq!(code, 0, "{out}{err}");
+    assert_eq!(std::fs::read_dir(permits.path()).unwrap().count(), 1);
+}

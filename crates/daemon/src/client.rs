@@ -207,3 +207,6 @@ fn unlocked(path: &Path) -> io::Result<bool> {
     });
     free.recv_timeout(START_TIMEOUT).map_or(Ok(false), |locked| locked.map(|()| true))
 }
+
+#[cfg(test)]
+mod tests;

@@ -3,13 +3,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use archagent_broker::Headroom;
 use archagent_engine::{Engine, EngineError};
 use archagent_store::StoreError;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::protocol::{ENGINE_ERROR, INVALID_PARAMS, RpcError};
+use crate::protocol::{BUSY, ENGINE_ERROR, INVALID_PARAMS, RpcError};
 use crate::state::State;
 
 pub(crate) fn rpc_error(code: i64, e: impl std::fmt::Display) -> RpcError {
@@ -27,6 +28,14 @@ pub(crate) fn ok<T: Serialize>(v: T) -> Result<Value, RpcError> {
 pub(crate) fn engine_for(state: &State, dir: &Path) -> Result<Arc<Engine>, RpcError> {
     let engine = state.resolve_root(dir).and_then(|root| state.engine(&root));
     engine.map_err(|e: EngineError| rpc_error(ENGINE_ERROR, e))
+}
+
+/// Refuses work that needs memory while the machine is nearly out of it.
+pub(crate) fn room(h: &Headroom) -> Result<(), RpcError> {
+    if h.critical() {
+        return Err(rpc_error(BUSY, format!("memory is low ({}% free); try again", h.mem_free_pct.unwrap_or(0))));
+    }
+    Ok(())
 }
 
 /// The worktree that contains `dir`.

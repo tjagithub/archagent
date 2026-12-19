@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::client::{ClientError, locate};
 use crate::options::Options;
 use crate::protocol::*;
-use crate::rpc::{engine_for, ok, params, rpc_error, store_error};
+use crate::rpc::{engine_for, ok, params, room, rpc_error, store_error};
 use crate::state::State;
 use crate::{liveness, sessions, watch};
 
@@ -75,17 +75,8 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
         if state.is_stopping() {
             break;
         }
-        let Ok(mut stream) = stream else { continue };
-        if state.connections.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
-            state.connections.fetch_sub(1, Ordering::SeqCst);
-            reply(&mut stream, Value::Null, Err(rpc_error(BUSY, "too many connections")));
-            continue;
-        }
-        let s = state.clone();
-        thread::spawn(move || {
-            connection(&s, stream);
-            s.connections.fetch_sub(1, Ordering::SeqCst);
-        });
+        let Ok(stream) = stream else { continue };
+        accept(&state, stream);
     }
     state.pool.close();
     state.subscribers.close_all();
@@ -95,6 +86,20 @@ pub fn serve(dir: &Path, opts: Options) -> Result<(), DaemonError> {
     drop(lock);
     eprintln!("archagent daemon stopped");
     Ok(())
+}
+
+/// Serves the connection on its own thread, or refuses it when there are too many.
+fn accept(state: &Arc<State>, mut stream: UnixStream) {
+    if state.connections.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+        state.connections.fetch_sub(1, Ordering::SeqCst);
+        reply(&mut stream, Value::Null, Err(rpc_error(BUSY, "too many connections")));
+        return;
+    }
+    let s = state.clone();
+    thread::spawn(move || {
+        connection(&s, stream);
+        s.connections.fetch_sub(1, Ordering::SeqCst);
+    });
 }
 
 fn reply(out: &mut UnixStream, id: Value, result: Result<Value, RpcError>) -> bool {
@@ -213,10 +218,7 @@ fn dispatch(state: &Arc<State>, method: &str, p: Value) -> Result<Value, RpcErro
             | "view.show"
             | "view.close"
     ) {
-        let h = state.sample_headroom();
-        if h.critical() {
-            return Err(rpc_error(BUSY, format!("memory is low ({}% free); try again", h.mem_free_pct.unwrap_or(0))));
-        }
+        room(&state.sample_headroom())?;
         let (s, m) = (state.clone(), method.to_string());
         let job = move || {
             let _job = s.job();
@@ -282,3 +284,6 @@ fn work(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
         _ => Err(rpc_error(METHOD_NOT_FOUND, format!("unknown method {method}"))),
     }
 }
+
+#[cfg(test)]
+mod tests;

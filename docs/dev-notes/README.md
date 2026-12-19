@@ -91,3 +91,7 @@ below. Reference that stays true goes to its own file instead:
 - what the stopped coverage agents did (`test/crate-coverage`)
 - an edit claims the symbols it changes (`feat/edit-claims`)
 - every command of the cli is tested (`test/cli-coverage`)
+
+## [2026-12-19](2026-12-19.md)
+
+- the daemon's refusals, its client and the self-update are tested (`test/daemon-coverage`)

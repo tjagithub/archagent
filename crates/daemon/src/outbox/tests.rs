@@ -5,12 +5,13 @@ use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use archagent_broker::{Full, Mailbox};
 use archagent_store::{KEEP_EVENTS, Store};
 use proptest::option::of;
 use proptest::prelude::*;
 use serde_json::json;
 
-use super::{Filter, Subscribers, message};
+use super::{Filter, Subscribers, message, write_all};
 use crate::protocol::{Event, Notice};
 use crate::tests::arb::{event, notice, path};
 
@@ -151,4 +152,25 @@ fn events_trimmed_from_the_log_count_as_missed_on_the_first_replayed() {
     let got = read(&mut r, 2);
     let first = KEEP_EVENTS + 5;
     assert_eq!(got.iter().map(|e| (e.seq, e.missed)).collect::<Vec<_>>(), [(first, 6), (first + 1, 0)]);
+}
+
+#[test]
+fn a_logged_event_that_does_not_parse_is_left_out_of_a_replay() {
+    let (subs, store) = (Subscribers::default(), Store::in_memory().unwrap());
+    store.append_event(b"from another version").unwrap();
+    subs.publish(&store, changed("/a", 1), 0);
+    let (id, mut r) = subscribe(&subs, &store, None, Some(0));
+    assert_eq!(read(&mut r, 1)[0].seq, 2);
+    subs.remove(id + 1);
+    assert_eq!(subs.count(), 1, "removing an unknown subscriber leaves the others");
+}
+
+#[test]
+fn the_writer_of_a_reader_that_left_closes_the_outbox() {
+    let (ours, theirs) = UnixStream::pair().unwrap();
+    drop(ours);
+    let outbox = Mailbox::new(4, Full::DropOldest);
+    (0..2).for_each(|k| drop(outbox.send(changed("/a", k))));
+    write_all(theirs, &outbox);
+    assert!(outbox.is_closed() && outbox.len() == 1, "it stops at the first event it cannot write");
 }
