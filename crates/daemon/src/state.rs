@@ -28,7 +28,7 @@ mod asks;
 mod last;
 mod status;
 
-pub(crate) use asks::{Asked, Asks};
+pub(crate) use asks::{Asked, Asks, Clashes};
 pub(crate) use last::{LastCheck, severe_first};
 
 struct Tracked {
@@ -60,6 +60,7 @@ pub(crate) struct State {
     pub(crate) update: Option<Arc<crate::update::Update>>,
     /// Edits in other sessions' claims that the user was asked about.
     pub(crate) asked: Asks,
+    pub(crate) clashes: Clashes,
 }
 
 impl State {
@@ -108,6 +109,7 @@ impl State {
             watched: Mutex::new(BTreeSet::new()),
             update: crate::update::Update::from_env().map(Arc::new),
             asked: Asks::default(),
+            clashes: Clashes::default(),
         }
     }
 

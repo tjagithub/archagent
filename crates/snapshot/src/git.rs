@@ -49,12 +49,16 @@ pub fn merge_base(repo: &gix::Repository, a: &str, b: &str) -> Option<String> {
 
 /// The text of the blob at `path` in the tree of `rev`; `None` when there is no such blob.
 pub fn text_at(repo: &gix::Repository, rev: &str, path: &str) -> Result<Option<String>> {
+    Ok(blob_at(repo, rev, path)?.map(|data| String::from_utf8_lossy(&data).into_owned()))
+}
+
+pub fn blob_at(repo: &gix::Repository, rev: &str, path: &str) -> Result<Option<Vec<u8>>> {
     let tree = repo.rev_parse_single(rev).map_err(err)?.object().map_err(err)?.peel_to_tree().map_err(err)?;
     let Some(entry) = tree.lookup_entry_by_path(path).map_err(err)? else { return Ok(None) };
     if !entry.mode().is_blob_or_symlink() {
         return Ok(None);
     }
-    Ok(Some(String::from_utf8_lossy(&entry.object().map_err(err)?.data).into_owned()))
+    Ok(Some(entry.object().map_err(err)?.data.clone()))
 }
 
 #[hotpath::measure]

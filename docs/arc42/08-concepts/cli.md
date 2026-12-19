@@ -77,6 +77,7 @@ same command for five events in `.claude/settings.json`, but not both, or each e
 - `PreToolUse`: refuses an edit that adds an enforced `layers` or `package-paths` finding. Nothing is written; the
   reason names the fix. An edit to `archagent.toml` goes to the user with the old and new hash; a run without a user
   refuses it. An edit in another session's claim goes to the user, or is refused (Sessions and claims, milestone 5).
+  An edit that would not merge with another session's change of the file is refused.
 - `UserPromptSubmit`: keeps the session's custom title and tells the agent which sessions the user let into its
   claims. It answers nothing otherwise.
 - `Stop`: checks base → worktree with every rule. Enforced findings that this session was not sent yet keep the agent
@@ -86,6 +87,7 @@ same command for five events in `.claude/settings.json`, but not both, or each e
   also keeps the agent working, once. `check run` uses the worktree's rules alone.
 - The stop checks the session's directory and every other worktree it edited a file in. What was open in a worktree
   before the first edit there is not held against the agent.
+- It also merges each changed file with the other sessions' worktrees and sends a clash back once.
 - After a turn with changes the user gets one line per worktree, and the new findings by name (at most 5):
 
   ```text

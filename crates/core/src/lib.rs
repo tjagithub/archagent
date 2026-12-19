@@ -1,6 +1,7 @@
 //! Config, module levels, views, findings and delivery shared by every archagent crate.
 
 pub mod claims;
+pub mod clash;
 pub mod config;
 pub mod contexts;
 pub mod delivery;

@@ -10,7 +10,7 @@ use archagent_engine::{CheckOutput, Hidden};
 use serde_json::{Value, json};
 
 use crate::text::{count, finding};
-use crate::{Port, root, rules};
+use crate::{Port, clash, root, rules};
 
 /// The user's note names this many findings.
 const LISTED: usize = 5;
@@ -72,6 +72,21 @@ impl Place {
                 result(&found, self.again, &self.command()).iter().for_each(|n| self.note(n, out));
             }
             Err(e) => self.note(&format!("the rules were not checked: {e:#}"), out),
+        }
+        if !self.again {
+            self.merges(port, out);
+        }
+    }
+
+    /// Sent once, and not while the agent is held at the end already: the other session may have to move.
+    fn merges(&self, port: &mut dyn Port, out: &mut Outcome) {
+        match port.trial_turn(&self.root) {
+            Ok(clashes) if clashes.is_empty() => {}
+            Ok(clashes) => {
+                self.reason(&clash::at_end(&clashes), out);
+                clashes.iter().for_each(|c| self.note(&format!("{}, sent back to the agent", clash::line(c)), out));
+            }
+            Err(e) => self.note(&format!("the merge with other sessions was not tried: {e:#}"), out),
         }
     }
 

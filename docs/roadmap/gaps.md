@@ -46,5 +46,7 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
 - Staged changes and new commits do not trigger a recheck; only worktree files do.
 - Levels such as `tests` match paths only, so a `#[cfg(test)] mod tests` inside a source file gets the rules of
   production code. The Rust adapter already recognizes `cfg(test)`, and facts hold symbol spans to build on.
+- The trial merge does not compare a file that one session deleted or renamed and another changed. Git reports that
+  conflict only at the merge.
 - Nothing limits what a session may edit: claims only protect it from other sessions. A parent agent cannot give a
   subagent a write scope ("these crates, test code only") that the hook enforces; "test code only" needs the line above.

@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use archagent_core::claims::{Holder, Joined};
 use archagent_core::config::OnConflict;
 
-fn who(session: &str, title: Option<&str>) -> String {
+pub(crate) fn who(session: &str, title: Option<&str>) -> String {
     title.map_or_else(|| format!("session {session}"), |t| format!("session {session} (\"{t}\")"))
 }
 

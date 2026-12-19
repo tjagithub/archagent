@@ -2,6 +2,7 @@
 //! The daemon answers through its state; without a daemon the CLI answers in-process. Both are a [`Port`].
 
 mod claims;
+mod clash;
 mod finish;
 mod intro;
 pub mod text;
@@ -12,6 +13,7 @@ use std::sync::Arc;
 use anyhow::Context;
 use archagent_core::Compared;
 use archagent_core::claims::{Holder, Joined};
+use archagent_core::clash::Clash;
 use archagent_core::config::FILE_NAME;
 use archagent_engine::{Agreed, Cache, CheckOutput, Engine, Hidden, Request, policy_sha};
 use archagent_snapshot::Repo;
@@ -36,6 +38,14 @@ pub trait Port {
     fn hidden(&mut self, root: &Path, again: bool) -> anyhow::Result<Option<Hidden>>;
     /// Other sessions' claims that cover `path`, which would get `text`. With none, the session claims its context.
     fn claim_edit(&mut self, _root: &Path, _path: &str, _text: &str) -> anyhow::Result<Vec<Holder>> {
+        Ok(vec![])
+    }
+    /// Where `text` at `path` would not merge with what another session made of the file in its worktree.
+    fn trial_edit(&mut self, _root: &Path, _path: &str, _text: &str) -> anyhow::Result<Vec<Clash>> {
+        Ok(vec![])
+    }
+    /// The same for every file the session changed in `root`, without what it was sent before.
+    fn trial_turn(&mut self, _root: &Path) -> anyhow::Result<Vec<Clash>> {
         Ok(vec![])
     }
     /// Sessions the user let into this session's claims since it was last told.
@@ -216,6 +226,15 @@ fn edit(tool: &ToolInput, port: &mut dyn Port) -> anyhow::Result<Option<Value>> 
     let path = path.to_string_lossy().into_owned();
     let found = port.check_edit(&root, &path, &text)?;
     let Some(first) = found.first() else {
+        let clashes = port.trial_edit(&root, &path, &text).unwrap_or_else(|e| {
+            eprintln!("archagent: no trial merge of {path}: {e:#}");
+            vec![]
+        });
+        if let Some(first) = clashes.first() {
+            let mut answer = decide("deny", &clash::refusal(&clashes, &path));
+            answer["systemMessage"] = json!(format!("archagent refused an edit: {}", clash::line(first)));
+            return Ok(Some(answer));
+        }
         let holders = port.claim_edit(&root, &path, &text)?;
         if holders.is_empty() {
             return Ok(None);

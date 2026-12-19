@@ -7,6 +7,7 @@ use std::sync::Arc;
 use anyhow::{Context, anyhow};
 use archagent_core::Compared;
 use archagent_core::claims::{Holder, Joined};
+use archagent_core::clash::Clash;
 use archagent_engine::{CheckOutput, Engine, Hidden};
 use archagent_hook::Port;
 use serde_json::Value;
@@ -108,6 +109,16 @@ impl Port for Daemon<'_> {
     fn claim_edit(&mut self, root: &Path, path: &str, text: &str) -> anyhow::Result<Vec<Holder>> {
         let Some(session) = &self.session else { return Ok(vec![]) };
         crate::conflicts::edit(self.state, session, root, path, text).map_err(fail)
+    }
+
+    fn trial_edit(&mut self, root: &Path, path: &str, text: &str) -> anyhow::Result<Vec<Clash>> {
+        let Some(session) = &self.session else { return Ok(vec![]) };
+        crate::trial::edit(self.state, session, root, path, text).map_err(fail)
+    }
+
+    fn trial_turn(&mut self, root: &Path) -> anyhow::Result<Vec<Clash>> {
+        let Some(session) = &self.session else { return Ok(vec![]) };
+        crate::trial::turn_end(self.state, session, root).map_err(fail)
     }
 
     fn joined(&mut self) -> anyhow::Result<Vec<Joined>> {

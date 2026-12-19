@@ -72,3 +72,24 @@
 - Limits: the asked edits live in the daemon's memory, so a restart forgets them and the next edit asks again. Two
   sessions whose edits of one symbol come at the same moment can both claim it. When a
   file has two changes, a check counts every line between them as changed.
+
+**The trial merge (milestone 5, ADR 18, step 4):** sessions in different worktrees stay mergeable.
+
+- Before an edit, the daemon merges three texts in memory: the file at the merge base of the two branches, this
+  worktree's file with the edit, and the other worktree's file on disk. Nothing is written to either worktree.
+- The other worktrees are those where an open session works, without the session's own ancestors and subagents.
+  Two sessions in one worktree never merge; only their claims apply.
+- A clash is refused. The text names the other session and its worktree, shows both sides, and gives the ways on: other
+  lines, the same lines, or an agreement through `ListAgents` and `SendMessage`. It comes after the rules and before
+  the question about a claim, and `on_conflict` does not change it.
+- Only a session whose change is in the file is named: the file differs there from what it was when the session
+  began. A session that claims the file comes first.
+- An edit is refused only for a clash it adds, so a file that clashes already can be resolved in steps.
+- At the end of a turn (`Stop`) every file the session's work changed is merged the same way, which finds changes made
+  through the shell. Each clash goes back to the agent once, and the user sees one line per file.
+- The merge finds a conflict when `git merge-file` does with the histogram algorithm. Where lines repeat, the lines
+  shown can be cut elsewhere than git cuts them. It reads `.gitattributes`. Line endings do not count. A binary file that both sides changed is a clash without lines.
+- Limits: a file that one side deleted or renamed is not compared. A file with a merge driver that git is configured to
+  run counts as merged, as the driver is not run here. The clashes sent live in the daemon's memory, so a restart
+  sends them again. An error of the merge lets the edit through, with a line in the daemon's log.
+

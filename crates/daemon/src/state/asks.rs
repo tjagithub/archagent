@@ -1,6 +1,6 @@
-//! Edits in other sessions' claims that the user was asked about (ADR 18); `conflicts` reads and settles them.
+//! What sessions were asked and sent about each other (ADR 18); `conflicts` and `trial` read it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -14,3 +14,6 @@ pub(crate) struct Asked {
 
 /// Session and claim ID to the edit asked about.
 pub(crate) type Asks = Mutex<HashMap<(String, String), Asked>>;
+
+/// Session and worktree to the hashes of the clashes sent at the end of the last turn there.
+pub(crate) type Clashes = Mutex<HashMap<(String, PathBuf), HashSet<u64>>>;
