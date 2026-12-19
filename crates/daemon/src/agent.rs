@@ -44,10 +44,11 @@ pub fn start_times(pids: &[u32]) -> HashMap<u32, String> {
 
 #[cfg(not(target_os = "linux"))]
 pub fn start_times(pids: &[u32]) -> HashMap<u32, String> {
-    if pids.is_empty() {
+    // Past the largest process ID, `ps` refuses the whole list.
+    let list = pids.iter().filter(|&&p| p <= 99_999).map(u32::to_string).collect::<Vec<_>>().join(",");
+    if list.is_empty() {
         return HashMap::new();
     }
-    let list = pids.iter().map(u32::to_string).collect::<Vec<_>>().join(",");
     let Some(out) = ps(&["-o", "pid=,stat=,lstart=", "-p", &list]) else { return HashMap::new() };
     out.lines()
         .filter_map(|line| {
@@ -77,3 +78,6 @@ fn ancestor(name: &str) -> Option<u32> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests;
