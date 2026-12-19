@@ -10,6 +10,8 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
 - `edit.check` does not read `Archagent-Accept` trailers, so an accepted finding that is gone is refused when written again.
 - The Stop hook repeats its note about a changed `archagent.toml` at every stop until the change is on the base branch
   and a new session starts.
+- The agreed rules are looked for on `main` or `master`. In a repository whose default branch has another name, a branch
+  that commits an `archagent.toml` with itself as `target` agrees to its own rules.
 - A complexity finding that crosses its budget is `new` and has no before value. It should show the original metric.
 - Not read as imports: `require()`, `new URL("./w.ts", import.meta.url)` and `import.meta.glob`. An `import()` with a
   computed specifier is skipped.

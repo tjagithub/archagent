@@ -148,3 +148,15 @@ fn notes_push_without_losing_a_concurrent_writer() {
     assert!(ec.recorded(&ra.commit).unwrap().iter().any(|r| r.current), "a's record survived b's push");
     assert!(ec.repo.note(&rb.commit).is_some(), "b's record arrived in {NOTES_REF}");
 }
+
+#[test]
+fn a_set_of_another_build_is_listed_but_not_reused() {
+    let tmp = repo("");
+    let engine = Engine::open(tmp.path()).unwrap();
+    let set = engine.record("HEAD").unwrap();
+    let note = engine.repo.note(&set.commit).unwrap();
+    engine.repo.set_note(&set.commit, &note.replace(&set.tool, "0.0.0-other")).unwrap();
+    let listed = engine.recorded("HEAD").unwrap();
+    assert_eq!(listed.iter().map(|r| (r.tool.as_str(), r.current)).collect::<Vec<_>>(), [("0.0.0-other", false)]);
+    assert!(!check(&engine, &[]).original.contains("recorded"));
+}

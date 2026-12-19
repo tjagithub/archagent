@@ -97,3 +97,4 @@ below. Reference that stays true goes to its own file instead:
 - the daemon's refusals, its client and the self-update are tested (`test/daemon-coverage`)
 - the TypeScript adapter is tested on every branch (`test/lang-ts-coverage`)
 - snapshots are tested without a repository, a revision or a remote that agrees (`test/snapshot-coverage`)
+- the engine is tested with views, other builds and other default branches (`test/engine-coverage`)
