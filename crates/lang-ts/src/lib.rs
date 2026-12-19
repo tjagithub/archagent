@@ -201,7 +201,7 @@ thread_local! {
     static ARENA: RefCell<Allocator> = RefCell::new(Allocator::default());
 }
 
-fn collect(allocator: &Allocator, path: &str, src: &str) -> FileFacts {
+fn collect(allocator: &Allocator, path: &str, src: &str) -> (FileFacts, Vec<String>) {
     let source_type = SourceType::from_path(path).unwrap_or_default();
     let ret = Parser::new(allocator, src, source_type).parse();
     let mut c = Collector { src, lines: Lines::new(src), facts: FileFacts::default() };
@@ -215,7 +215,7 @@ fn collect(allocator: &Allocator, path: &str, src: &str) -> FileFacts {
     }
     c.facts.imports.sort_by_key(|i| i.line);
     c.facts.parse_errors = ret.diagnostics.iter().map(|e| e.to_string()).collect();
-    c.facts
+    (c.facts, names::labels(&ret.program))
 }
 
 pub fn analyze(path: &str, src: &str) -> FileFacts {
@@ -225,14 +225,14 @@ pub fn analyze(path: &str, src: &str) -> FileFacts {
     if tsconfig::is_tsconfig(path) {
         return tsconfig::analyze(src);
     }
-    let mut facts = ARENA.with_borrow_mut(|arena| {
-        let facts = collect(arena, path, src);
+    let (mut facts, labels) = ARENA.with_borrow_mut(|arena| {
+        let collected = collect(arena, path, src);
         if arena.capacity() > KEEP_ARENA {
             *arena = Allocator::default();
         } else {
             arena.reset();
         }
-        facts
+        collected
     });
     // cccc parses again in its own arena; ours is reset by then.
     let report = cccc_es::analyze_source(Path::new(path), src);
@@ -245,12 +245,19 @@ pub fn analyze(path: &str, src: &str) -> FileFacts {
             cyclomatic: f.cyclomatic,
         });
     });
+    // Both walk the file outer before inner, so they pair up unless cccc gave up on it.
+    if labels.len() == facts.functions.len() {
+        for (f, label) in facts.functions.iter_mut().zip(labels).filter(|(f, _)| f.name == "<anonymous>") {
+            f.name = label;
+        }
+    }
     facts
 }
 
 mod fixed;
 mod manifest;
 mod members;
+mod names;
 mod nested;
 #[cfg(test)]
 mod tests;

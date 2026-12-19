@@ -14,6 +14,7 @@ oxc_ast = "0.160"
 oxc_ast_visit = "0.160"
 oxc_parser = "0.160"
 oxc_span = "0.160"
+oxc_syntax = "0.160"
 # Export conditions are tried in the order the manifest lists them.
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 

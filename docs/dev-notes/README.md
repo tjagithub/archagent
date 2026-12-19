@@ -100,4 +100,4 @@ below. Reference that stays true goes to its own file instead:
 - the engine is tested with views, other builds and other default branches (`test/engine-coverage`)
 - a check names a symbol it uses that another session changes (`feat/import-overlap`)
 - an edit that would not merge with another session's is refused (`feat/trial-merge`)
-
+- a function without a name is named by its place (`fix/anonymous-function-names`)
