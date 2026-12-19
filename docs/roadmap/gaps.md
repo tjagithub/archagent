@@ -22,6 +22,7 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
   An `Archagent-Accept` trailer names the old key, so it stops matching when the file moves later in the branch.
 - `conflicting-truth` misses one fact under two spellings (`maxRetries = 3`, `MAX_RETRIES = 5`), and a value that uses an
   imported constant (`5 * SECOND`), as each file is read on its own.
+- An import through a symbolic link resolves to the link, not to its target, so `layers` and `cycles` miss that edge.
 - No rule finds orphan files (files that nothing imports). It needs a list of entry points first.
 - Bare imports of workspace packages resolve through `package.json` `exports` (or `source`/`module`/`main`).
   tsconfig `paths` and `baseUrl` come from the nearest `tsconfig.json`/`jsconfig.json`, and `#x` imports from the

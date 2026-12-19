@@ -50,7 +50,8 @@ pub enum Source {
 pub struct Snapshot {
     pub label: String,
     pub files: BTreeMap<String, File>,
-    /// Every other path of the tree: files that were not kept, submodules and links to directories.
+    /// Every other path of the tree: files that were not kept, submodules and links. A link's target is read under
+    /// its own path, so reading it here too would count its code twice.
     pub others: Arc<BTreeSet<String>>,
     pub source: Source,
 }

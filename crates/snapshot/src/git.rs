@@ -60,7 +60,7 @@ pub fn tree(repo: &gix::Repository, sha: &str, keep: &dyn Fn(&str) -> bool) -> R
     let mut others = BTreeSet::new();
     for e in rec.records.into_iter().filter(|e| !e.mode.is_tree()) {
         let path = e.filepath.to_str_lossy().into_owned();
-        if e.mode.is_blob_or_symlink() && keep(&path) {
+        if e.mode.is_blob() && keep(&path) {
             files.insert(path, File { blob: e.oid.to_string() });
         } else {
             others.insert(path);
@@ -75,7 +75,7 @@ pub fn staged(repo: &gix::Repository, keep: &dyn Fn(&str) -> bool) -> Result<Sna
     let mut others = BTreeSet::new();
     for e in index.entries().iter().filter(|e| e.stage_raw() == 0) {
         let path = e.path(&index).to_str_lossy().into_owned();
-        if !e.mode.is_submodule() && keep(&path) {
+        if !e.mode.is_submodule() && e.mode != gix::index::entry::Mode::SYMLINK && keep(&path) {
             files.insert(path, File { blob: e.id.to_string() });
         } else {
             others.insert(path);
@@ -105,7 +105,8 @@ pub fn worktree(repo: &gix::Repository, root: &Path, keep: &dyn Fn(&str) -> bool
     });
     paths.extend(untracked.map(|e| e.rela_path.to_str_lossy().into_owned()));
     let mut files = BTreeMap::new();
-    let (kept, mut others): (BTreeSet<String>, BTreeSet<String>) = paths.into_iter().partition(|p| keep(p));
+    let link = |p: &str| root.join(p).symlink_metadata().is_ok_and(|m| m.is_symlink());
+    let (kept, mut others): (BTreeSet<String>, BTreeSet<String>) = paths.into_iter().partition(|p| keep(p) && !link(p));
     others.retain(|p| root.join(p).symlink_metadata().is_ok());
     for path in kept {
         let Ok(bytes) = std::fs::read(root.join(&path)) else { continue };
