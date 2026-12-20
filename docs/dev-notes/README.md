@@ -107,3 +107,4 @@ below. Reference that stays true goes to its own file instead:
 ## [2026-12-20](2026-12-20.md)
 
 - new warnings reach the agent (`feat/warnings-reach-agent`)
+- Markdown, step 1: parser trial and `lang-md` (`feat/lang-md`)

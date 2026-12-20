@@ -7,6 +7,7 @@ publish.workspace = true
 
 [dependencies]
 archagent-core = { path = "../core" }
+archagent-lang-md = { path = "../lang-md" }
 archagent-lang-rust = { path = "../lang-rust" }
 archagent-lang-ts = { path = "../lang-ts" }
 archagent-rules = { path = "../rules" }

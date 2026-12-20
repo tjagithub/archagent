@@ -32,7 +32,7 @@ proptest! {
     #[test]
     fn the_note_lists_at_most_five_findings_and_points_to_the_rest(out in output(), back in any::<bool>()) {
         let Some(text) = result(&out, back, true, "CMD") else { return Ok(()) };
-        prop_assert!(text.starts_with(&format!("{} changed, ", count(out.files, "source file"))), "{}", text);
+        prop_assert!(text.starts_with(&format!("{} changed, ", count(out.files, "file"))), "{}", text);
         let found = open(&out);
         let listed: Vec<&str> = text.lines().skip(1).filter(|l| !l.starts_with("  and more")).collect();
         prop_assert_eq!(listed.len(), (found.len() + out.open.len()).min(LISTED));
@@ -124,7 +124,7 @@ fn a_failing_finding_blocks_the_end_of_the_turn() {
     assert_eq!(answer["decision"], "block");
     assert!(answer["reason"].as_str().unwrap().contains("The findings marked enforce must pass"));
     let note = answer["systemMessage"].as_str().unwrap();
-    assert!(note.starts_with("archagent: 1 source file changed, 1 finding that must pass, sent back"), "{note}");
+    assert!(note.starts_with("archagent: 1 file changed, 1 finding that must pass, sent back"), "{note}");
 }
 
 #[test]
@@ -150,7 +150,7 @@ fn another_worktree_is_named_in_its_reason_and_note() {
     let reason = answer["reason"].as_str().unwrap();
     assert!(reason.contains(&format!("In the worktree {}:\n", other.0.display())), "{reason}");
     let note = answer["systemMessage"].as_str().unwrap();
-    assert!(note.contains(&format!("\n{name}: 1 source file changed")), "{note}");
+    assert!(note.contains(&format!("\n{name}: 1 file changed")), "{note}");
 }
 
 #[test]

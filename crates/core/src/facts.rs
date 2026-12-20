@@ -89,4 +89,7 @@ pub struct FileFacts {
     /// For a `tsconfig.json` or `jsconfig.json`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tsconfig: Option<TsConfig>,
+    /// For a Markdown document.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doc: Option<Box<crate::doc::Doc>>,
 }

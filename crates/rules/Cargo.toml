@@ -12,6 +12,7 @@ hotpath = { version = "0.33.3", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
 
 [dev-dependencies]
+archagent-lang-md = { path = "../lang-md" }
 archagent-lang-rust = { path = "../lang-rust" }
 archagent-lang-ts = { path = "../lang-ts" }
 proptest = "1.12.0"

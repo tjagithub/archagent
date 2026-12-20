@@ -52,7 +52,7 @@ fn state(place: &Place) -> String {
         Place { change: None, .. } => "first check runs".into(),
         Place { change: Some(Change { files, enforce, warn, summary, .. }), .. } => format!(
             "{} changed, {enforce} must be fixed, {}, {} from before",
-            count(*files, "source file"),
+            count(*files, "file"),
             count(*warn, "warning"),
             summary.unchanged
         ),

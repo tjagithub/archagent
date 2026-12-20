@@ -11,6 +11,7 @@ mod packages;
 mod rust_paths;
 mod signatures;
 mod specifier;
+mod structure;
 mod unresolved;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -29,10 +30,11 @@ pub use unresolved::missing_target;
 pub const GATED: [&str; 2] = ["layers", "package-paths"];
 
 /// The modules that are not signatures, and what each reports.
-const BUILT_IN: [(&str, &str); 5] = [
+const BUILT_IN: [(&str, &str); 6] = [
     ("complexity", "a function that is too complex to read easily"),
     ("cycles", "files that import each other in a loop"),
     ("layers", "an import that the layer list does not allow"),
+    ("markdown:structure", "frontmatter that does not parse, not one H1, or a skipped heading level"),
     ("package-paths", "a relative import into another workspace package"),
     ("unresolved", "an import of a file that does not exist"),
 ];
@@ -51,7 +53,8 @@ pub enum Target {
 #[derive(Debug, Clone, Default)]
 pub struct Analysis {
     pub files: BTreeMap<String, Arc<FileFacts>>,
-    /// Every path that no language adapter reads.
+    pub docs: BTreeMap<String, Arc<FileFacts>>,
+    /// Every path that no code adapter reads, documents included.
     pub others: Arc<BTreeSet<String>>,
 }
 
@@ -91,6 +94,7 @@ pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, Conf
     eval.findings.extend(cycles::check(&graph, policy));
     eval.findings.extend(unresolved::check(&graph, analysis, policy));
     eval.findings.extend(package_paths::check(analysis, policy));
+    eval.findings.extend(structure::check(analysis, policy));
     let (findings, notices) = signatures::check(analysis, &graph, policy);
     eval.findings.extend(findings);
     eval.notices.extend(notices);

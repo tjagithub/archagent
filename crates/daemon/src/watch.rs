@@ -7,7 +7,7 @@ use std::thread;
 
 use archagent_broker::Look;
 use archagent_core::config::FILE_NAME;
-use archagent_engine::is_source;
+use archagent_engine::is_read;
 
 use crate::changes::Settled;
 use crate::lock;
@@ -46,7 +46,7 @@ fn classify(state: &State, path: &Path) -> Option<Change> {
         return None;
     }
     let rel = rel.to_str()?;
-    (rel == FILE_NAME || is_source(rel)).then_some(Change::Worktree(root))
+    (rel == FILE_NAME || is_read(rel)).then_some(Change::Worktree(root))
 }
 
 fn note(state: &State, path: &Path) {

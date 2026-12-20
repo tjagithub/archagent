@@ -185,7 +185,7 @@ fn result(out: &CheckOutput, back: bool, tells: bool, command: &str) -> Option<S
     }
     let failing = out.failing();
     let known = (s.new + s.worsened).saturating_sub(s.accepted);
-    let mut text = format!("{} changed, ", count(out.files, "source file"));
+    let mut text = format!("{} changed, ", count(out.files, "file"));
     text += &match (failing, found.len() - failing) {
         (0, 0) if out.selection.fails => format!("a rule that must pass still fails: {command}"),
         (0, 0) if known > 0 => format!("nothing new ({known} reported before)"),

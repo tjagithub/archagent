@@ -124,7 +124,7 @@ pub(crate) fn edit(state: &State, session: &str, root: &Path, path: &str, text: 
     if mine.iter().copied().filter(whole).any(covers) {
         return Ok(vec![]);
     }
-    let edit = Edit { path, old: &old, text, change, listed: snap.files.contains_key(path) };
+    let edit = Edit { path, old: &old, text, change, listed: is_source(path) && snap.files.contains_key(path) };
     let (scopes, blob) = wanted(&engine.repo, &edit, &mine)?;
     for scope in &scopes {
         let reason = Some(format!("first edit: {path}"));
@@ -144,7 +144,7 @@ struct Edit<'a> {
     old: &'a str,
     text: &'a str,
     change: Option<Change>,
-    /// Among the files the rules read.
+    /// Among the source files of the snapshot.
     listed: bool,
 }
 

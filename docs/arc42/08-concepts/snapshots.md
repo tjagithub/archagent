@@ -7,7 +7,7 @@
 - Each worktree is compared with its merge-base against the target branch.
 - Cross-worktree checks: semantic conflicts before merge, overlapping claims, vocabulary drift, merge order.
 
-# Snapshots
+## Snapshots
 
 A snapshot is a set of blob IDs. Any two snapshots can be compared.
 
@@ -25,7 +25,7 @@ A snapshot is a set of blob IDs. Any two snapshots can be compared.
 - A new snapshot parses only blobs that are not in the cache yet.
 - Its graph is an overlay on the closest cached snapshot. Snapshots are kept in an LRU.
 
-# Comparisons
+## Comparisons
 
 The grammar is the same as `git diff`.
 
@@ -45,7 +45,7 @@ The grammar is the same as `git diff`.
 | pre-commit | `staged` |
 | CI | `base...head` |
 
-# Commit comparisons
+## Commit comparisons
 
 1. **Report:** the vector change of one commit against its parent (`commit report`).
    `vector bisect` finds the commit where an axis got worse.

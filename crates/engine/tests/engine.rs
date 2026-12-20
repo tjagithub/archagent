@@ -139,14 +139,15 @@ fn bad_ranges_and_places_are_errors() {
 }
 
 #[test]
-fn run_counts_the_changed_source_files() {
+fn run_counts_the_changed_files_the_rules_read() {
     let tmp = repo(CONFIG);
     let d = tmp.path();
     put(d, "src/domain/order.ts", ORDER);
-    put(d, "notes.md", "not a source\n");
+    put(d, "notes.md", "a document\n");
+    put(d, "notes.txt", "read by no rule\n");
     let engine = Engine::open(d).unwrap();
     let out = engine.run(&Request { page: 1, ..Request::default() }, None).unwrap();
-    assert_eq!((out.files, out.failing()), (1, 1));
+    assert_eq!((out.files, out.failing()), (2, 1));
     assert_eq!(statuses(&engine, &Spec::Base), [("layers:src/domain/order.ts:src/infra/db.ts".into(), Status::New)]);
     assert!(engine.since("HEAD").unwrap().is_empty(), "the default range");
 }

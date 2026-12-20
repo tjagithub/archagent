@@ -35,14 +35,14 @@ fn the_user_reads_the_rules_and_the_result_of_each_turn_with_changes() {
     assert!(stop(d).is_null(), "nothing changed");
 
     put(d, "src/shared/a.ts", "export const a = 1;\n");
-    assert_eq!(note(&stop(d)), "archagent: 1 source file changed, no new findings");
+    assert_eq!(note(&stop(d)), "archagent: 1 file changed, no new findings");
     assert!(stop(d).is_null(), "the same files as at the stop before");
 
     put(d, "src/shared/b.ts", &tangled());
     let warned = stop(d);
     assert!(warned["decision"].is_null(), "a warning does not block: {warned}");
     assert!(
-        note(&warned).contains("2 source files changed, 1 new warning, sent to the agent\n  src/shared/b.ts:1  "),
+        note(&warned).contains("2 files changed, 1 new warning, sent to the agent\n  src/shared/b.ts:1  "),
         "{warned}"
     );
     put(d, "src/shared/a.ts", "export const a = 2;\n");
@@ -75,7 +75,7 @@ fn the_stop_checks_every_worktree_the_session_edits() {
     let blocked = stop(d);
     let reason = blocked["reason"].as_str().unwrap();
     assert!(reason.contains("feature:\n") && reason.contains("new.ts:1") && !reason.contains("old.ts"), "{reason}");
-    assert!(note(&blocked).starts_with("archagent: feature: 2 source files changed, 1 finding"), "{blocked}");
+    assert!(note(&blocked).starts_with("archagent: feature: 2 files changed, 1 finding"), "{blocked}");
 
     put(d, "src/shared/a.ts", "export const a = 1;\n");
     put(&w, "src/export/new.ts", CLEAN);

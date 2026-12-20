@@ -54,8 +54,8 @@ fn expected(again: bool, h: Found, n: Found) -> (bool, Vec<&'static str>) {
     }
     match n {
         Found::Error => notes.push("the rules were not checked: boom"),
-        Found::StillFails if again => notes.push("0 source files changed, a rule that must pass still fails"),
-        Found::Failing => notes.push("1 source file changed, 1 finding that must pass, sent back to the agent"),
+        Found::StillFails if again => notes.push("0 files changed, a rule that must pass still fails"),
+        Found::Failing => notes.push("1 file changed, 1 finding that must pass, sent back to the agent"),
         _ => {}
     }
     (block, notes)
@@ -116,7 +116,7 @@ fn the_user_note_names_each_mix_of_failing_and_warning_findings() {
     ];
     for (o, want) in cases {
         let text = result(&o, true, false, "CMD").unwrap();
-        assert_eq!(text.lines().next().unwrap(), format!("1 source file changed, {want}"));
+        assert_eq!(text.lines().next().unwrap(), format!("1 file changed, {want}"));
         assert_eq!(text.ends_with("and more: CMD"), o.failing() > LISTED, "{text}");
     }
     let mut more = out(1, 0, s(0, 0, 0, 0), true);

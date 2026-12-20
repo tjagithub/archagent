@@ -38,7 +38,7 @@ pub struct CheckOutput {
     pub changed: String,
     pub extent: Extent,
     pub selection: Selection,
-    /// How many source files differ between the two sides.
+    /// How many files the rules read differ between the two sides.
     #[serde(default)]
     pub files: usize,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

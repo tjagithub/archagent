@@ -29,7 +29,7 @@ pub use baseline::{Recorded, tool_id};
 pub use lock::{Agreed, Hidden, policy_sha};
 pub use report::{CheckOutput, Prepared, Report};
 use source::analyze;
-pub use source::{facts, is_source};
+pub use source::{facts, is_read, is_source};
 pub use uses::Changes;
 
 #[derive(Debug, thiserror::Error)]
@@ -105,7 +105,7 @@ impl Engine {
     }
 
     pub fn snapshot(&self, spec: &Spec) -> Result<Snapshot> {
-        Ok(self.repo.snapshot(spec, &is_source)?)
+        Ok(self.repo.snapshot(spec, &is_read)?)
     }
 
     /// Facts for every file of `snap`. Text is read only for cache misses and dropped after its parse.
@@ -132,7 +132,13 @@ impl Engine {
             cache.insert(key, facts.clone());
             files.insert(path, facts);
         }
-        Ok(Analysis { files, others: snap.others.clone() })
+        // Documents stay out of the import graph: to an import, one is a file like any other.
+        let docs: BTreeMap<_, _> = files.extract_if(.., |_, facts| facts.doc.is_some()).collect();
+        let mut others = snap.others.clone();
+        if !docs.is_empty() {
+            Arc::make_mut(&mut others).extend(docs.keys().cloned());
+        }
+        Ok(Analysis { files, docs, others })
     }
 
     /// Findings of one snapshot.

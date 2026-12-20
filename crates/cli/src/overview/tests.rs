@@ -66,7 +66,7 @@ proptest! {
             (None, None, _) => prop_assert_eq!(s, "no archagent.toml"),
             (None, Some(_), None) => prop_assert_eq!(s, "first check runs"),
             (None, Some(_), Some(c)) => {
-                let files = if c.files == 1 { "1 source file".to_owned() } else { format!("{} source files", c.files) };
+                let files = if c.files == 1 { "1 file".to_owned() } else { format!("{} files", c.files) };
                 let warn = if c.warn == 1 { "1 warning".to_owned() } else { format!("{} warnings", c.warn) };
                 let want = format!("{files} changed, {} must be fixed, {warn}, {} from before", c.enforce, c.summary.unchanged);
                 prop_assert_eq!(s, want);

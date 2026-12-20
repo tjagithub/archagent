@@ -34,7 +34,7 @@ flowchart LR
   cli & lsp & mcp --> client --> protocol
   daemon --> protocol & core & graph & vectors & rules & vocab & lint & broker
   rules & vectors --> graph & vocab
-  graph --> lang-ts & lang-rust
+  graph --> lang-ts & lang-rust & lang-md
   graph & vectors & rules & vocab & lint --> core
 ```
 
@@ -45,6 +45,7 @@ crates/
   graph/      nodes, edges, redb store, blob cache
   lang-ts/    oxc extraction and resolution
   lang-rust/  syn extraction, cccc-rs complexity, crate names from Cargo manifests
+  lang-md/    comrak extraction for Markdown: frontmatter, headings, links, code fences, syntax uses (ADR 17)
   vocab/      SKOS loading, identifier matching
   vectors/    axis trait, signatures, quality vector, footprints
   rules/      layers, boundaries, import cycles, complexity

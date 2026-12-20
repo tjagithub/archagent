@@ -5,6 +5,7 @@ pub mod clash;
 pub mod config;
 pub mod contexts;
 pub mod delivery;
+pub mod doc;
 pub mod facts;
 pub mod finding;
 pub mod inbox;

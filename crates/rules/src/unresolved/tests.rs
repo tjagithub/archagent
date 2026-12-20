@@ -9,6 +9,7 @@ fn missing(files: &[(&str, &str)], others: &[&str]) -> Vec<(u32, String)> {
     let a = Analysis {
         files: files.iter().map(|(p, s)| (p.to_string(), facts(p, s))).collect(),
         others: Arc::new(others.iter().map(|p| p.to_string()).collect()),
+        ..Analysis::default()
     };
     let findings = evaluate(&a, &Policy::new(Config::default()).unwrap()).unwrap().findings;
     let mut out: Vec<_> = findings.iter().filter_map(|f| Some((f.line, missing_target(f)?.to_string()))).collect();
