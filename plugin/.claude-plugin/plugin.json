@@ -1,5 +1,5 @@
 {
   "name": "archagent",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Shows the live architecture state of the session: a card above the prompt, the /archagent pane and a toast for each new finding"
 }
