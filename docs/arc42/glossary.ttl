@@ -45,7 +45,7 @@ aa:Context a skos:Concept ;
   skos:inScheme aa:scheme ;
   skos:prefLabel "Context"@en ;
   skos:altLabel "bounded context"@en ;
-  skos:definition "A part of the code in which a name has one meaning: a [[context]] block, else a package or crate."@en .
+  skos:definition "A part of the code in which a name has one meaning: a `[[context]]` block, else a package or crate."@en .
 
 aa:Homonym a skos:Concept ;
   skos:inScheme aa:scheme ;

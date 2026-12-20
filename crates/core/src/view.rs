@@ -1,7 +1,9 @@
-use globset::{Glob, GlobMatcher};
+use globset::GlobMatcher;
 
 use crate::config::{Config, ConfigError, ModuleSetting, ViewConfig};
+pub use crate::glob::compile_glob;
 use crate::level::Level;
+use crate::markdown::Dialects;
 
 /// The module settings that apply to one path, after merging views.
 #[derive(Debug, Clone, PartialEq)]
@@ -27,19 +29,12 @@ struct CompiledView {
 pub struct Policy {
     pub config: Config,
     views: Vec<CompiledView>,
+    pub dialects: Dialects,
 }
 
 /// Length of the literal prefix of a glob, used to order views from outer to inner.
 pub fn specificity(glob: &str) -> usize {
     glob.find(['*', '?', '[', '{']).unwrap_or(glob.len())
-}
-
-pub fn compile_glob(glob: &str, owner: &str) -> Result<GlobMatcher, ConfigError> {
-    Glob::new(glob).map(|g| g.compile_matcher()).map_err(|cause| ConfigError::Glob {
-        glob: glob.into(),
-        owner: owner.into(),
-        cause,
-    })
 }
 
 impl Policy {
@@ -54,7 +49,8 @@ impl Policy {
                 .collect::<Result<_, ConfigError>>()?;
             views.push(CompiledView { config: view.clone(), matchers });
         }
-        Ok(Self { config, views })
+        let dialects = Dialects::new(&config.markdown)?;
+        Ok(Self { config, views, dialects })
     }
 
     /// Settings for `module` at `path`. A key like `signature:x` also reads the `signature` group.

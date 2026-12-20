@@ -1,8 +1,9 @@
 //! Syntax that comrak does not know, found in the text outside code and links.
 
+use std::ops::Range;
 use std::sync::LazyLock;
 
-use archagent_core::doc::Syntax;
+use archagent_core::doc::{Link, Syntax};
 use regex::Regex;
 
 use crate::position::Masked;
@@ -30,10 +31,27 @@ static CALLOUT: LazyLock<Option<Regex>> =
 /// The alert types github.com renders.
 const ALERTS: [&str; 5] = ["note", "tip", "important", "warning", "caution"];
 
-pub(crate) fn scan(prose: &Masked, out: &mut Vec<Syntax>) {
+/// `[@name]` that is the text or the reference of a link, or the label of its definition, cites nothing.
+fn links_somewhere(prose: &Masked, range: &Range<usize>, links: &[Link]) -> bool {
+    let to = range.end;
+    let defines = prose.text[to..].starts_with(':') && {
+        let line = prose.text[..range.start].rsplit('\n').next().unwrap_or_default();
+        line.trim().is_empty()
+    };
+    let inside = |l: &Link| {
+        let link = prose.range(l.span);
+        link.start <= range.start && to <= link.end
+    };
+    defines || links.iter().any(inside)
+}
+
+pub(crate) fn scan(prose: &Masked, links: &[Link], out: &mut Vec<Syntax>) {
     let mut add = |feature, range| out.push(Syntax { feature, span: prose.span(range) });
     for (feature, pattern) in FEATURES.iter() {
         for found in pattern.find_iter(&prose.text) {
+            if *feature == "pandoc.citation" && links_somewhere(prose, &found.range(), links) {
+                continue;
+            }
             add(feature, found.range());
         }
     }

@@ -55,6 +55,21 @@ accept_trailers = true
 
 See [ADR 16](../../adr/0016-recorded-findings-in-git-notes-and-reviewed-accepts.md).
 
+## Markdown dialects
+
+`markdown:dialect` judges a document by who renders it: an Obsidian vault, an agent (`CLAUDE.md`, `AGENTS.md`,
+`SKILL.md`, `llms.txt`), else github.com or plain GFM by the `origin` remote (ADR 17). `archagent.toml` overrides it:
+
+```toml
+[[markdown]]
+paths = ["docs/**"]
+dialect = "github"      # commonmark, gfm, github, obsidian or agent; the only renderer then
+allow = ["gfm.table"]   # feature IDs, as findings name them
+deny = ["gfm.autolink"] # beats allow
+```
+
+The first block that names a `dialect` settles it; `allow` and `deny` add up over every block that matches.
+
 ## Claude Code hooks
 
 The plugin (`plugin/`) brings these hooks, as `"${CLAUDE_PLUGIN_ROOT}/bin/archagent" hook claude`. Without it, put the
@@ -74,8 +89,8 @@ same command for five events in `.claude/settings.json`, but not both, or each e
 
 - `SessionStart`, `SubagentStart`: a short introduction made from `archagent.toml`. The user gets one line at the session
   start: `archagent: 7 layers, 4 rules must pass, 6 only warn (archagent.toml 1a2b3c4d)`.
-- `PreToolUse`: refuses an edit that adds an enforced `layers` or `package-paths` finding. Nothing is written; the
-  reason names the fix. An edit to `archagent.toml` goes to the user with the old and new hash; a run without a user
+- `PreToolUse`: refuses an edit that adds an enforced `layers`, `package-paths` or `markdown:dialect` finding, or,
+  where `markdown:structure` is enforced, frontmatter that does not parse. Nothing is written; the reason names the fix. An edit to `archagent.toml` goes to the user with the old and new hash; a run without a user
   refuses it. An edit in another session's claim goes to the user, or is refused (Sessions and claims, milestone 5).
   An edit that would not merge with another session's change of the file is refused.
 - `UserPromptSubmit`: keeps the session's custom title and tells the agent which sessions the user let into its

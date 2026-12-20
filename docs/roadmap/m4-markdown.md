@@ -1,6 +1,7 @@
 # Milestone 4: Markdown
 
-Status: in progress, ADR 17. Step 1 is done: comrak; no Obsidian vault was at hand for its trial.
+Status: in progress, ADR 17. Steps 1 and 2 are done. No Obsidian vault was at hand, so Obsidian rests on its help
+pages and the fixtures.
 
 1. `lang-md`: a parser trial (markdown-rs, comrak) on these docs and an Obsidian vault; facts and syntax uses;
    `markdown:structure`.

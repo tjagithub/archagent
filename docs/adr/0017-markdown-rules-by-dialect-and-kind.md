@@ -18,7 +18,7 @@ Astro, papers through Pandoc or Quarto, `CLAUDE.md`, `AGENTS.md` and `SKILL.md` 
 - In MDX, `<!-- -->` is a syntax error (`{/* */}` instead), autolinks and indented code are not supported, and a
   bare `<` or `{` in prose starts JSX or an expression.
 - Pandoc adds citations (`[@key]`), grid tables, definition lists and attributes (`{#id .class}`). Quarto adds
-  executable cells (````{python}`), cross-references (`@fig-x`) and shortcodes, which share Hugo's `{{< >}}`.
+  executable cells (```` ```{python} ````), cross-references (`@fig-x`) and shortcodes, which share Hugo's `{{< >}}`.
 - Jekyll runs Liquid (`{{ }}`, `{% %}`) before Markdown. Hugo shortcodes are literal text elsewhere.
 
 A few of these fail loud (an MDX build error). Most fail silent: the file looks right in an editor and renders wrong.

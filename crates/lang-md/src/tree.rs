@@ -3,8 +3,10 @@
 mod html;
 mod link;
 
+use std::ops::Range;
+
 use archagent_core::doc::{Doc, Fence, Heading, Span, Syntax};
-use comrak::nodes::{AstNode, NodeValue, Sourcepos};
+use comrak::nodes::{AstNode, NodeCodeBlock, NodeValue, Sourcepos};
 use comrak::{Anchorizer, Arena, Options, parse_document};
 
 use crate::position::Masked;
@@ -37,23 +39,14 @@ pub(crate) fn walk(body: &str, doc: &mut Doc, prose: &mut Masked) {
                 None
             }
             NodeValue::CodeBlock(block) => {
-                let language = block.info.split_whitespace().next().unwrap_or_default().to_string();
                 prose.blank(prose.range(at));
-                let feature = match language.as_str() {
-                    "mermaid" => Some("mermaid"),
-                    l if l.starts_with('{') => Some("quarto.cell"),
-                    _ => None,
-                };
-                if block.fenced {
-                    doc.fences.push(Fence { language, span: at });
-                }
-                feature
+                code_block(block, at, doc)
             }
             NodeValue::Code(_) => {
                 prose.blank(prose.range(at));
                 None
             }
-            NodeValue::Math(math) => {
+            NodeValue::Math(math) if math.display_math || stands_alone(&prose.text, prose.range(at)) => {
                 prose.blank(prose.range(at));
                 Some(if math.display_math { "math.block" } else { "math.inline" })
             }
@@ -73,6 +66,27 @@ pub(crate) fn walk(body: &str, doc: &mut Doc, prose: &mut Masked) {
             doc.syntax.push(Syntax { feature, span: at });
         }
     }
+}
+
+/// Records the fence; the feature, when its language is one that only some renderers run.
+fn code_block(block: &NodeCodeBlock, at: Span, doc: &mut Doc) -> Option<&'static str> {
+    let language = block.info.split_whitespace().next().unwrap_or_default().to_string();
+    let feature = match language.as_str() {
+        "mermaid" => Some("mermaid"),
+        l if l.starts_with('{') => Some("quarto.cell"),
+        _ => None,
+    };
+    if block.fenced {
+        doc.fences.push(Fence { language, span: at });
+    }
+    feature
+}
+
+/// Whether the dollars of inline math touch no word, as github.com asks: `no$psx` is a name.
+fn stands_alone(text: &str, range: Range<usize>) -> bool {
+    let before = text[..range.start].trim_end_matches('$').chars().next_back();
+    let after = text[range.end..].trim_start_matches('$').chars().next();
+    !before.into_iter().chain(after).any(char::is_alphanumeric)
 }
 
 fn text_of<'a>(node: &'a AstNode<'a>) -> String {

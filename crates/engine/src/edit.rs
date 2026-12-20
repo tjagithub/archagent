@@ -7,14 +7,14 @@ use archagent_core::finding::compare;
 use archagent_rules::gate;
 use archagent_snapshot::Spec;
 
-use crate::{Engine, Result, analyze, is_source};
+use crate::{Engine, Result, analyze, is_read, is_source};
 
 impl Engine {
     /// Enforced findings of the `GATED` modules that writing `text` to `path` would add to the worktree.
     /// Nothing is written. Findings that are there already do not count, so a file can be fixed in steps.
     #[hotpath::measure]
     pub fn check_edit(&self, path: &str, text: &str) -> Result<Vec<Compared>> {
-        if !is_source(path) {
+        if !is_read(path) {
             return Ok(vec![]);
         }
         let snap = self.snapshot(&Spec::Worktree)?;
@@ -23,7 +23,8 @@ impl Engine {
         }
         let mut analysis = self.analyze(&snap)?;
         let before = gate(&analysis, &self.policy)?;
-        analysis.files.insert(path.into(), Arc::new(analyze(path, text)));
+        let side = if is_source(path) { &mut analysis.files } else { &mut analysis.docs };
+        side.insert(path.into(), Arc::new(analyze(path, text)));
         let after = gate(&analysis, &self.policy)?;
         Ok(compare(&before, &after).into_iter().filter(Compared::fails).collect())
     }

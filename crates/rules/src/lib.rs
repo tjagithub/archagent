@@ -4,6 +4,7 @@ mod aliases;
 pub mod axes;
 mod complexity;
 mod cycles;
+mod dialect;
 mod graph;
 mod layers;
 mod package_paths;
@@ -19,6 +20,7 @@ use std::sync::Arc;
 
 use archagent_core::config::ConfigError;
 use archagent_core::contexts::Contexts;
+use archagent_core::dialect::Site;
 use archagent_core::facts::FileFacts;
 use archagent_core::{Finding, Level, Policy};
 use serde::{Deserialize, Serialize};
@@ -27,13 +29,14 @@ pub use graph::{Graph, resolve};
 pub use unresolved::missing_target;
 
 /// Modules that judge an edit before it is written; see `gate`.
-pub const GATED: [&str; 2] = ["layers", "package-paths"];
+pub const GATED: [&str; 3] = ["layers", "markdown:dialect", "package-paths"];
 
 /// The modules that are not signatures, and what each reports.
-const BUILT_IN: [(&str, &str); 6] = [
+const BUILT_IN: [(&str, &str); 7] = [
     ("complexity", "a function that is too complex to read easily"),
     ("cycles", "files that import each other in a loop"),
     ("layers", "an import that the layer list does not allow"),
+    ("markdown:dialect", "Markdown syntax that the file's renderer does not show"),
     ("markdown:structure", "frontmatter that does not parse, not one H1, or a skipped heading level"),
     ("package-paths", "a relative import into another workspace package"),
     ("unresolved", "an import of a file that does not exist"),
@@ -56,6 +59,8 @@ pub struct Analysis {
     pub docs: BTreeMap<String, Arc<FileFacts>>,
     /// Every path that no code adapter reads, documents included.
     pub others: Arc<BTreeSet<String>>,
+    /// Who renders the documents.
+    pub site: Site,
 }
 
 /// Something the user should know about the configuration, sent once.
@@ -94,6 +99,7 @@ pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, Conf
     eval.findings.extend(cycles::check(&graph, policy));
     eval.findings.extend(unresolved::check(&graph, analysis, policy));
     eval.findings.extend(package_paths::check(analysis, policy));
+    eval.findings.extend(dialect::check(analysis, policy));
     eval.findings.extend(structure::check(analysis, policy));
     let (findings, notices) = signatures::check(analysis, &graph, policy);
     eval.findings.extend(findings);
@@ -107,6 +113,9 @@ pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, Conf
 pub fn gate(analysis: &Analysis, policy: &Policy) -> Result<Vec<Finding>, ConfigError> {
     let mut findings = layers::check(&Graph::build(analysis), policy)?;
     findings.extend(package_paths::check(analysis, policy));
+    findings.extend(dialect::check(analysis, policy));
+    // Broken frontmatter is settled by the written text too; the other structure rules may not be yet.
+    findings.extend(structure::check(analysis, policy).into_iter().filter(|f| f.key.ends_with(":frontmatter#1")));
     Ok(findings)
 }
 

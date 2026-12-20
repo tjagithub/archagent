@@ -1,0 +1,65 @@
+use proptest::prelude::*;
+
+use super::*;
+use crate::config::Config;
+use crate::dialect::Dialect::{Github, Obsidian};
+use crate::dialect::{FEATURES, Site};
+
+fn dialects(toml: &str) -> Dialects {
+    Dialects::new(&Config::parse(toml, "t").unwrap().markdown).unwrap()
+}
+
+#[test]
+fn a_file_gets_the_dialect_of_where_it_is_rendered() {
+    let none = dialects("");
+    let at = |path, site: &Site| none.rendering(path, site).to_string();
+    let github = Site::new(true, ["a.md", "notes/.obsidian/app.json"].into_iter());
+    assert_eq!(at("notes/a.md", &github), "obsidian and github");
+    assert_eq!(at("docs/CLAUDE.md", &github), "agent");
+    assert_eq!(at("docs/a.md", &github), "github");
+    assert_eq!(at("docs/a.md", &Site::default()), "gfm");
+    assert_eq!(at("notes/a.md", &Site::new(false, [".obsidian/app.json"].into_iter())), "obsidian");
+}
+
+#[test]
+fn an_agent_file_refuses_tables_unless_the_config_allows_them() {
+    let site = Site::default();
+    let plain = dialects("").rendering("CLAUDE.md", &site);
+    assert!(!plain.renders("gfm.table"));
+    assert!(["gfm.tasklist", "gfm.strikethrough", "gfm.autolink"].iter().all(|f| plain.renders(f)));
+    let set = dialects("[[markdown]]\npaths = [\"**/*.md\"]\nallow = [\"gfm.table\"]\ndeny = [\"gfm.autolink\"]\n");
+    let changed = set.rendering("CLAUDE.md", &site);
+    assert!(changed.renders("gfm.table") && !changed.renders("gfm.autolink") && changed.denies("gfm.autolink"));
+}
+
+#[test]
+fn a_named_dialect_is_the_only_one() {
+    let set = dialects("[[markdown]]\npaths = [\"notes/**\"]\ndialect = \"obsidian\"\n");
+    let site = Site::new(true, ["notes/.obsidian/app.json"].into_iter());
+    assert_eq!(set.rendering("notes/a.md", &site).to_string(), "obsidian");
+}
+
+#[test]
+fn an_unknown_name_is_an_error() {
+    let config = Config::parse("[[markdown]]\npaths = [\"a\"]\nallow = [\"gfm.tables\"]\n", "t").unwrap();
+    assert!(matches!(Dialects::new(&config.markdown), Err(ConfigError::Feature { .. })));
+    assert!(Config::parse("[[markdown]]\npaths = [\"a\"]\ndialect = \"mmd\"\n", "t").is_err());
+}
+
+proptest! {
+    #[test]
+    fn deny_beats_allow_and_the_dialect(at in 0..FEATURES.len(), github in any::<bool>(), name in "(a|CLAUDE)\\.md") {
+        let id = FEATURES[at].id;
+        let both = format!("[[markdown]]\npaths = [\"**\"]\nallow = [\"{id}\"]\ndeny = [\"{id}\"]\n");
+        let site = Site { github, vaults: vec![] };
+        prop_assert!(!dialects(&both).rendering(&name, &site).renders(id));
+    }
+
+    #[test]
+    fn two_renderers_show_only_what_both_show(at in 0..FEATURES.len()) {
+        let id = FEATURES[at].id;
+        let site = Site { github: true, vaults: vec![String::new()] };
+        let both = dialects("").rendering("a.md", &site).renders(id);
+        prop_assert_eq!(both, FEATURES[at].renders.contains(&Obsidian) && FEATURES[at].renders.contains(&Github));
+    }
+}

@@ -7,6 +7,18 @@ fn features(doc: &Doc) -> Vec<&'static str> {
     doc.syntax.iter().map(|s| s.feature).collect()
 }
 
+/// A name that only looks like a citation or math.
+#[test]
+fn link_text_and_dollars_inside_words_are_no_feature() {
+    for text in [
+        "see [@babel/core](https://babeljs.io) now\n",
+        "by [@ann]\n\n[@ann]: https://github.com/ann\n",
+        "no$psx and no$gba\n",
+    ] {
+        assert_eq!(features(&analyze(text)), Vec::<&str>::new(), "{text:?}");
+    }
+}
+
 /// One fixture per feature: the text, and exactly the features it uses.
 #[test]
 fn each_feature_is_found() {
@@ -40,6 +52,13 @@ fn each_feature_is_found() {
     for (text, expected) in cases {
         assert_eq!(features(&analyze(text)), *expected, "{text:?}");
     }
+    // The matrix and the adapter name the same features, each with a fixture here.
+    let mut fixtures: Vec<&str> = cases.iter().flat_map(|(_, f)| f.iter().copied()).collect();
+    fixtures.sort_unstable();
+    fixtures.dedup();
+    let mut matrix: Vec<&str> = archagent_core::dialect::FEATURES.iter().map(|f| f.id).collect();
+    matrix.sort_unstable();
+    assert_eq!(fixtures, matrix);
 }
 
 #[test]

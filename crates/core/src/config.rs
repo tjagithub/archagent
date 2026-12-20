@@ -3,6 +3,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 
+use crate::dialect::Dialect;
 use crate::level::Level;
 
 pub const FILE_NAME: &str = "archagent.toml";
@@ -16,6 +17,8 @@ pub enum ConfigError {
     Parse { path: String, cause: toml::de::Error },
     #[error("invalid glob {glob:?} in {owner}: {cause}")]
     Glob { glob: String, owner: String, cause: globset::Error },
+    #[error("unknown Markdown feature {feature:?} in {owner}")]
+    Feature { feature: String, owner: String },
 }
 
 /// `archagent.toml`, as committed in the repository.
@@ -40,6 +43,23 @@ pub struct Config {
     pub check: CheckConfig,
     #[serde(default)]
     pub claims: ClaimsConfig,
+    #[serde(default, rename = "markdown")]
+    pub markdown: Vec<MarkdownConfig>,
+}
+
+/// `[[markdown]]`: how the documents under `paths` are rendered.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarkdownConfig {
+    pub paths: Vec<String>,
+    #[serde(default)]
+    pub dialect: Option<Dialect>,
+    /// Feature IDs that may be used here, whatever the dialect shows.
+    #[serde(default)]
+    pub allow: Vec<String>,
+    /// Feature IDs that may not; this beats `allow`.
+    #[serde(default)]
+    pub deny: Vec<String>,
 }
 
 /// `[claims]`: what happens when an edit falls in another session's claim (ADR 18).

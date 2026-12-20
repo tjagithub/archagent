@@ -47,6 +47,11 @@ pub fn merge_base(repo: &gix::Repository, a: &str, b: &str) -> Option<String> {
     repo.merge_base(oid(a).ok()?, oid(b).ok()?).ok().flatten().map(|id| id.to_string())
 }
 
+pub fn on_github(repo: &gix::Repository) -> bool {
+    let Ok(remote) = repo.find_remote("origin") else { return false };
+    remote.url(gix::remote::Direction::Fetch).is_some_and(|url| url.host() == Some("github.com"))
+}
+
 /// The text of the blob at `path` in the tree of `rev`; `None` when there is no such blob.
 pub fn text_at(repo: &gix::Repository, rev: &str, path: &str) -> Result<Option<String>> {
     Ok(blob_at(repo, rev, path)?.map(|data| String::from_utf8_lossy(&data).into_owned()))

@@ -14,7 +14,7 @@ impl Level {
     /// The level of a module that `archagent.toml` does not name: import rules block, the others report.
     pub fn default_for(module: &str) -> Self {
         match module {
-            "layers" | "cycles" | "unresolved" | "package-paths" => Level::Enforce,
+            "layers" | "cycles" | "unresolved" | "package-paths" | "markdown:dialect" => Level::Enforce,
             _ => Level::Warn,
         }
     }

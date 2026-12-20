@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use archagent_core::config::{ConfigError, FILE_NAME};
 use archagent_core::delivery::Extent;
+use archagent_core::dialect::Site;
 use archagent_core::facts::FileFacts;
 use archagent_core::finding::compare;
 use archagent_core::moves::follow;
@@ -135,10 +136,12 @@ impl Engine {
         // Documents stay out of the import graph: to an import, one is a file like any other.
         let docs: BTreeMap<_, _> = files.extract_if(.., |_, facts| facts.doc.is_some()).collect();
         let mut others = snap.others.clone();
+        let mut site = Site::default();
         if !docs.is_empty() {
             Arc::make_mut(&mut others).extend(docs.keys().cloned());
+            site = Site::new(self.repo.on_github(), others.iter().map(String::as_str));
         }
-        Ok(Analysis { files, docs, others })
+        Ok(Analysis { files, docs, others, site })
     }
 
     /// Findings of one snapshot.

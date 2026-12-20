@@ -91,6 +91,11 @@ impl Repo {
         Ok(Self { root, target: target.into() })
     }
 
+    /// Whether the `origin` remote is on github.com.
+    pub fn on_github(&self) -> bool {
+        git::open(&self.root).is_ok_and(|repo| git::on_github(&repo))
+    }
+
     /// The git common dir, shared by every worktree of the repository.
     pub fn common_dir(&self) -> Result<PathBuf> {
         let repo = git::open(&self.root)?;

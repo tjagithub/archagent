@@ -28,7 +28,19 @@ fn a_layer_break_is_found_and_nothing_is_written() {
 fn a_file_that_no_adapter_reads_is_never_judged() {
     let tmp = repo(CONFIG);
     let engine = Engine::open(tmp.path()).unwrap();
-    assert!(engine.check_edit("src/domain/notes.md", ORDER).unwrap().is_empty());
+    assert!(engine.check_edit("src/domain/notes.txt", ORDER).unwrap().is_empty());
+}
+
+#[test]
+fn a_document_edit_is_judged_by_its_dialect_and_frontmatter() {
+    let structure = "[modules]\n\"markdown:structure\" = \"enforce\"\n";
+    let tmp = repo(&CONFIG.replace("[modules]\n", structure));
+    let engine = Engine::open(tmp.path()).unwrap();
+    let found =
+        |path, text| engine.check_edit(path, text).unwrap().into_iter().map(|c| c.finding.key).collect::<Vec<_>>();
+    assert_eq!(found("CLAUDE.md", "# t\n\n| a |\n| - |\n| 1 |\n"), ["markdown:dialect:CLAUDE.md:gfm.table#1"]);
+    assert_eq!(found("a.md", "---\na: b: c\n---\n# t\n"), ["markdown:structure:a.md:frontmatter#1"]);
+    assert!(found("a.md", "# t\n\n# u\n").is_empty(), "other structure rules wait for the end of the work");
 }
 
 #[test]

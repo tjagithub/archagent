@@ -22,7 +22,7 @@ pub fn analyze(src: &str) -> Doc {
     let body: String = src.split_inclusive('\n').enumerate().map(|(i, l)| if i < skip { "\n" } else { l }).collect();
     let mut prose = position::Masked::new(&body);
     tree::walk(&body, &mut doc, &mut prose);
-    scan::scan(&prose, &mut doc.syntax);
+    scan::scan(&prose, &doc.links, &mut doc.syntax);
     doc.syntax.sort_by_key(|s| (s.span.line, s.span.column, s.feature));
     doc
 }

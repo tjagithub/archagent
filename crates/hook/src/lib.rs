@@ -249,7 +249,11 @@ fn edit(tool: &ToolInput, port: &mut dyn Port) -> anyhow::Result<Option<Value>> 
     };
     let mut reason = String::from("archagent refused this edit. Nothing was written.\n");
     found.iter().for_each(|c| text::finding(&mut reason, c));
-    reason += "The task can go on: apply the fix, then make this edit without the import.\n";
+    reason += if first.finding.module.starts_with("markdown:") {
+        "The task can go on: apply the fix, then make this edit again.\n"
+    } else {
+        "The task can go on: apply the fix, then make this edit without the import.\n"
+    };
     let mut answer = decide("deny", &reason);
     answer["systemMessage"] =
         json!(format!("archagent refused an edit: {path}:{}  {}", first.finding.line, first.finding.message));

@@ -108,3 +108,4 @@ below. Reference that stays true goes to its own file instead:
 
 - new warnings reach the agent (`feat/warnings-reach-agent`)
 - Markdown, step 1: parser trial and `lang-md` (`feat/lang-md`)
+- Markdown, step 2: dialects and `markdown:dialect` (`feat/md-dialects`)
