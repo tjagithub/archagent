@@ -5,7 +5,7 @@ use std::path::Path;
 use archagent_core::config::FILE_NAME;
 use archagent_core::inbox::{Mark, Marked, fingerprint, pending, recipient};
 use archagent_core::{Compared, delivery};
-use archagent_engine::{Agreed, CheckOutput, Hidden, Prepared, Request};
+use archagent_engine::{Agreed, CheckOutput, Hidden, Notice, Prepared, Request};
 use serde_json::Value;
 
 use crate::protocol::{ENGINE_ERROR, FindingsParams, INVALID_PARAMS, METHOD_NOT_FOUND, MarkParams, RpcError};
@@ -84,6 +84,14 @@ pub(crate) fn next(state: &State, p: FindingsParams) -> Result<CheckOutput, RpcE
         }
     }
     state.store.mark(&to, &write).map_err(store_error)?;
+    let open = report.compared.iter().filter(|c| {
+        c.is_regression()
+            && c.accepted.is_empty()
+            && c.finding.level.delivers()
+            && marks.get(&c.finding.key).is_some_and(|m| m.mark == Mark::Delivered)
+            && !sent.iter().any(|s| s.finding.key == c.finding.key)
+    });
+    let open = open.cloned().collect();
     let redelivered = changed.into_iter().filter(|k| sent.iter().any(|c| &c.finding.key == k)).collect();
     let caller = crate::claims::caller(state, p.session.as_deref(), p.view.as_deref());
     let claimed = crate::claims::notices(state, caller.as_deref(), &engine, &report, view.as_ref())?;
@@ -96,7 +104,7 @@ pub(crate) fn next(state: &State, p: FindingsParams) -> Result<CheckOutput, RpcE
     let files = report.touched.len();
     let (original, changed, mut notices) = (report.original, report.changed, report.notices);
     notices.extend(claimed);
-    Ok(CheckOutput { original, changed, extent, selection, files, notices, redelivered, repeat })
+    Ok(CheckOutput { original, changed, extent, selection, files, notices, redelivered, repeat, open })
 }
 
 /// Runs in the pool: what a changed `archagent.toml` hides and the recipient was not sent. Marks it sent.
@@ -122,6 +130,22 @@ pub(crate) fn hidden(state: &State, p: FindingsParams) -> Result<Option<Hidden>,
     let write: Vec<(String, Marked)> = sent.map(|c| (format!("{AGREED}{}", c.finding.key), mark(c))).collect();
     state.store.mark(&to, &write).map_err(store_error)?;
     Ok(Some(Hidden { old: agreed.old, new: agreed.new, out }))
+}
+
+/// Leaves out the claim notices the session was told at an earlier turn end, and marks the rest told.
+pub(crate) fn untold(state: &State, session: &str, notices: &mut Vec<Notice>) -> Result<(), RpcError> {
+    let to = to(state, None, Some(session))?;
+    let marks = state.store.marks(&to).map_err(store_error)?;
+    let mut write = Vec::new();
+    notices.retain(|n| {
+        let key = format!("notice:{}", n.message);
+        let new = n.module != "claim" || !marks.contains_key(&key);
+        if new && n.module == "claim" {
+            write.push((key, Marked::new(Mark::Delivered, None, None)));
+        }
+        new
+    });
+    state.store.mark(&to, &write).map_err(store_error)
 }
 
 pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {

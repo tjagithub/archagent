@@ -103,3 +103,4 @@ below. Reference that stays true goes to its own file instead:
 - a function without a name is named by its place (`fix/anonymous-function-names`)
 - the first minor release did not resolve (`fix/release-path-versions`)
 - claims on lines of files no adapter reads (`feat/line-claims`)
+- new warnings reach the agent (`feat/warnings-reach-agent`)

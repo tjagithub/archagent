@@ -98,7 +98,14 @@ impl Port for Daemon<'_> {
             let engine: Arc<Engine> = engine_for(self.state, root).map_err(fail)?;
             archagent_hook::run(&engine).map(Some)
         };
-        self.unsent(again, || crate::findings::next(self.state, self.params(root)), whole)
+        let sent = || {
+            let mut out = crate::findings::next(self.state, self.params(root))?;
+            if let Some(s) = &self.session {
+                crate::findings::untold(self.state, s, &mut out.notices)?;
+            }
+            Ok(out)
+        };
+        self.unsent(again, sent, whole)
     }
 
     fn hidden(&mut self, root: &Path, again: bool) -> anyhow::Result<Option<Hidden>> {

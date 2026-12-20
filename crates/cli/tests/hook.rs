@@ -184,3 +184,24 @@ fn other_places_and_errors_never_block() {
     assert!(!plain.path().join(".git/archagent").exists(), "a repository without rules gets no daemon");
     assert!(hook(d, false, "PreToolUse", write_call(plain.path(), "src/export/a.ts", LEAK)).is_null());
 }
+
+#[test]
+fn a_new_warning_reaches_the_agent_once() {
+    let tmp = repo();
+    let d = tmp.path();
+    hook(d, true, "SessionStart", json!({ "source": "startup" }));
+    let knot =
+        format!("export function knot(n) {{ {}return n;{} return 0; }}\n", "if (n) { ".repeat(6), " }".repeat(6));
+    put(d, "src/shared/knot.ts", &knot);
+    let first = hook(d, true, "Stop", json!({}));
+    let told = context(&first);
+    assert!(first["decision"].is_null() && told.contains("src/shared/knot.ts:1"), "{first}");
+    let second = hook(d, true, "Stop", json!({ "stop_hook_active": true }));
+    assert!(second["hookSpecificOutput"].is_null(), "{second}");
+    assert!(archagent(d, &["daemon", "stop"], "").status.success());
+    assert!(hook(d, false, "Stop", json!({}))["hookSpecificOutput"].is_null(), "without marks it would repeat");
+}
+
+fn context(answer: &serde_json::Value) -> &str {
+    answer["hookSpecificOutput"]["additionalContext"].as_str().unwrap_or_default()
+}

@@ -78,3 +78,21 @@ fn with_deny_the_edit_is_refused_and_names_the_way_to_agree() {
     assert_eq!(decision(&still).0, "deny", "a refusal shares nothing");
     archagent(d, &["daemon", "stop"], "");
 }
+
+#[test]
+fn a_claim_met_at_the_end_of_a_turn_is_told_once() {
+    let tmp = repo();
+    let d = tmp.path();
+    assert!(hook_as(d, "a", "PreToolUse", write_call(d, "src/export/track.ts", MINE)).is_null());
+    let other = tempfile::tempdir().unwrap();
+    let side = other.path().join("side");
+    git(d, &["worktree", "add", "-q", "-b", "side", side.to_str().unwrap()]);
+    hook_as(&side, "b", "SessionStart", json!({ "source": "startup" }));
+    put(&side, "src/export/track.ts", THEIRS);
+    let first = hook_as(&side, "b", "Stop", json!({}));
+    assert!(context(&first).contains(TRACK), "{first}");
+    put(&side, "src/ui/time.ts", "export const time = 2;\n");
+    let next = hook_as(&side, "b", "Stop", json!({}));
+    assert!(!context(&next).contains(TRACK), "{next}");
+    archagent(d, &["daemon", "stop"], "");
+}

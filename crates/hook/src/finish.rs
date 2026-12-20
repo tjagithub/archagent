@@ -1,5 +1,5 @@
-//! The end of a turn: every worktree the session works in is checked. Findings that must pass go back to the agent;
-//! the user gets a line per worktree whose files changed.
+//! The end of a turn: every worktree the session works in is checked. Findings that must pass keep the agent working;
+//! new warnings and claims it met are told to it once. The user gets a line per worktree whose files changed.
 
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -29,6 +29,8 @@ struct Place {
 struct Outcome {
     notes: Vec<String>,
     reasons: Vec<String>,
+    /// Told to the agent once; nothing here must pass.
+    advice: Vec<String>,
 }
 
 pub(crate) fn stop(cwd: &Path, again: bool, port: &mut dyn Port) -> Option<Value> {
@@ -46,7 +48,11 @@ pub(crate) fn stop(cwd: &Path, again: bool, port: &mut dyn Port) -> Option<Value
     places.iter().for_each(|p| p.check(port, &mut out));
     let mut answer = serde_json::Map::new();
     if !out.reasons.is_empty() {
+        out.reasons.append(&mut out.advice);
         answer.extend([("decision".into(), json!("block")), ("reason".into(), json!(out.reasons.join("\n")))]);
+    } else if !out.advice.is_empty() {
+        let context = json!({ "hookEventName": "Stop", "additionalContext": out.advice.join("\n") });
+        answer.insert("hookSpecificOutput".into(), context);
     }
     if !out.notes.is_empty() {
         answer.insert("systemMessage".into(), json!(format!("archagent: {}", out.notes.join("\n"))));
@@ -66,10 +72,14 @@ impl Place {
         match port.next(&self.root, self.again) {
             Ok(None) => {}
             Ok(Some(found)) => {
+                // Without marks a warning would be told at every turn end, so it goes to the user alone.
+                let tells = port.remembers();
                 if found.failing() > 0 {
                     self.reason(&next_reason(&found), out);
+                } else if let Some(text) = advice(&found).filter(|_| tells) {
+                    self.advise(&text, out);
                 }
-                result(&found, self.again, &self.command()).iter().for_each(|n| self.note(n, out));
+                result(&found, self.again, tells, &self.command()).iter().for_each(|n| self.note(n, out));
             }
             Err(e) => self.note(&format!("the rules were not checked: {e:#}"), out),
         }
@@ -96,8 +106,17 @@ impl Place {
     }
 
     fn reason(&self, text: &str, out: &mut Outcome) {
+        out.reasons.push(self.placed(text));
+    }
+
+    fn advise(&self, text: &str, out: &mut Outcome) {
+        out.advice.push(self.placed(text));
+    }
+
+    /// `text` for the agent, which must know the worktree when it is not the session's directory.
+    fn placed(&self, text: &str) -> String {
         let place = self.name.as_ref().map(|_| format!("In the worktree {}:\n", self.root.display()));
-        out.reasons.push(place.unwrap_or_default() + text);
+        place.unwrap_or_default() + text
     }
 
     fn command(&self) -> String {
@@ -134,11 +153,31 @@ fn hidden_reason(out: &CheckOutput, change: &str) -> String {
     text
 }
 
+/// New or worse, and not accepted.
+fn open(c: &&Compared) -> bool {
+    c.is_regression() && c.accepted.is_empty()
+}
+
+/// The page's new warnings and the claims the change met. None when there are neither.
+fn advice(out: &CheckOutput) -> Option<String> {
+    let found = out.selection.groups.iter().flat_map(|g| &g.findings).filter(open);
+    let met: Vec<_> = out.notices.iter().filter(|n| n.module == "claim").collect();
+    let mut text = String::new();
+    found.for_each(|c| finding(&mut text, c));
+    if !text.is_empty() {
+        text.insert_str(0, "archagent: new warnings from this work.\n");
+        text += "Nothing is refused. Fix what this work caused, or say in the answer why it stays.\n";
+    }
+    met.iter().for_each(|n| {
+        let _ = writeln!(text, "archagent: {}", n.message);
+    });
+    (!text.is_empty()).then_some(text)
+}
+
 /// What the user reads about a check. None when no file changed since the last turn, unless the agent was sent `back`
 /// and left a finding that must pass.
-fn result(out: &CheckOutput, back: bool, command: &str) -> Option<String> {
+fn result(out: &CheckOutput, back: bool, tells: bool, command: &str) -> Option<String> {
     let s = &out.selection.summary;
-    let open = |c: &&Compared| c.is_regression() && c.accepted.is_empty();
     let found: Vec<&Compared> = out.selection.groups.iter().flat_map(|g| &g.findings).filter(open).collect();
     let left = back && out.selection.fails;
     if found.is_empty() && !left && (out.repeat || out.files == 0) {
@@ -151,6 +190,7 @@ fn result(out: &CheckOutput, back: bool, command: &str) -> Option<String> {
         (0, 0) if out.selection.fails => format!("a rule that must pass still fails: {command}"),
         (0, 0) if known > 0 => format!("nothing new ({known} reported before)"),
         (0, 0) => "no new findings".into(),
+        (0, warn) if tells => format!("{}, sent to the agent", count(warn, "new warning")),
         (0, warn) => count(warn, "new warning"),
         (_, 0) => format!("{} that must pass, sent back to the agent", count(failing, "finding")),
         (_, warn) => {
@@ -163,10 +203,12 @@ fn result(out: &CheckOutput, back: bool, command: &str) -> Option<String> {
             let _ = write!(text, ", {n} {what}");
         }
     }
-    for c in found.iter().take(LISTED) {
-        let _ = write!(text, "\n  {}:{}  {}", c.finding.path, c.finding.line, c.finding.message);
+    let new = found.iter().map(|c| (*c, ""));
+    let lines = new.chain(out.open.iter().map(|c| (c, " (reported before)")));
+    for (c, before) in lines.take(LISTED) {
+        let _ = write!(text, "\n  {}:{}  {}{before}", c.finding.path, c.finding.line, c.finding.message);
     }
-    if found.len() > LISTED || out.selection.remaining > 0 {
+    if found.len() + out.open.len() > LISTED || out.selection.remaining > 0 {
         let _ = write!(text, "\n  and more: {command}");
     }
     Some(text)

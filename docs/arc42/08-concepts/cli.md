@@ -81,7 +81,9 @@ same command for five events in `.claude/settings.json`, but not both, or each e
 - `UserPromptSubmit`: keeps the session's custom title and tells the agent which sessions the user let into its
   claims. It answers nothing otherwise.
 - `Stop`: checks base → worktree with every rule. Enforced findings that this session was not sent yet keep the agent
-  working; each does so once. The user gets a note when
+  working; each does so once. New findings that only warn, and other sessions' claims that the change met, go to the
+  agent once as `additionalContext`: it goes on for one more answer, and nothing is refused. Without a daemon nothing
+  records what was told, so those go to the user only. The user gets a note when
   `archagent.toml` differs from the rules the work began with (`git hash-object archagent.toml` starts with the hash
   shown). A file that differs, is broken or is gone gets a second check under those rules. What only that check refuses
   also keeps the agent working, once. `check run` uses the worktree's rules alone.
@@ -91,11 +93,12 @@ same command for five events in `.claude/settings.json`, but not both, or each e
 - After a turn with changes the user gets one line per worktree, and the new findings by name (at most 5):
 
   ```text
-  archagent: feature: 2 source files changed, 1 new warning, 69 from before
+  archagent: feature: 2 source files changed, 1 new warning, sent to the agent, 69 from before
     src/shared/b.ts:1  tangled has cognitive complexity 36
   ```
 
-  A turn that changed no source file adds nothing. These lines go to the user only and cost the agent no tokens.
+  A finding sent before that is still open is named again, marked `(reported before)`. A turn that changed no source
+  file adds nothing. These lines go to the user only and cost the agent no tokens.
 - The base is the merge-base with the target branch. When the work is already on that branch, the base is the commit the
   session began at, so a commit or merge to `main` does not hide it. That needs the daemon, which keeps the session.
 

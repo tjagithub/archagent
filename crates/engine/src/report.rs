@@ -49,6 +49,9 @@ pub struct CheckOutput {
     /// `findings next` at the end of a turn: the files are those of the turn before.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub repeat: bool,
+    /// `findings next`: new or worse findings that are still open and were sent before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub open: Vec<Compared>,
 }
 
 impl CheckOutput {
@@ -73,6 +76,7 @@ impl Report {
             notices: self.notices.clone(),
             redelivered: vec![],
             repeat: false,
+            open: vec![],
         }
     }
 

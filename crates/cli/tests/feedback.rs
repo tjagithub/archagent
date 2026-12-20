@@ -41,9 +41,13 @@ fn the_user_reads_the_rules_and_the_result_of_each_turn_with_changes() {
     put(d, "src/shared/b.ts", &tangled());
     let warned = stop(d);
     assert!(warned["decision"].is_null(), "a warning does not block: {warned}");
-    assert!(note(&warned).contains("2 source files changed, 1 new warning\n  src/shared/b.ts:1  "), "{warned}");
+    assert!(
+        note(&warned).contains("2 source files changed, 1 new warning, sent to the agent\n  src/shared/b.ts:1  "),
+        "{warned}"
+    );
     put(d, "src/shared/a.ts", "export const a = 2;\n");
-    assert!(note(&stop(d)).contains("nothing new (1 reported before)"));
+    let after = stop(d);
+    assert!(note(&after).contains("nothing new (1 reported before)\n  src/shared/b.ts:1  "), "{after}");
 
     let refused = hook(d, true, "PreToolUse", write_call(d, "src/export/a.ts", LEAK));
     assert!(note(&refused).contains("refused an edit: src/export/a.ts:1  "), "{refused}");
@@ -76,7 +80,7 @@ fn the_stop_checks_every_worktree_the_session_edits() {
     put(d, "src/shared/a.ts", "export const a = 1;\n");
     put(&w, "src/export/new.ts", CLEAN);
     let both = stop(d);
-    assert_eq!(note(&both).lines().count(), 2, "{both}");
+    assert_eq!(note(&both).lines().filter(|l| !l.starts_with("  ")).count(), 2, "{both}");
     std::fs::remove_dir_all(&w).unwrap();
     assert!(stop(d).is_null(), "a worktree that is gone");
     assert!(archagent(d, &["daemon", "stop"], "").status.success());

@@ -107,15 +107,19 @@ pub fn output() -> impl Strategy<Value = CheckOutput> {
         .prop_map(|(groups, remaining, page, summary, fails)| Selection { groups, remaining, page, summary, fails });
     let notices = prop::collection::vec(("[a-z]{1,6}", "[a-z ]{1,20}"), 0..3)
         .prop_map(|v| v.into_iter().map(|(module, message)| Notice { module, message }).collect());
-    (selection, 0usize..20, notices, any::<bool>()).prop_map(|(selection, files, notices, repeat)| CheckOutput {
-        original: "main".into(),
-        changed: "worktree".into(),
-        extent: Default::default(),
-        selection,
-        files,
-        notices,
-        redelivered: vec![],
-        repeat,
+    let open = prop::collection::vec(compared(), 0..3);
+    (selection, 0usize..20, notices, any::<bool>(), open).prop_map(|(selection, files, notices, repeat, open)| {
+        CheckOutput {
+            original: "main".into(),
+            changed: "worktree".into(),
+            extent: Default::default(),
+            selection,
+            files,
+            notices,
+            redelivered: vec![],
+            repeat,
+            open,
+        }
     })
 }
 
@@ -131,6 +135,7 @@ mock! {
         fn claim_edit(&mut self, root: &Path, path: &str, text: &str) -> anyhow::Result<Vec<Holder>>;
         fn joined(&mut self) -> anyhow::Result<Vec<Joined>>;
         fn titled(&mut self, title: &str) -> anyhow::Result<()>;
+        fn remembers(&self) -> bool;
     }
 }
 

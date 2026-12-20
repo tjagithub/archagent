@@ -52,6 +52,10 @@ pub trait Port {
     fn joined(&mut self) -> anyhow::Result<Vec<Joined>> {
         Ok(vec![])
     }
+    /// Whether `next` leaves out what it returned before.
+    fn remembers(&self) -> bool {
+        true
+    }
     /// Keeps the title the user gave the session.
     fn titled(&mut self, _title: &str) -> anyhow::Result<()> {
         Ok(())

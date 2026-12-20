@@ -56,6 +56,10 @@ fn answer(no_daemon: bool) -> anyhow::Result<Option<Value>> {
 struct Local;
 
 impl Port for Local {
+    fn remembers(&self) -> bool {
+        false
+    }
+
     fn engine(&mut self, root: &Path) -> anyhow::Result<Arc<Engine>> {
         Ok(Arc::new(Engine::open(root)?))
     }

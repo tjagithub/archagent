@@ -2,7 +2,7 @@
 
 use archagent_core::delivery::{Group, Selection, Summary};
 use archagent_core::{Compared, Level, Status};
-use archagent_engine::{CheckOutput, Hidden};
+use archagent_engine::{CheckOutput, Hidden, Notice};
 
 use super::super::*;
 use super::failing;
@@ -71,6 +71,7 @@ fn turn_end_machine_walks_every_stop_and_port_outcome() {
                 let (mut ho, mut no) = (Some(hidden(h)), Some(output(n)));
                 p.expect_worktrees().returning(|_| Ok(vec![]));
                 p.expect_hidden().withf(move |_, a| *a == again).times(1).returning(move |_, _| ho.take().unwrap());
+                p.expect_remembers().return_const(true);
                 p.expect_next().withf(move |_, a| *a == again).times(1).returning(move |_, _| no.take().unwrap());
                 let got = stop(&d.0, again, &mut p);
                 let (block, notes) = expected(again, h, n);
@@ -114,15 +115,54 @@ fn the_user_note_names_each_mix_of_failing_and_warning_findings() {
         (out(6, 0, s(0, 0, 0, 0), true), "6 findings that must pass, sent back to the agent"),
     ];
     for (o, want) in cases {
-        let text = result(&o, true, "CMD").unwrap();
+        let text = result(&o, true, false, "CMD").unwrap();
         assert_eq!(text.lines().next().unwrap(), format!("1 source file changed, {want}"));
         assert_eq!(text.ends_with("and more: CMD"), o.failing() > LISTED, "{text}");
     }
     let mut more = out(1, 0, s(0, 0, 0, 0), true);
     more.selection.remaining = 1;
-    assert!(result(&more, false, "CMD").unwrap().ends_with("\n  and more: CMD"), "groups not shown");
+    assert!(result(&more, false, false, "CMD").unwrap().ends_with("\n  and more: CMD"), "groups not shown");
     let mut accepted = out(0, 1, s(0, 0, 0, 0), false);
     accepted.selection.groups[0].findings[0].accepted = vec!["k".into()];
     accepted.repeat = true;
-    assert_eq!(result(&accepted, false, "CMD"), None, "an accepted finding is not open");
+    assert_eq!(result(&accepted, false, false, "CMD"), None, "an accepted finding is not open");
+}
+
+/// One new warning and a claim met, as `next` returns them.
+fn warned() -> CheckOutput {
+    let mut o = out(0, 1, Summary { new: 1, ..Summary::default() }, false);
+    let notice = |module: &str, message: &str| Notice { module: module.into(), message: message.into() };
+    o.notices = vec![notice("claim", "another session holds src"), notice("accept", "k matches nothing")];
+    o
+}
+
+#[test]
+fn warnings_and_met_claims_reach_the_agent_without_blocking() {
+    let d = Dir::repo(&[("archagent.toml", "")]);
+    for tells in [false, true] {
+        let mut p = MockPort::new();
+        p.expect_worktrees().returning(|_| Ok(vec![]));
+        p.expect_hidden().returning(|_, _| Ok(None));
+        p.expect_remembers().return_const(tells);
+        p.expect_next().returning(|_, _| Ok(Some(warned())));
+        let got = stop(&d.0, false, &mut p).unwrap();
+        assert!(got.get("decision").is_none(), "{got}");
+        let context = got["hookSpecificOutput"]["additionalContext"].as_str();
+        let note = got["systemMessage"].as_str().unwrap();
+        assert_eq!(note.contains("1 new warning, sent to the agent"), tells, "{note}");
+        assert_eq!(context.is_some(), tells, "{got}");
+        let Some(context) = context else { continue };
+        assert!(context.contains("src/a.rs:4  a imports b"), "{context}");
+        assert!(context.contains("another session holds src") && !context.contains("matches nothing"), "{context}");
+    }
+}
+
+#[test]
+fn a_finding_reported_before_stays_named() {
+    let mut o = out(0, 0, Summary { new: 1, ..Summary::default() }, false);
+    o.open = vec![sample()];
+    let text = result(&o, false, true, "CMD").unwrap();
+    assert!(text.contains("nothing new (1 reported before)"), "{text}");
+    assert!(text.ends_with("\n  src/a.rs:4  a imports b (reported before)"), "{text}");
+    assert_eq!(advice(&o), None);
 }

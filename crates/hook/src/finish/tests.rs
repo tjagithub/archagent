@@ -26,20 +26,20 @@ proptest! {
     #[test]
     fn the_user_hears_nothing_only_when_nothing_is_new(out in output(), back in any::<bool>()) {
         let quiet = open(&out).is_empty() && !(back && out.selection.fails) && (out.repeat || out.files == 0);
-        prop_assert_eq!(result(&out, back, "archagent check run").is_none(), quiet);
+        prop_assert_eq!(result(&out, back, true, "archagent check run").is_none(), quiet);
     }
 
     #[test]
     fn the_note_lists_at_most_five_findings_and_points_to_the_rest(out in output(), back in any::<bool>()) {
-        let Some(text) = result(&out, back, "CMD") else { return Ok(()) };
+        let Some(text) = result(&out, back, true, "CMD") else { return Ok(()) };
         prop_assert!(text.starts_with(&format!("{} changed, ", count(out.files, "source file"))), "{}", text);
         let found = open(&out);
         let listed: Vec<&str> = text.lines().skip(1).filter(|l| !l.starts_with("  and more")).collect();
-        prop_assert_eq!(listed.len(), found.len().min(LISTED));
+        prop_assert_eq!(listed.len(), (found.len() + out.open.len()).min(LISTED));
         for (c, l) in found.iter().zip(&listed) {
             prop_assert_eq!(l.to_string(), format!("  {}:{}  {}", c.finding.path, c.finding.line, c.finding.message));
         }
-        prop_assert_eq!(text.ends_with("\n  and more: CMD"), found.len() > LISTED || out.selection.remaining > 0);
+        prop_assert_eq!(text.ends_with("\n  and more: CMD"), found.len() + out.open.len() > LISTED || out.selection.remaining > 0);
         let failing = out.failing();
         prop_assert_eq!(text.contains("sent back to the agent"), failing > 0);
     }
@@ -77,6 +77,7 @@ fn failing() -> CheckOutput {
         notices: vec![],
         redelivered: vec![],
         repeat: false,
+        open: vec![],
     }
 }
 
@@ -86,6 +87,7 @@ fn port(
     worktrees: anyhow::Result<Vec<std::path::PathBuf>>,
 ) -> MockPort {
     let mut p = MockPort::new();
+    p.expect_remembers().return_const(true);
     let mut worktrees = Some(worktrees);
     p.expect_worktrees().times(1).returning(move |_| worktrees.take().unwrap());
     let mut hidden = hidden;
@@ -108,6 +110,7 @@ fn outside_a_repository_nothing_is_asked() {
 fn without_rules_only_the_hidden_change_is_asked() {
     let d = Dir::repo(&[]);
     let mut p = MockPort::new();
+    p.expect_remembers().return_const(true);
     p.expect_worktrees().returning(|_| Ok(vec![]));
     p.expect_hidden().withf(|_, again| *again).times(1).returning(|_, _| Ok(None));
     p.expect_next().never();
