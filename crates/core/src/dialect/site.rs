@@ -11,6 +11,8 @@ pub struct Site {
     pub vaults: Vec<String>,
     /// Directories that hold a site generator's config, and the generator.
     pub generators: Vec<(String, Dialect)>,
+    /// Features that a generator's config turns off below a directory.
+    pub off: Vec<(String, Vec<&'static str>)>,
 }
 
 impl Site {
@@ -27,8 +29,44 @@ impl Site {
         vaults.dedup();
         generators.sort();
         generators.dedup();
-        Self { github, vaults, generators }
+        Self { github, vaults, generators, off: Vec::new() }
     }
+
+    /// Reads a generator's config for the features it turns off. Only Hugo's `hugo.toml` is read.
+    pub fn narrow(&mut self, path: &str, text: &str) {
+        let Some((dir, Hugo)) = generator(path) else { return };
+        if path.ends_with(".toml") && !text.is_empty() {
+            let off = hugo_off(text);
+            if !off.is_empty() {
+                self.off.push((dir, off));
+            }
+        }
+    }
+
+    /// The features turned off for a file by the nearest config above it.
+    pub fn off_for(&self, path: &str) -> Vec<&'static str> {
+        let nearest =
+            self.off.iter().filter(|(dir, _)| path.starts_with(dir.as_str())).max_by_key(|(dir, _)| dir.len());
+        nearest.map(|(_, off)| off.clone()).unwrap_or_default()
+    }
+}
+
+/// Goldmark extensions that `markup.goldmark.extensions` sets to false.
+fn hugo_off(text: &str) -> Vec<&'static str> {
+    let Ok(value) = text.parse::<toml::Table>() else { return Vec::new() };
+    let extensions = value.get("markup").and_then(|m| m.get("goldmark")).and_then(|g| g.get("extensions"));
+    const MAP: [(&str, &str); 6] = [
+        ("table", "gfm.table"),
+        ("strikethrough", "gfm.strikethrough"),
+        ("linkify", "gfm.autolink"),
+        ("taskList", "gfm.tasklist"),
+        ("footnote", "footnote"),
+        ("definitionList", "definition-list"),
+    ];
+    MAP.iter()
+        .filter(|(key, _)| extensions.and_then(|e| e.get(key)).and_then(|v| v.as_bool()) == Some(false))
+        .map(|(_, id)| *id)
+        .collect()
 }
 
 fn vault(path: &str) -> Option<&str> {
@@ -47,6 +85,8 @@ fn generator(path: &str) -> Option<(String, Dialect)> {
         ("_config", "yml" | "yaml") => Jekyll,
         _ => return None,
     };
+    // Hugo also reads `config/_default/hugo.toml`, which is the config of the directory above `config/`.
+    let dir = dir.strip_suffix("config/_default/").unwrap_or(dir);
     Some((dir.to_string(), dialect))
 }
 

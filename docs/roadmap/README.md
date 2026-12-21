@@ -12,7 +12,7 @@ One file per milestone; each roadmap step gets its own branch (ADR index: `docs/
 | [2d](m2d-baselines.md) | baselines | done |
 | [2e](m2e-claude-code-hooks.md) | Claude Code hooks | done |
 | [3](m3-sessions-and-views.md) | sessions and views | in progress |
-| [4](m4-markdown.md) | Markdown | in progress: steps 1 to 3 done, step 4 half done, ADR 17 |
+| [4](m4-markdown.md) | Markdown | in progress: steps 1 to 3 done, step 4 mostly done, ADR 17 |
 | [5](m5-coordination-between-sessions.md) | coordination between sessions | done |
 | [6](m6-user-level-setup.md) | layered settings, folder rules and `init` | planned, ADR 19 |
 

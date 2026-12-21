@@ -140,6 +140,17 @@ impl Engine {
         if !docs.is_empty() {
             Arc::make_mut(&mut others).extend(docs.keys().cloned());
             site = Site::new(self.repo.on_github(), others.iter().map(String::as_str));
+            // The config is read from the worktree, whatever the snapshot is, as a snapshot keeps no text of it.
+            for (dir, _) in site.generators.clone() {
+                for name in ["hugo.toml", "config/_default/hugo.toml"] {
+                    let path = format!("{dir}{name}");
+                    if others.contains(&path)
+                        && let Ok(text) = std::fs::read_to_string(self.repo.root.join(&path))
+                    {
+                        site.narrow(&path, &text);
+                    }
+                }
+            }
         }
         Ok(Analysis { files, docs, others, site })
     }

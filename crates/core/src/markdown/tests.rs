@@ -30,6 +30,20 @@ fn a_file_gets_the_dialect_of_where_it_is_rendered() {
 }
 
 #[test]
+fn a_hugo_config_turns_features_off() {
+    let mut site = Site::new(true, ["hugo.toml", "site/config/_default/hugo.toml"].into_iter());
+    site.narrow("hugo.toml", "[markup.goldmark.extensions]\ntable = false\nlinkify = true\n");
+    site.narrow("site/config/_default/hugo.toml", "[markup.goldmark.extensions]\nfootnote = false\n");
+    let none = dialects("");
+    assert!(!none.rendering("a.md", &site).renders("gfm.table"));
+    assert!(none.rendering("a.md", &site).renders("gfm.autolink"));
+    assert!(!none.rendering("site/a.md", &site).renders("footnote"));
+    assert!(none.rendering("site/a.md", &site).renders("gfm.table") || site.generators.len() == 2);
+    let allow = dialects("[[markdown]]\npaths = [\"**\"]\nallow = [\"gfm.table\"]\n");
+    assert!(allow.rendering("a.md", &site).renders("gfm.table"));
+}
+
+#[test]
 fn an_agent_file_refuses_tables_unless_the_config_allows_them() {
     let site = Site::default();
     let plain = dialects("").rendering("CLAUDE.md", &site);

@@ -31,6 +31,7 @@ impl Dialects {
             dialects,
             allow: blocks.iter().flat_map(|b| b.allow.iter().cloned()).collect(),
             deny: blocks.iter().flat_map(|b| b.deny.iter().cloned()).collect(),
+            off: site.off_for(path),
         }
     }
 }

@@ -119,13 +119,15 @@ pub struct Rendering {
     pub dialects: Vec<Dialect>,
     pub allow: Vec<String>,
     pub deny: Vec<String>,
+    /// Features that the renderer's own config turns off; `allow` overrides it.
+    pub off: Vec<&'static str>,
 }
 
 impl Rendering {
     pub fn renders(&self, id: &str) -> bool {
         let listed = |list: &[String]| list.iter().any(|f| f == id);
         let shown = || find(id).is_some_and(|f| self.dialects.iter().all(|d| f.renders.contains(d)));
-        !listed(&self.deny) && (listed(&self.allow) || shown())
+        !listed(&self.deny) && (listed(&self.allow) || (!self.off.contains(&id) && shown()))
     }
 
     /// Whether `archagent.toml` refuses the feature, whatever the dialect shows.
