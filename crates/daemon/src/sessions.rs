@@ -17,6 +17,19 @@ pub(crate) fn end(state: &State, id: &str) -> Result<Vec<String>, RpcError> {
     Ok(ended)
 }
 
+/// A process holds one conversation at a time, so an older open session of it was left by `/clear` or
+/// `/resume` without a `SessionEnd`, as a process that started before the hook did. Its claims lapse.
+fn supersede(state: &State, current: &archagent_store::Session) -> Result<(), RpcError> {
+    let open = state.store.sessions(false).map_err(store_error)?;
+    let same = |s: &&archagent_store::Session| {
+        s.id != current.id && s.parent.is_none() && s.pid == current.pid && s.pid_start == current.pid_start
+    };
+    for old in open.iter().filter(same) {
+        end(state, &old.id)?;
+    }
+    Ok(())
+}
+
 pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
     match method {
         "session.register" => {
@@ -29,6 +42,9 @@ pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, Rpc
             let session = state.store.register(&new).map_err(store_error)?;
             if let Some(pid) = session.pid {
                 crate::liveness::track(state, pid);
+                if session.parent.is_none() {
+                    supersede(state, &session)?;
+                }
             }
             ok(session)
         }

@@ -90,6 +90,31 @@ fn sessions_form_a_tree_and_outlive_the_daemon() {
 }
 
 #[test]
+fn a_new_session_of_a_process_ends_the_older_one() {
+    let tmp = repo();
+    let d = tmp.path();
+    let mut agent = Command::new("sleep").arg("60").spawn().unwrap();
+    let (server, mut c) = start(d);
+    let on = |client: &str, parent: Option<&str>| RegisterParams {
+        dir: d.into(),
+        pid: Some(agent.id()),
+        client: Some(client.into()),
+        parent: parent.map(Into::into),
+        ..RegisterParams::default()
+    };
+    let old: Session = c.call("session.register", &on("one", None)).unwrap();
+    let sub: Session = c.call("session.register", &on("sub", Some(&old.id))).unwrap();
+    assert_eq!(open_ids(&mut c), ["1", "1.1"], "a subagent shares its parent's process");
+    assert_eq!(sub.parent.as_deref(), Some("1"));
+    let new: Session = c.call("session.register", &on("two", None)).unwrap();
+    assert_eq!(open_ids(&mut c), [new.id.as_str()]);
+    let _: Value = c.call("daemon.stop", &json!({})).unwrap();
+    server.join().unwrap().unwrap();
+    agent.kill().unwrap();
+    agent.wait().unwrap();
+}
+
+#[test]
 fn an_agent_keeps_the_daemon_until_its_process_exits() {
     let tmp = repo();
     let d = tmp.path();
