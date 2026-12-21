@@ -57,6 +57,23 @@ pub fn run(exe: &Path, dir: &Path, args: &[&str], stdin: &str) -> std::process::
     run_as(exe, dir, args, stdin, "hook-test")
 }
 
+/// A process of its own for each agent but the default, as two Claude Code processes have: a process holds one session.
+/// The `cat` ends when the test process does, as its stdin closes.
+fn agent_pid(agent: &str) -> u32 {
+    use std::collections::HashMap;
+    use std::process::Child;
+    use std::sync::{LazyLock, Mutex};
+    static AGENTS: LazyLock<Mutex<HashMap<String, Child>>> = LazyLock::new(Mutex::default);
+    if agent == "hook-test" {
+        return std::process::id();
+    }
+    let mut agents = AGENTS.lock().unwrap();
+    agents
+        .entry(agent.into())
+        .or_insert_with(|| Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap())
+        .id()
+}
+
 /// As `run`, for the Claude Code session `agent`.
 pub fn run_as(exe: &Path, dir: &Path, args: &[&str], stdin: &str, agent: &str) -> std::process::Output {
     let mut child = Command::new(exe)
@@ -65,7 +82,7 @@ pub fn run_as(exe: &Path, dir: &Path, args: &[&str], stdin: &str, agent: &str) -
         .env_remove("ARCHAGENT_SESSION")
         .env_remove("ARCHAGENT_NO_DAEMON")
         .env("CLAUDE_CODE_SESSION_ID", agent)
-        .env("CLAUDE_PID", std::process::id().to_string())
+        .env("CLAUDE_PID", agent_pid(agent).to_string())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
