@@ -114,3 +114,4 @@ below. Reference that stays true goes to its own file instead:
 
 - Markdown, step 3: links (`feat/md-links`)
 - `/clear` releases claims (`fix/session-end`)
+- `claim list --all` marks lapsed claims (`feat/claim-list-ended`)

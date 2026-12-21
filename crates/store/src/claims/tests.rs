@@ -36,8 +36,8 @@ fn check(s: &Store, claims: &[Model], ended: &[bool; 3]) -> Result<(), TestCaseE
     prop_assert_eq!(s.claims(false).unwrap().into_iter().map(|c| c.id).collect::<Vec<_>>(), live);
     let all = s.claims(true).unwrap();
     prop_assert_eq!(all.len(), claims.len());
-    for (c, (got, (_, released, shared))) in all.iter().zip(claims).enumerate() {
-        prop_assert_eq!((&got.id, got.released), (&id(c), *released));
+    for (c, (got, (i, released, shared))) in all.iter().zip(claims).enumerate() {
+        prop_assert_eq!((&got.id, got.released, got.ended), (&id(c), *released, ended[*i]));
         prop_assert_eq!(&got.shared.iter().map(|x| (x.session.clone(), x.told)).collect::<Vec<_>>(), shared);
     }
     Ok(())

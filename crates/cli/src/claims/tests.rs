@@ -11,17 +11,20 @@ use super::{SHOWN, claimed, line};
 use crate::tests::arb::word;
 
 fn claim() -> impl Strategy<Value = Claim> {
-    (word(), word(), word(), of(word()), of(0i64..9)).prop_map(|(id, session, scope, reason, released)| Claim {
-        id,
-        session,
-        worktree: PathBuf::from("/w"),
-        scope,
-        blob: None,
-        reason,
-        at: 0,
-        released,
-        shared: vec![],
-    })
+    (word(), word(), word(), of(word()), of(0i64..9), any::<bool>()).prop_map(
+        |(id, session, scope, reason, released, ended)| Claim {
+            id,
+            session,
+            worktree: PathBuf::from("/w"),
+            scope,
+            blob: None,
+            reason,
+            at: 0,
+            released,
+            ended,
+            shared: vec![],
+        },
+    )
 }
 
 fn conflict() -> impl Strategy<Value = Conflict> {
@@ -58,10 +61,12 @@ proptest! {
     }
 
     #[test]
-    fn a_listed_claim_shows_its_reason_and_whether_it_was_released(c in claim()) {
+    fn a_listed_claim_shows_its_reason_and_why_it_lapsed(c in claim()) {
         let l = line(&c);
         prop_assert!(l.starts_with(&format!("{}  {}  session {}", c.id, c.scope, c.session)) && l.ends_with('\n'), "{l}");
         prop_assert_eq!(l.contains("  ("), c.reason.is_some());
-        prop_assert_eq!(l.trim_end().ends_with("  released"), c.released.is_some());
+        let rest = l.trim_end().strip_suffix("  session ended");
+        prop_assert_eq!(rest.is_some(), c.ended);
+        prop_assert_eq!(rest.unwrap_or(l.trim_end()).ends_with("  released"), c.released.is_some());
     }
 }

@@ -15,7 +15,8 @@ const SHOWN: usize = 5;
 fn line(c: &Claim) -> String {
     let reason = c.reason.as_deref().map(|r| format!("  ({r})")).unwrap_or_default();
     let released = if c.released.is_some() { "  released" } else { "" };
-    format!("{}  {}  session {}{reason}{released}\n", c.id, c.scope, c.session)
+    let ended = if c.ended { "  session ended" } else { "" };
+    format!("{}  {}  session {}{reason}{released}{ended}\n", c.id, c.scope, c.session)
 }
 
 fn claimed(o: &Claimed, scope: &str) -> String {

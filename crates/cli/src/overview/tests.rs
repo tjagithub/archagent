@@ -38,7 +38,18 @@ fn place() -> impl Strategy<Value = Place> {
 
 fn claim(k: usize) -> Claim {
     let (id, session, scope) = (format!("c{k}"), "s".to_owned(), "src/**".to_owned());
-    Claim { id, session, worktree: "/w".into(), scope, blob: None, reason: None, at: 0, released: None, shared: vec![] }
+    Claim {
+        id,
+        session,
+        worktree: "/w".into(),
+        scope,
+        blob: None,
+        reason: None,
+        at: 0,
+        released: None,
+        ended: false,
+        shared: vec![],
+    }
 }
 
 proptest! {

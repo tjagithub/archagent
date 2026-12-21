@@ -120,8 +120,8 @@ fn share() -> impl Strategy<Value = Share> {
 
 pub(crate) fn claim() -> impl Strategy<Value = Claim> {
     let ids = (text(), text(), path(), text());
-    let rest = (of(text()), any::<i64>(), of(any::<i64>()), vec(share(), 0..2));
-    (ids, rest).prop_map(|((id, session, worktree, scope), (reason, at, released, shared))| Claim {
+    let rest = (of(text()), any::<i64>(), of(any::<i64>()), any::<bool>(), vec(share(), 0..2));
+    (ids, rest).prop_map(|((id, session, worktree, scope), (reason, at, released, ended, shared))| Claim {
         id,
         session,
         worktree,
@@ -130,6 +130,7 @@ pub(crate) fn claim() -> impl Strategy<Value = Claim> {
         reason,
         at,
         released,
+        ended,
         shared,
     })
 }

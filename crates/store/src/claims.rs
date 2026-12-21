@@ -21,6 +21,9 @@ pub struct Claim {
     /// Unix seconds.
     pub at: i64,
     pub released: Option<i64>,
+    /// The holding session has ended. Filled in when listing all, never stored.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ended: bool,
     /// Sessions the user let edit in the scope too (ADR 18).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared: Vec<Share>,
@@ -73,6 +76,7 @@ impl Store {
                     reason: new.reason.clone(),
                     at: now(),
                     released: None,
+                    ended: false,
                     shared: Vec::new(),
                 };
                 t.insert(claim.id.as_str(), serde_json::to_vec(&claim)?.as_slice())?;
@@ -145,9 +149,10 @@ impl Store {
             Ok(out)
         })?;
         claims.sort_by_key(|c| number(&c.id));
+        let live: Vec<String> = self.sessions(false)?.into_iter().map(|s| s.id).collect();
+        claims.iter_mut().for_each(|c| c.ended = !live.contains(&c.session));
         if !all {
-            let live: Vec<String> = self.sessions(false)?.into_iter().map(|s| s.id).collect();
-            claims.retain(|c| c.released.is_none() && live.contains(&c.session));
+            claims.retain(|c| c.released.is_none() && !c.ended);
         }
         Ok(claims)
     }

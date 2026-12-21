@@ -44,7 +44,7 @@
 - A `lines:` claim counts the lines of the file as HEAD had it when the claim was made, and stores that blob's ID. A
   diff of the blob and a worktree's file places the lines there. It is for files no adapter reads; source takes
   `symbol:`. `claim acquire` refuses a file that HEAD lacks. Files the rules do not read, such as Markdown, get no notice.
-- A claim lapses when it is released or its session ends. `claim list --all` still shows it.
+- A claim lapses when it is released or its session ends. `claim list --all` still shows it, marked `released` or `session ended`.
 - Limits: overlap is on files that exist, so two globs on a new directory do not conflict.
   A use is found by name, not by type: `x.stop()` counts for `Plan.stop` when the file imports `Plan`'s file, and a
   call through a renamed import does not. Claims on contexts, layers and globs give no notice about uses.
