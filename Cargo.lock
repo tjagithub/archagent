@@ -119,7 +119,7 @@ dependencies = [
 
 [[package]]
 name = "archagent"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "archagent-core",
@@ -140,14 +140,14 @@ dependencies = [
 
 [[package]]
 name = "archagent-broker"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "proptest",
 ]
 
 [[package]]
 name = "archagent-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "globset",
  "proptest",
@@ -159,7 +159,7 @@ dependencies = [
 
 [[package]]
 name = "archagent-daemon"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "archagent-broker",
@@ -179,7 +179,7 @@ dependencies = [
 
 [[package]]
 name = "archagent-engine"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archagent-core",
  "archagent-lang-md",
@@ -198,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "archagent-hook"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "anyhow",
  "archagent-core",
@@ -212,7 +212,7 @@ dependencies = [
 
 [[package]]
 name = "archagent-lang-md"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archagent-core",
  "comrak",
@@ -225,7 +225,7 @@ dependencies = [
 
 [[package]]
 name = "archagent-lang-rust"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archagent-core",
  "cccc-core",
@@ -238,7 +238,7 @@ dependencies = [
 
 [[package]]
 name = "archagent-lang-ts"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archagent-core",
  "cccc-core",
@@ -255,7 +255,7 @@ dependencies = [
 
 [[package]]
 name = "archagent-rules"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archagent-core",
  "archagent-lang-md",
@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "archagent-snapshot"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archagent-core",
  "gix",
@@ -283,7 +283,7 @@ dependencies = [
 
 [[package]]
 name = "archagent-store"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "archagent-core",
  "proptest",
