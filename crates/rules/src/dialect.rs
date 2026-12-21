@@ -9,15 +9,10 @@ use crate::Analysis;
 
 const MODULE: &str = "markdown:dialect";
 
-/// MDX and Quarto have their own dialects, which are not here yet; judging them as GFM would be wrong.
-fn has_dialect(path: &str) -> bool {
-    !(path.ends_with(".mdx") || path.ends_with(".qmd"))
-}
-
 #[hotpath::measure]
 pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
     let mut out = Vec::new();
-    for (path, facts) in analysis.docs.iter().filter(|(path, _)| has_dialect(path)) {
+    for (path, facts) in analysis.docs.iter() {
         let Some(doc) = &facts.doc else { continue };
         let eff = policy.effective(MODULE, path);
         if eff.level == Level::Off {

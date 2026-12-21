@@ -13,7 +13,7 @@ fn found(docs: &[(&str, &str)], others: &[&str], vault: bool) -> Vec<(String, St
         (path.to_string(), Arc::new(FileFacts { doc, ..FileFacts::default() }))
     });
     let others = Arc::new(others.iter().map(ToString::to_string).collect());
-    let site = Site { github: !vault, vaults: if vault { vec![String::new()] } else { vec![] } };
+    let site = Site { github: !vault, vaults: if vault { vec![String::new()] } else { vec![] }, ..Site::default() };
     let analysis = Analysis { docs: docs.collect(), others, site, ..Analysis::default() };
     let policy = Policy::new(Config::default()).unwrap();
     let key = |f: &Finding| f.key.replacen(&format!("{MODULE}:{}", f.path), "", 1);

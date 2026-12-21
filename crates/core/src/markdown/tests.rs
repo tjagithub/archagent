@@ -19,6 +19,14 @@ fn a_file_gets_the_dialect_of_where_it_is_rendered() {
     assert_eq!(at("docs/a.md", &github), "github");
     assert_eq!(at("docs/a.md", &Site::default()), "gfm");
     assert_eq!(at("notes/a.md", &Site::new(false, [".obsidian/app.json"].into_iter())), "obsidian");
+    let sites =
+        Site::new(true, ["docs/_quarto.yml", "blog/hugo.toml", "_config.yml", "blog/sub/hugo.yaml"].into_iter());
+    assert_eq!(at("docs/a.md", &sites), "quarto and github");
+    assert_eq!(at("blog/a.md", &sites), "hugo and github");
+    assert_eq!(at("blog/sub/CLAUDE.md", &sites), "agent");
+    assert_eq!(at("x/a.md", &sites), "jekyll and github");
+    assert_eq!(at("a.mdx", &sites), "mdx");
+    assert_eq!(at("docs/a.qmd", &Site::default()), "quarto");
 }
 
 #[test]
@@ -51,14 +59,14 @@ proptest! {
     fn deny_beats_allow_and_the_dialect(at in 0..FEATURES.len(), github in any::<bool>(), name in "(a|CLAUDE)\\.md") {
         let id = FEATURES[at].id;
         let both = format!("[[markdown]]\npaths = [\"**\"]\nallow = [\"{id}\"]\ndeny = [\"{id}\"]\n");
-        let site = Site { github, vaults: vec![] };
+        let site = Site { github, ..Site::default() };
         prop_assert!(!dialects(&both).rendering(&name, &site).renders(id));
     }
 
     #[test]
     fn two_renderers_show_only_what_both_show(at in 0..FEATURES.len()) {
         let id = FEATURES[at].id;
-        let site = Site { github: true, vaults: vec![String::new()] };
+        let site = Site { github: true, vaults: vec![String::new()], ..Site::default() };
         let both = dialects("").rendering("a.md", &site).renders(id);
         prop_assert_eq!(both, FEATURES[at].renders.contains(&Obsidian) && FEATURES[at].renders.contains(&Github));
     }

@@ -10,7 +10,7 @@ use super::*;
 fn analysis(path: &str, text: &str, github: bool) -> Analysis {
     let facts = FileFacts { doc: Some(Box::new(archagent_lang_md::analyze(text))), ..FileFacts::default() };
     let docs = [(path.to_string(), Arc::new(facts))].into();
-    Analysis { docs, site: Site { github, vaults: vec![] }, ..Analysis::default() }
+    Analysis { docs, site: Site { github, ..Site::default() }, ..Analysis::default() }
 }
 
 fn keys(path: &str, text: &str, github: bool) -> Vec<String> {
@@ -33,8 +33,10 @@ fn a_wikilink_is_a_finding_outside_a_vault() {
 }
 
 #[test]
-fn mdx_and_quarto_are_not_judged_yet() {
-    assert!(keys("a.mdx", "[[b]]\n", true).is_empty() && keys("a.qmd", "[[b]]\n", true).is_empty());
+fn mdx_and_quarto_files_are_judged_by_their_own_dialect() {
+    assert_eq!(keys("a.mdx", "<!-- x -->\n", true), ["markdown:dialect:a.mdx:html.comment#1"]);
+    assert_eq!(keys("a.qmd", "[[b]]\n", true), ["markdown:dialect:a.qmd:obsidian.wikilink#1"]);
+    assert!(keys("a.qmd", "::: {.callout-note}\nx\n:::\n", true).is_empty());
 }
 
 proptest! {
