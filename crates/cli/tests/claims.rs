@@ -96,3 +96,21 @@ fn a_claim_met_at_the_end_of_a_turn_is_told_once() {
     assert!(!context(&next).contains(TRACK), "{next}");
     archagent(d, &["daemon", "stop"], "");
 }
+
+#[test]
+fn a_cleared_conversation_holds_no_claim_until_it_is_resumed() {
+    let tmp = repo();
+    let d = tmp.path();
+    assert!(hook_as(d, "a", "PreToolUse", write_call(d, "src/export/track.ts", MINE)).is_null());
+    assert!(hook_as(d, "a", "SessionEnd", json!({ "reason": "other" })).is_null());
+    assert_eq!(claims(d).len(), 1, "an exit is left to the daemon, which watches the process");
+
+    assert!(hook_as(d, "a", "SessionEnd", json!({ "reason": "clear" })).is_null());
+    assert!(claims(d).is_empty(), "{:?}", claims(d));
+    assert!(hook_as(d, "a", "UserPromptSubmit", json!({})).is_null());
+    assert_eq!(claims(d).len(), 1, "resumed, the session and its claim are back");
+
+    assert!(hook_as(d, "a", "SessionEnd", json!({ "reason": "resume" })).is_null());
+    assert!(hook_as(d, "b", "PreToolUse", write_call(d, "src/export/track.ts", THEIRS)).is_null());
+    archagent(d, &["daemon", "stop"], "");
+}

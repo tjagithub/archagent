@@ -113,3 +113,4 @@ below. Reference that stays true goes to its own file instead:
 ## [2026-12-21](2026-12-21.md)
 
 - Markdown, step 3: links (`feat/md-links`)
+- `/clear` releases claims (`fix/session-end`)

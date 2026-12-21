@@ -133,6 +133,14 @@ impl Port for Daemon<'_> {
         crate::conflicts::joined(self.state, session).map_err(fail)
     }
 
+    fn leave(&mut self, id: &str) -> anyhow::Result<()> {
+        let client = format!("claude:{id}");
+        let found = self.state.store.client_session(&client).map_err(|e| fail(store_error(e)))?;
+        let Some(open) = found.filter(|s| s.ended.is_none()) else { return Ok(()) };
+        crate::sessions::end(self.state, &open.id).map_err(fail)?;
+        Ok(())
+    }
+
     fn titled(&mut self, title: &str) -> anyhow::Result<()> {
         let Some(session) = &self.session else { return Ok(()) };
         if self.state.store.title(session, title).map_err(|e| fail(store_error(e)))? {

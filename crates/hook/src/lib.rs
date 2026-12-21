@@ -56,6 +56,10 @@ pub trait Port {
     fn remembers(&self) -> bool {
         true
     }
+    /// The conversation `id` was left while its process goes on, so its session and claims end.
+    fn leave(&mut self, _id: &str) -> anyhow::Result<()> {
+        Ok(())
+    }
     /// Keeps the title the user gave the session.
     fn titled(&mut self, _title: &str) -> anyhow::Result<()> {
         Ok(())
@@ -68,6 +72,11 @@ struct Input {
     cwd: PathBuf,
     #[serde(default)]
     source: String,
+    #[serde(default)]
+    session_id: String,
+    /// Why the conversation ended, on SessionEnd.
+    #[serde(default)]
+    reason: String,
     /// The custom title, on SessionStart and UserPromptSubmit.
     #[serde(default)]
     session_title: Option<String>,
@@ -120,6 +129,7 @@ pub fn route(event: &Value) -> Option<PathBuf> {
     match input.hook_event_name.as_str() {
         "SessionStart" | "SubagentStart" | "UserPromptSubmit" | "Stop" => root(&input.cwd),
         "PreToolUse" => edited(&input.tool_input).map(|(_, root)| root),
+        "SessionEnd" if left(&input.reason) => root(&input.cwd),
         _ => None,
     }
 }
@@ -136,10 +146,16 @@ pub fn answer(event: &Value, port: &mut dyn Port) -> anyhow::Result<Option<Value
         "SessionStart" | "SubagentStart" => start(&input, port)?,
         "PreToolUse" => edit(&input.tool_input, port)?,
         "UserPromptSubmit" => None,
+        "SessionEnd" if left(&input.reason) => return port.leave(&input.session_id).map(|()| None),
         "Stop" => return Ok(finish::stop(&input.cwd, input.stop_hook_active, port)),
         _ => return Ok(None),
     };
     Ok(told(answer, event, port))
+}
+
+/// `/clear` and `/resume` leave a conversation; any other end stops the process, which the daemon sees.
+fn left(reason: &str) -> bool {
+    matches!(reason, "clear" | "resume")
 }
 
 /// The answer with what the session's claims gained added for the agent.

@@ -48,6 +48,17 @@
         ]
       }
     ],
+    "SessionEnd": [
+      {
+        "matcher": "clear|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/archagent\" hook claude"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

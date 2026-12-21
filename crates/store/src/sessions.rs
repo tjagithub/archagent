@@ -171,7 +171,7 @@ impl Store {
         })
     }
 
-    fn client_session(&self, client: &str) -> Result<Option<Session>, StoreError> {
+    pub fn client_session(&self, client: &str) -> Result<Option<Session>, StoreError> {
         self.with(|db| {
             let tx = db.begin_read()?;
             let Some(id) = tx.open_table(CLIENTS)?.get(client)?.map(|v| v.value().to_string()) else { return Ok(None) };

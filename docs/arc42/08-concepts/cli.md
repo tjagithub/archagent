@@ -76,7 +76,7 @@ the work is finished, not before an edit, as the target may be written later.
 ## Claude Code hooks
 
 The plugin (`plugin/`) brings these hooks, as `"${CLAUDE_PLUGIN_ROOT}/bin/archagent" hook claude`. Without it, put the
-same command for five events in `.claude/settings.json`, but not both, or each event runs twice:
+same command for six events in `.claude/settings.json`, but not both, or each event runs twice:
 
 ```json
 {
@@ -85,7 +85,8 @@ same command for five events in `.claude/settings.json`, but not both, or each e
     "SubagentStart": [{ "hooks": [{ "type": "command", "command": "archagent hook claude" }] }],
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "archagent hook claude" }] }],
     "PreToolUse": [{ "matcher": "Edit|Write", "hooks": [{ "type": "command", "command": "archagent hook claude" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "archagent hook claude" }] }]
+    "Stop": [{ "hooks": [{ "type": "command", "command": "archagent hook claude" }] }],
+    "SessionEnd": [{ "matcher": "clear|resume", "hooks": [{ "type": "command", "command": "archagent hook claude" }] }]
   }
 }
 ```
@@ -105,6 +106,8 @@ same command for five events in `.claude/settings.json`, but not both, or each e
   `archagent.toml` differs from the rules the work began with (`git hash-object archagent.toml` starts with the hash
   shown). A file that differs, is broken or is gone gets a second check under those rules. What only that check refuses
   also keeps the agent working, once. `check run` uses the worktree's rules alone.
+- `SessionEnd` (`clear`, `resume`): the conversation was left while its process goes on, so its session ends and its
+  claims are no longer live. Resuming it opens the session again, claims and all.
 - The stop checks the session's directory and every other worktree it edited a file in. What was open in a worktree
   before the first edit there is not held against the agent.
 - It also merges each changed file with the other sessions' worktrees and sends a clash back once.

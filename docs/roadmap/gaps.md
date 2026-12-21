@@ -41,6 +41,8 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
 - `markdown:links` reports relative routes of a site (`./page` for `page-js.md`) and anchors that its generator makes,
   until step 4 reads the site's config. A `[[view]]` can turn the rule off for those documents.
 - The daemon does not recheck when a linked file that no adapter reads, such as an image, is deleted.
+- `/clear` ends the session only in the repository of the conversation's directory; one it also edited in another
+  repository keeps it until the process exits. Claude Code gives `SessionEnd` 1.5 s, so a busy daemon may miss it.
 - The blob-ID cache never evicts entries.
 - The daemon's footprint stays at its high-water mark (about 28 MB on zod, 4.4 MB live): macOS malloc keeps
   fragmented regions and ignores pressure relief. Fewer long-lived allocations amid parse churn would help.

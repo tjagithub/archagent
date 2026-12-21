@@ -8,6 +8,15 @@ use crate::protocol::{ENGINE_ERROR, ListParams, METHOD_NOT_FOUND, RegisterParams
 use crate::rpc::{ok, params, rpc_error, store_error, worktree};
 use crate::state::State;
 
+/// Ends a session on request: its open views close and its claims are no longer live.
+pub(crate) fn end(state: &State, id: &str) -> Result<Vec<String>, RpcError> {
+    let ended = state.store.end(id, EndReason::Request).map_err(store_error)?;
+    crate::views::abandon(state, &ended);
+    state.changed();
+    crate::liveness::recount(state);
+    Ok(ended)
+}
+
 pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
     match method {
         "session.register" => {
@@ -23,13 +32,7 @@ pub(crate) fn handle(state: &State, method: &str, p: Value) -> Result<Value, Rpc
             }
             ok(session)
         }
-        "session.end" => {
-            let ended = state.store.end(&params::<SessionParams>(p)?.id, EndReason::Request).map_err(store_error)?;
-            crate::views::abandon(state, &ended);
-            state.changed();
-            crate::liveness::recount(state);
-            ok(ended)
-        }
+        "session.end" => ok(end(state, &params::<SessionParams>(p)?.id)?),
         "session.show" => ok(state.store.session(&params::<SessionParams>(p)?.id).map_err(store_error)?),
         "session.list" => ok(state.store.sessions(params::<ListParams>(p)?.all).map_err(store_error)?),
         _ => Err(rpc_error(METHOD_NOT_FOUND, format!("unknown method {method}"))),
