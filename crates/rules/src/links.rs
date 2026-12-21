@@ -1,0 +1,81 @@
+//! `markdown:links`: files, anchors, wikilinks and `@path` imports lead somewhere (ADR 17).
+
+mod resolve;
+
+use std::collections::BTreeSet;
+
+use archagent_core::dialect::Dialect;
+use archagent_core::doc::{Link, LinkKind};
+use archagent_core::{Finding, Level, Policy};
+
+use crate::Analysis;
+use resolve::{Found, Paths};
+
+const MODULE: &str = "markdown:links";
+
+/// The missing path of a `markdown:links` finding.
+pub fn missing_link(f: &Finding) -> Option<&str> {
+    f.key.strip_prefix(MODULE)?.strip_prefix(':')?.strip_prefix(f.path.as_str())?.strip_prefix(':')
+}
+
+/// Claude Code loads `@path` imports from these only.
+fn imports(path: &str) -> bool {
+    matches!(path.rsplit('/').next(), Some("CLAUDE.md" | "CLAUDE.local.md"))
+}
+
+#[hotpath::measure]
+pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let paths = Paths::new(analysis);
+    // MDX and Quarto sites link to routes, which have no dialect here yet.
+    let judged = |p: &str| !(p.ends_with(".mdx") || p.ends_with(".qmd"));
+    for (path, facts) in analysis.docs.iter().filter(|(p, _)| judged(p)) {
+        let Some(doc) = &facts.doc else { continue };
+        let eff = policy.effective(MODULE, path);
+        if eff.level == Level::Off {
+            continue;
+        }
+        let obsidian = policy.dialects.rendering(path, &analysis.site).dialects.contains(&Dialect::Obsidian);
+        let mut seen = BTreeSet::new();
+        let used = |l: &&Link| match l.kind {
+            LinkKind::Url => false,
+            // Elsewhere a wikilink is text, which `markdown:dialect` reports.
+            LinkKind::Wikilink => obsidian,
+            LinkKind::Import => imports(path),
+            LinkKind::File | LinkKind::Anchor => true,
+        };
+        for link in doc.links.iter().filter(used) {
+            let (part, message, fix) = match paths.find(path, link, obsidian) {
+                Found::Yes => continue,
+                Found::NoFile(to) => {
+                    let message = format!("`{}` leads to {to}, which does not exist", link.target);
+                    (format!(":{to}"), message, "Correct the path, or add the file.")
+                }
+                Found::NoAnchor(to, anchor) => {
+                    let message = format!("`#{anchor}` names no heading or anchor of {to}");
+                    (format!("#:{to}#{anchor}"), message, "Use the anchor of a heading that is there.")
+                }
+            };
+            if !seen.insert(part.clone()) {
+                continue;
+            }
+            out.push(Finding {
+                module: MODULE.into(),
+                key: format!("{MODULE}:{path}{part}"),
+                path: path.clone(),
+                line: link.span.line,
+                symbol: None,
+                message,
+                fix: Some(fix.into()),
+                metric: None,
+                related: vec![],
+                level: eff.level,
+                views: eff.views.clone(),
+            });
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;

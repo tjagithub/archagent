@@ -70,6 +70,9 @@ deny = ["gfm.autolink"] # beats allow
 
 The first block that names a `dialect` settles it; `allow` and `deny` add up over every block that matches.
 
+`markdown:links` checks files, anchors, Obsidian wikilinks and the `@path` imports of a `CLAUDE.md`. It is judged when
+the work is finished, not before an edit, as the target may be written later.
+
 ## Claude Code hooks
 
 The plugin (`plugin/`) brings these hooks, as `"${CLAUDE_PLUGIN_ROOT}/bin/archagent" hook claude`. Without it, put the

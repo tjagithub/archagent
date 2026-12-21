@@ -20,7 +20,7 @@ use archagent_core::finding::compare;
 use archagent_core::moves::follow;
 use archagent_core::runtime::Resolved;
 use archagent_core::{Config, Finding, Level, Policy};
-use archagent_rules::{Analysis, Evaluation, evaluate, missing_target};
+use archagent_rules::{Analysis, Evaluation, evaluate, missing_link, missing_target};
 use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, parse_range};
 use serde::{Deserialize, Serialize};
 
@@ -153,8 +153,11 @@ impl Engine {
 
     /// A missing file that git ignores is generated, so importing it is no finding.
     fn drop_generated(&self, findings: &mut Vec<Finding>) -> Result<()> {
-        let ignored = self.repo.ignored(&findings.iter().filter_map(missing_target).collect())?;
-        findings.retain(|f| missing_target(f).is_none_or(|t| !ignored.contains(t)));
+        fn target(f: &Finding) -> Option<&str> {
+            missing_target(f).or_else(|| missing_link(f))
+        }
+        let ignored = self.repo.ignored(&findings.iter().filter_map(target).collect())?;
+        findings.retain(|f| target(f).is_none_or(|t| !ignored.contains(t)));
         Ok(())
     }
 

@@ -38,6 +38,8 @@ pub enum LinkKind {
     Anchor,
     Url,
     Wikilink,
+    /// `@path`, which Claude Code loads from a `CLAUDE.md`.
+    Import,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -73,4 +75,6 @@ pub struct Doc {
     pub links: Vec<Link>,
     pub fences: Vec<Fence>,
     pub syntax: Vec<Syntax>,
+    /// Targets a fragment can name besides headings: HTML ids, and block IDs as `^id`.
+    pub ids: Vec<String>,
 }

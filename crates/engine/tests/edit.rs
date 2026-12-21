@@ -44,6 +44,19 @@ fn a_document_edit_is_judged_by_its_dialect_and_frontmatter() {
 }
 
 #[test]
+fn a_link_to_a_generated_file_is_no_finding_and_links_wait_for_the_end() {
+    let tmp = repo(CONFIG);
+    let d = tmp.path();
+    put(d, ".gitignore", "gen/\n");
+    put(d, "a.md", "# a\n\n[b](gen/b.md) [c](c.md)\n");
+    let engine = Engine::open(d).unwrap();
+    assert!(engine.check_edit("d.md", "# d\n\n[e](e.md)\n").unwrap().is_empty());
+    let report = engine.check(&Spec::Base, &Spec::Worktree, &[]).unwrap();
+    let links: Vec<_> = report.compared.iter().filter(|c| c.finding.module == "markdown:links").collect();
+    assert_eq!(links.iter().map(|c| c.finding.key.as_str()).collect::<Vec<_>>(), ["markdown:links:a.md:c.md"]);
+}
+
+#[test]
 fn a_break_already_in_the_worktree_does_not_count_again() {
     let tmp = repo(CONFIG);
     let d = tmp.path();

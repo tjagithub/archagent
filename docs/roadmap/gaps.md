@@ -38,6 +38,9 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
   `ImportSpecifier`). `export { X }` after the declaration does not count as exported.
 - Rust paths: `#[path]` attributes, macro bodies and paths inside inline modules are not followed; a path
   through a `pub use` re-export resolves to the re-exporting file.
+- `markdown:links` reports relative routes of a site (`./page` for `page-js.md`) and anchors that its generator makes,
+  until step 4 reads the site's config. A `[[view]]` can turn the rule off for those documents.
+- The daemon does not recheck when a linked file that no adapter reads, such as an image, is deleted.
 - The blob-ID cache never evicts entries.
 - The daemon's footprint stays at its high-water mark (about 28 MB on zod, 4.4 MB live): macOS malloc keeps
   fragmented regions and ignores pressure relief. Fewer long-lived allocations amid parse churn would help.

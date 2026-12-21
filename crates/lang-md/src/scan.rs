@@ -45,7 +45,7 @@ fn links_somewhere(prose: &Masked, range: &Range<usize>, links: &[Link]) -> bool
     defines || links.iter().any(inside)
 }
 
-pub(crate) fn scan(prose: &Masked, links: &[Link], out: &mut Vec<Syntax>) {
+pub(crate) fn scan(prose: &Masked, links: &[Link], out: &mut Vec<Syntax>, ids: &mut Vec<String>) {
     let mut add = |feature, range| out.push(Syntax { feature, span: prose.span(range) });
     for (feature, pattern) in FEATURES.iter() {
         for found in pattern.find_iter(&prose.text) {
@@ -55,6 +55,8 @@ pub(crate) fn scan(prose: &Masked, links: &[Link], out: &mut Vec<Syntax>) {
             add(feature, found.range());
         }
     }
+    let block_ids = FEATURES.iter().filter(|(feature, _)| *feature == "obsidian.block-id");
+    ids.extend(block_ids.flat_map(|(_, p)| p.find_iter(&prose.text)).map(|m| m.as_str().trim().to_string()));
     for found in CALLOUT.iter().flat_map(|c| c.captures_iter(&prose.text)) {
         let (Some(all), Some(kind), Some(fold), Some(title)) = (found.get(0), found.get(1), found.get(2), found.get(3))
         else {
