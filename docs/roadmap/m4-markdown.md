@@ -11,3 +11,8 @@ pages and the fixtures.
 4. `mdx`, `pandoc`, `quarto`, `hugo`, `jekyll` from their config; a trial on a real site.
 5. Kinds: ADR, CHANGELOG, `SKILL.md`, `AGENTS.md`/`CLAUDE.md`, `llms.txt`; then LICENSE, CODE_OF_CONDUCT and site
    frontmatter.
+
+## To check sometime
+
+- Step 4 leftovers: kramdown and YAML config narrowing; trials on real Hugo and Quarto sites.
+- Step 5: Astro and Hugo frontmatter schemas; extensionless `LICENSE` and `COPYING` (the adapter does not read them).
