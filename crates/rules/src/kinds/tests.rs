@@ -50,6 +50,34 @@ fn only_skill_md_is_a_skill() {
     assert!(skill("a/README.md", "# A\n").is_empty());
 }
 
+fn adr(path: &str, text: &str) -> Vec<String> {
+    keys(check_adr, path, text)
+}
+
+const RECORD: &str = "# 3. Title\n## Context\n## Decision\n## Consequences\n";
+
+#[test]
+fn a_sound_decision_record_has_no_finding() {
+    assert!(adr("docs/adr/0003-title.md", RECORD).is_empty());
+    assert!(
+        adr("adr/0003-t.md", "# Use X\n## Context and Problem Statement\n## Decision Outcome\n### Consequences\n")
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_decision_record_names_what_it_lacks() {
+    assert_eq!(adr("docs/adr/0003-t.md", "# 3. T\n## Context\n"), ["section:decision#1", "section:consequences#1"]);
+    assert_eq!(adr("docs/adr/0004-t.md", RECORD), ["number#1"]);
+}
+
+#[test]
+fn only_numbered_files_in_an_adr_directory_are_records() {
+    for path in ["docs/adr/README.md", "docs/adr/template.md", "docs/0003-t.md", "docs/adr/003-t.md"] {
+        assert!(adr(path, "# T\n").is_empty(), "{path}");
+    }
+}
+
 #[test]
 fn a_sound_changelog_has_no_finding() {
     let text = "# Changelog\n## [Unreleased]\n### Added\n- x\n## [1.1.0] - 2026-02-01\n### Fixed\n## [1.0.0] - 2026-01-01 [YANKED]\n";

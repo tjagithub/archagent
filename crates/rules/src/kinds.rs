@@ -7,6 +7,7 @@ use archagent_core::{Effective, Finding, Policy};
 
 use crate::Analysis;
 
+mod adr;
 mod changelog;
 mod skill;
 
@@ -53,6 +54,11 @@ fn run(
 #[hotpath::measure]
 pub fn check_skill(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
     run(analysis, policy, skill::MODULE, skill::is_kind, skill::problems)
+}
+
+#[hotpath::measure]
+pub fn check_adr(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
+    run(analysis, policy, adr::MODULE, adr::is_kind, adr::problems)
 }
 
 #[hotpath::measure]

@@ -117,4 +117,4 @@ below. Reference that stays true goes to its own file instead:
 - `claim list --all` marks lapsed claims (`feat/claim-list-ended`)
 - Markdown, step 4: site dialects (`feat/md-site-dialects`, `feat/md-config-narrowing`)
 - A new session of a process ends the older one (`fix/one-session-per-process`)
-- Markdown, step 5: kinds, first slice (`feat/md-kinds`)
+- Markdown, step 5: kinds, first slice (`feat/md-kinds`), ADR (`feat/md-adr`)

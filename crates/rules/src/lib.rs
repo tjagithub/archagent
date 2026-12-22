@@ -35,7 +35,8 @@ pub use unresolved::missing_target;
 pub const GATED: [&str; 3] = ["layers", "markdown:dialect", "package-paths"];
 
 /// The modules that are not signatures, and what each reports.
-const BUILT_IN: [(&str, &str); 10] = [
+const BUILT_IN: [(&str, &str); 11] = [
+    ("markdown:adr", "a decision record without context, decision or consequences, or with two numbers"),
     ("complexity", "a function that is too complex to read easily"),
     ("cycles", "files that import each other in a loop"),
     ("layers", "an import that the layer list does not allow"),
@@ -110,6 +111,7 @@ pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, Conf
     eval.findings.extend(structure::check(analysis, policy));
     eval.findings.extend(kinds::check_skill(analysis, policy));
     eval.findings.extend(kinds::check_changelog(analysis, policy));
+    eval.findings.extend(kinds::check_adr(analysis, policy));
     let (findings, notices) = signatures::check(analysis, &graph, policy);
     eval.findings.extend(findings);
     eval.notices.extend(notices);
