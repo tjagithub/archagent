@@ -1,7 +1,7 @@
 // @generated from the clap definitions; UPDATE_USAGE=1 cargo test -p archagent rewrites it
 name archagent
 bin archagent
-version "0.4.0"
+version "0.4.1"
 about "Keeps code on its architecture"
 usage "Usage: archagent [OPTIONS] <COMMAND>"
 flag -C help="Run as if started in this directory" global=#true {
