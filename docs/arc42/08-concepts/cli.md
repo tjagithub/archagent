@@ -137,8 +137,8 @@ user file (`$XDG_CONFIG_HOME/archagent/config.toml`, else `~/.config/archagent/c
 environment (`ARCHAGENT_ON_CONFLICT`, `ARCHAGENT_BUDGET`, `ARCHAGENT_ACCEPT_TRAILERS`); the nearest layer that sets a value
 wins. The user file takes no rules, and `[update]` (`source`, `branch`, `repo`) is valid in it only. `archagent config show`
 prints each value and its layer. `accept_trailers` is read from the base commit's `archagent.toml` alone. A daemon reads the
-user file when it loads a repository, so a change reaches it at its next reload. `[setup] suggest_init = false` (user file only) silences the session-start line that suggests `init` in a repository without rules. The plugin launcher still reads
-`ARCHAGENT_SOURCE` from the environment; the daemon's update reads the environment, then the file.
+user file when it loads a repository, so a change reaches it at its next reload. `[setup] suggest_init = false` (user file only) silences the session-start line that suggests `init` in a repository without rules. The plugin launcher and the daemon's update
+both read the environment, then the file; the launcher reads `[update]` written as a table or as `update.` keys.
 
 Nothing is installed by hand. `plugin/bin/archagent` runs `$ARCHAGENT_HOME/bin/archagent` (default
 `~/.local/share/archagent`). The first time, it downloads the latest GitHub release of `$ARCHAGENT_REPO` (default

@@ -123,3 +123,4 @@ below. Reference that stays true goes to its own file instead:
 
 - milestone 6, step 6: prompts in `init` (`feat/init-prompts`)
 - milestone 6, step 7: the `/archagent:init` skill (`feat/init-skill`)
+- the launcher reads the user file (`fix/launcher-user-file`)

@@ -4,7 +4,28 @@
 set -eu
 plugin=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 : "${ARCHAGENT_HOME:=${XDG_DATA_HOME:-$HOME/.local/share}/archagent}"
+
+# A key of [update] in the user file; the environment wins over it (ADR 19).
+user() {
+  awk -v key="$1" '
+    /^[[:space:]]*\[/ { table = /^[[:space:]]*\[update\][[:space:]]*(#.*)?$/; top = 0; next }
+    BEGIN { top = 1 }
+    {
+      line = $0
+      sub(/^[[:space:]]*/, "", line)
+      if (top) { if (!sub(/^update\./, "", line)) next } else if (!table) next
+      if (!sub("^" key "[[:space:]]*=[[:space:]]*", "", line)) next
+      quote = substr(line, 1, 1)
+      if (quote != "\"" && quote != "\047") next
+      line = substr(line, 2)
+      print substr(line, 1, index(line, quote) - 1)
+      exit
+    }' "${XDG_CONFIG_HOME:-$HOME/.config}/archagent/config.toml" 2>/dev/null || true
+}
+: "${ARCHAGENT_SOURCE:=$(user source)}"
+: "${ARCHAGENT_REPO:=$(user repo)}"
 : "${ARCHAGENT_REPO:=tjagithub/archagent}"
+: "${ARCHAGENT_BRANCH:=$(user branch)}"
 : "${ARCHAGENT_BRANCH:=main}"
 export ARCHAGENT_HOME ARCHAGENT_REPO ARCHAGENT_BRANCH
 bin=$ARCHAGENT_HOME/bin/archagent
