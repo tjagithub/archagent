@@ -55,3 +55,5 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
   conflict only at the merge.
 - Nothing limits what a session may edit: claims only protect it from other sessions. A parent agent cannot give a
   subagent a write scope ("these crates, test code only") that the hook enforces; "test code only" needs the line above.
+- A folder's `archagent.toml` that is written while the daemon loads that worktree's engine, as during a checkout, is
+  seen only if the watcher reports it. The root file is reread at each use.

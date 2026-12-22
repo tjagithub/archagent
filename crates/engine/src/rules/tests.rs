@@ -19,6 +19,15 @@ fn a_folder_file_changes_the_hash() {
 }
 
 #[test]
+fn a_root_file_that_arrives_later_is_read() {
+    let tmp = tempfile::tempdir().unwrap();
+    let before = rules(&[]);
+    assert_eq!(before.reread(tmp.path()), before);
+    std::fs::write(tmp.path().join(FILE_NAME), "").unwrap();
+    assert_ne!(before.reread(tmp.path()), before);
+}
+
+#[test]
 fn the_config_holds_the_folder_rules() {
     let r = rules(&[("", ""), ("x", "[[layer]]\nname = \"a\"\npaths = [\"**\"]\n")]);
     assert_eq!(r.config().unwrap().layers[0].paths, ["x/**"]);

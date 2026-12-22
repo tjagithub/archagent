@@ -129,3 +129,4 @@ below. Reference that stays true goes to its own file instead:
 - the `coupling` rule (`feat/coupling`)
 - `config show <path>` dropped (`docs/drop-config-show-path`)
 - messages give Claude Code's name for a session (`feat/peer-names`); a flaky claims test
+- a new worktree judged without rules (`fix/claims-flake`)

@@ -45,10 +45,11 @@ impl Rules {
         Ok(Self { files })
     }
 
-    /// The same files read again from the worktree.
+    /// The same files read again from the worktree, and the root one, which may have been written since.
     pub fn reread(&self, root: &Path) -> Self {
         let path = |dir: &str| if dir.is_empty() { FILE_NAME.to_string() } else { format!("{dir}/{FILE_NAME}") };
-        let paths: Vec<String> = self.files.keys().map(|d| path(d)).collect();
+        let root_file = std::iter::once(FILE_NAME.to_string());
+        let paths: Vec<String> = self.files.keys().map(|d| path(d)).chain(root_file).collect();
         Self::read(paths.iter().map(String::as_str), |p| std::fs::read_to_string(root.join(p)).ok())
     }
 
