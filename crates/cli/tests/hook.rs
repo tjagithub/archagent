@@ -178,9 +178,11 @@ fn other_places_and_errors_never_block() {
         assert!(hook(plain.path(), false, event, json!({})).is_null(), "{event} outside a repository");
     }
     git(plain.path(), &["init", "-q", "-b", "main"]);
-    for event in ["SessionStart", "Stop"] {
-        assert!(hook(plain.path(), true, event, json!({})).is_null(), "{event} without rules");
-    }
+    assert!(hook(plain.path(), true, "Stop", json!({})).is_null(), "Stop without rules");
+    let start = hook(plain.path(), true, "SessionStart", json!({ "source": "startup" }));
+    assert_eq!(start["systemMessage"], "archagent: no rules here; archagent init --dry-run proposes some");
+    assert!(start["hookSpecificOutput"].is_null(), "the line is for the user, not the agent");
+    assert!(hook(plain.path(), true, "SessionStart", json!({ "source": "compact" })).is_null());
     assert!(!plain.path().join(".git/archagent").exists(), "a repository without rules gets no daemon");
     assert!(hook(d, false, "PreToolUse", write_call(plain.path(), "src/export/a.ts", LEAK)).is_null());
 }
@@ -204,4 +206,25 @@ fn a_new_warning_reaches_the_agent_once() {
 
 fn context(answer: &serde_json::Value) -> &str {
     answer["hookSpecificOutput"]["additionalContext"].as_str().unwrap_or_default()
+}
+
+#[test]
+fn the_user_file_turns_the_suggestion_off() {
+    let plain = tempfile::tempdir().unwrap();
+    git(plain.path(), &["init", "-q", "-b", "main"]);
+    let cfg = tempfile::tempdir().unwrap();
+    put(cfg.path(), "archagent/config.toml", "[setup]\nsuggest_init = false\n");
+    let input = json!({ "hook_event_name": "SessionStart", "source": "startup", "cwd": plain.path() });
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_archagent"))
+        .args(["hook", "claude"])
+        .current_dir(plain.path())
+        .env("XDG_CONFIG_HOME", cfg.path())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::io::Write::write_all(&mut child.stdin.take().unwrap(), input.to_string().as_bytes()).unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    assert!(out.stdout.is_empty(), "{}", String::from_utf8_lossy(&out.stdout));
 }

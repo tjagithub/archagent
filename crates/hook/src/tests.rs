@@ -164,10 +164,12 @@ fn a_session_start_explains_the_rules_and_counts_open_findings() {
 }
 
 #[test]
-fn a_session_without_rules_anywhere_gets_no_answer() {
+fn a_session_without_rules_anywhere_only_hears_the_suggestion() {
     let d = Dir::repo(&[]);
     let mut p = MockPort::new();
     p.expect_enter().never();
     let e = json!({ "hook_event_name": "SessionStart", "cwd": d.0 });
-    assert_eq!(answer(&e, &mut quiet(p)).unwrap(), None);
+    let got = answer(&e, &mut quiet(p)).unwrap().unwrap();
+    assert_eq!(got["systemMessage"], "archagent: no rules here; archagent init --dry-run proposes some");
+    assert!(got.get("hookSpecificOutput").is_none());
 }

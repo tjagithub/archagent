@@ -174,18 +174,28 @@ fn told(answer: Option<Value>, event: &str, port: &mut dyn Port) -> Option<Value
     Some(answer)
 }
 
+/// One line for the user at session start in a repository that has no rules, unless the user file turns it off.
+fn suggest(input: &Input) -> Option<Value> {
+    let quiet = archagent_core::config::user_file().ok()?.setup.suggest_init == Some(false);
+    if quiet || input.hook_event_name != "SessionStart" || input.source == "compact" {
+        return None;
+    }
+    Some(json!({ "systemMessage": "archagent: no rules here; archagent init --dry-run proposes some" }))
+}
+
 fn start(input: &Input, port: &mut dyn Port) -> anyhow::Result<Option<Value>> {
     let Some(root) = root(&input.cwd) else { return Ok(None) };
     let rules = rules(&root);
     let mut open = 0;
-    if rules.is_some() || ruled_at_base(&root) {
+    let at_base = rules.is_none() && ruled_at_base(&root);
+    if rules.is_some() || at_base {
         open = port.enter(&root).unwrap_or_else(|e| {
             eprintln!("archagent: {e:#}");
             0
         });
     }
     if rules.is_none() {
-        return Ok(None);
+        return Ok((!at_base).then(|| suggest(input)).flatten());
     }
     let engine = port.engine(&root)?;
     let (config, modules, sha) = (&engine.policy.config, engine.modules(), engine.rules_sha());

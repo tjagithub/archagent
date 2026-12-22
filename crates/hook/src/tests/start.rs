@@ -25,7 +25,7 @@ fn a_session_enters_only_where_rules_are_here_or_on_the_base_branch() {
         (Dir::repo(&[("archagent.toml", RULES)]), ruled_only_at_base(), Dir::repo(&[]), Dir::new());
     // (place, rules here, rules at base, enters, answers)
     for (d, here, at_base, enters, answers) in
-        [(&here.0, true, false, true, true), (&base.0, false, true, true, false), (&none.0, false, false, false, false)]
+        [(&here.0, true, false, true, true), (&base.0, false, true, true, false), (&none.0, false, false, false, true)]
     {
         assert_eq!((rules(d).is_some(), ruled_at_base(d)), (here, at_base), "{}", d.display());
         let mut p = port();

@@ -81,6 +81,7 @@ pub fn run_as(exe: &Path, dir: &Path, args: &[&str], stdin: &str, agent: &str) -
         .current_dir(dir)
         .env_remove("ARCHAGENT_SESSION")
         .env_remove("ARCHAGENT_NO_DAEMON")
+        .env("XDG_CONFIG_HOME", std::env::temp_dir().join("archagent-test-no-user-config"))
         .env("CLAUDE_CODE_SESSION_ID", agent)
         .env("CLAUDE_PID", agent_pid(agent).to_string())
         .stdin(Stdio::piped())

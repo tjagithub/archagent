@@ -54,6 +54,14 @@ pub struct Behaviour {
     pub check: CheckConfig,
 }
 
+/// `[setup]`: what archagent suggests where a repository has no rules. The user file alone says.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetupConfig {
+    /// Say `archagent: no rules here` at session start. Default: true.
+    pub suggest_init: Option<bool>,
+}
+
 /// `config.toml` in the user's config directory: behaviour and machine settings, no rules.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -61,6 +69,7 @@ pub struct UserFile {
     #[serde(flatten)]
     pub behaviour: Behaviour,
     pub update: UpdateConfig,
+    pub setup: SetupConfig,
 }
 
 /// Where a value came from, later layers over earlier ones.

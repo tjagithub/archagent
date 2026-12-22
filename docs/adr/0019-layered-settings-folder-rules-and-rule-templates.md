@@ -1,6 +1,6 @@
 # 19. Layered settings, folder rules and rule templates that `init` copies
 
-- Status: accepted (layers and folder files built; templates and `init` not yet)
+- Status: accepted (built but for prompts and the plugin skill)
 - Date: 2026-12-12
 
 > In the context of one user who runs archagent in many repositories, and repositories that hold subprojects and folders with rules of their own, facing settings repeated in every `archagent.toml`, one rule set for code, docs and a subproject in another language, repositories without rules where the hook stays silent, and rules that are slow to write by hand, we decided for layered settings where the nearest layer wins (default, user file, repository, folder, environment), folder files whose rules cover only their subtree, rule templates that `archagent init` copies, and a one-line suggestion in a repository without rules, and neglected a user file that can only tighten, `extends` to home paths, rules applied silently and a full-screen setup UI, to achieve one merge rule for every setting and rules that sit next to the code they judge, accepting that a folder can loosen the repository's rules once the change that does so is reviewed.

@@ -12,3 +12,7 @@ test-group = "daemons"
 # A hung daemon or watcher test is killed after two minutes.
 slow-timeout = { period = "30s", terminate-after = 4 }
 fail-fast = false
+
+[profile.default.env]
+# Tests must not read the user file of the machine they run on.
+XDG_CONFIG_HOME = "/tmp/archagent-test-no-user-config"
