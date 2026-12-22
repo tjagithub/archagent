@@ -68,7 +68,10 @@ fn the_stop_checks_every_worktree_the_session_edits() {
     hook(d, true, "SessionStart", json!({ "source": "startup" }));
     put(&w, "src/export/old.ts", "import './before';\n");
     let outside_edits = stop(d);
-    assert!(note(&outside_edits).contains("feature: changed, though not by an edit of this session"), "{outside_edits}");
+    assert!(
+        note(&outside_edits).contains("feature: changed, though not by an edit of this session"),
+        "{outside_edits}"
+    );
     assert!(outside_edits["decision"].is_null(), "not held against the agent: {outside_edits}");
 
     assert!(hook(d, true, "PreToolUse", write_call(&w, "src/export/new.ts", CLEAN)).is_null());

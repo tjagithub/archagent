@@ -164,6 +164,10 @@ attaches `archagent-<target>.tar.gz` with its `.sha256` to the release. The chec
 forged one. Artifact attestations (`gh attestation verify`) need a public repository or GitHub Enterprise Cloud, so they
 wait until the repository is public.
 
+`check run` also holds a changed worktree to the base's rules: findings that fail there and pass here are
+reported and fail it. A commit since the base with `Archagent-Accept-Rules: <version>` accepts that version of the
+rules; `--accept` accepts single findings.
+
 The hook does nothing outside a git repository or without an `archagent.toml`. Its own errors exit 1, never 2, so they
 do not block the agent. Edits made through the shell skip `PreToolUse`. `Stop` checks them in every worktree the
 session works in. Another worktree that changed since the session last looked, and where no other open session works,

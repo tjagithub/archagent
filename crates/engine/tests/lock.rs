@@ -2,7 +2,7 @@
 
 mod support;
 
-use archagent_engine::{Agreed, Cache, policy_sha};
+use archagent_engine::{Agreed, Cache, Engine, RULES_TRAILER, Request, policy_sha};
 use support::{CONFIG, ORDER, git, put, repo};
 
 fn agreed(d: &std::path::Path) -> Option<Agreed> {
@@ -153,4 +153,36 @@ fn a_repository_without_commits_has_nothing_to_agree_to() {
     git(tmp.path(), &["init", "-q", "-b", "main"]);
     put(tmp.path(), "archagent.toml", CONFIG);
     assert!(agreed(tmp.path()).is_none());
+}
+
+/// What `check run` reports after it holds the worktree to the base's rules: whether it fails, and its notices.
+fn held(d: &std::path::Path, accept: &[String]) -> (bool, Vec<String>) {
+    let engine = Engine::open(d).unwrap();
+    let req = Request { page: 1, accept: accept.to_vec(), ..Request::default() };
+    let mut p = engine.prepare(&req, None).unwrap();
+    engine.hold_to_base(accept, &mut p.report).unwrap();
+    let out = p.report.output(p.extent, p.budget, 1);
+    (out.selection.fails, out.notices.into_iter().filter(|n| n.module == "rules").map(|n| n.message).collect())
+}
+
+#[test]
+fn a_check_fails_on_what_loosened_rules_let_pass_until_a_commit_accepts_them() {
+    let tmp = repo(CONFIG);
+    let d = tmp.path();
+    git(d, &["switch", "-q", "-c", "feat"]);
+    put(d, "src/domain/order.ts", ORDER);
+    let loose = CONFIG.replace("layers = \"enforce\"", "layers = \"observe\"");
+    put(d, "archagent.toml", &loose);
+    let (fails, notices) = held(d, &[]);
+    assert!(fails && notices[0].contains(&policy_sha(&loose)), "{notices:?}");
+    assert_eq!(held(d, &[BREAK.to_string()]), (false, vec![]), "the finding is accepted by its key");
+
+    let trailer = format!("{RULES_TRAILER}: {}", policy_sha(&loose));
+    git(d, &["add", "."]);
+    git(d, &["commit", "-q", "-m", "loosen", "-m", &trailer]);
+    let (fails, notices) = held(d, &[]);
+    assert!(!fails && notices[0].contains("accepts it"), "{notices:?}");
+
+    put(d, "archagent.toml", &format!("{loose}\n# again\n"));
+    assert!(held(d, &[]).0, "a trailer names one version of the rules");
 }

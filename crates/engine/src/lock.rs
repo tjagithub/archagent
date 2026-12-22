@@ -4,12 +4,15 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use archagent_core::config::FILE_NAME;
-use archagent_core::{Config, Policy};
-use archagent_snapshot::{Repo, blob_id};
+use archagent_core::{Compared, Config, Policy};
+use archagent_snapshot::{Repo, Spec, blob_id};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Cache, CheckOutput, Engine, Prepared, Request, Result, Rules};
+use crate::{Cache, CheckOutput, Engine, Notice, Prepared, Report, Request, Result, Rules};
+
+/// The commit trailer that accepts a rules change: `Archagent-Accept-Rules: <version of the new rules>`.
+pub const RULES_TRAILER: &str = "Archagent-Accept-Rules";
 
 /// The first 8 digits of the file's git blob ID, as `git hash-object archagent.toml` prints it.
 pub fn policy_sha(text: &str) -> String {
@@ -24,6 +27,42 @@ pub struct Agreed {
     pub new: Option<String>,
     base: String,
     engine: Engine,
+}
+
+impl Engine {
+    /// Adds to a check of this worktree what only the base's rules refuse, so a change cannot loosen the rules it
+    /// is checked under. A commit since the base with [`RULES_TRAILER`] accepts the new rules.
+    pub fn hold_to_base(&self, accept: &[String], report: &mut Report) -> Result<()> {
+        if !report.current {
+            return Ok(());
+        }
+        let Some(agreed) = Agreed::open(&self.repo.root, self.cache.clone(), None)? else { return Ok(()) };
+        let found = agreed.hidden_but(accept)?.report.compared;
+        if !found.iter().any(Compared::fails) {
+            return Ok(());
+        }
+        let new = agreed.new.as_deref().unwrap_or("deleted");
+        let change = format!("{FILE_NAME} changed ({} → {new})", agreed.old);
+        let message = if let Some(sha) = self.accepts_rules(&agreed.base, new)? {
+            format!("{change}; {RULES_TRAILER} in {} accepts it", &sha[..sha.len().min(10)])
+        } else {
+            let keys: BTreeSet<&str> = found.iter().map(|c| c.finding.key.as_str()).collect();
+            report.compared.retain(|c| !keys.contains(c.finding.key.as_str()));
+            report.compared.extend(found);
+            format!(
+                "{change} and the findings it lets pass still fail. A deliberate change passes with the commit \
+                 trailer `{RULES_TRAILER}: {new}`"
+            )
+        };
+        report.notices.push(Notice { module: "rules".into(), message });
+        Ok(())
+    }
+
+    fn accepts_rules(&self, base: &str, version: &str) -> Result<Option<String>> {
+        let Some(head) = self.repo.commit_of(&Spec::Head)? else { return Ok(None) };
+        let trailers = self.repo.trailers(base, &head, RULES_TRAILER)?;
+        Ok(trailers.into_iter().find(|(_, v)| v == version).map(|(sha, _)| sha))
+    }
 }
 
 /// What `findings.hidden` returns: both hashes, and the findings that only the agreed rules report.
@@ -81,7 +120,13 @@ impl Agreed {
     /// Base → worktree under the agreed rules: the findings that fail there and that the worktree's rules let pass.
     #[hotpath::measure]
     pub fn hidden(&self) -> Result<Prepared> {
-        let req = Request { range: vec![self.base.clone()], page: 1, ..Request::default() };
+        self.hidden_but(&[])
+    }
+
+    /// `hidden` without the finding keys in `accept` and those the base lets a commit accept.
+    fn hidden_but(&self, accept: &[String]) -> Result<Prepared> {
+        let accept = accept.to_vec();
+        let req = Request { range: vec![self.base.clone()], page: 1, accept, ..Request::default() };
         let mut found = self.engine.prepare(&req, None)?;
         let mut reported = BTreeSet::new();
         // Rules that are gone or do not load report nothing.

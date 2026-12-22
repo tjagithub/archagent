@@ -152,7 +152,10 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 anyhow::ensure!(view.is_none(), "--view needs the daemon");
                 let _permit = archagent_daemon::machine::hold();
                 let CheckParams { range, extent, budget, page, accept, .. } = params(None);
-                Ok(e.run(&Request { range, extent, budget, page, accept }, None)?)
+                let req = Request { range, extent, budget, page, accept };
+                let mut p = e.prepare(&req, None)?;
+                e.hold_to_base(&req.accept, &mut p.report)?;
+                Ok(p.report.output(p.extent, p.budget, page))
             })?;
             print(json, &out, |o| render::check(o, &args.range))?;
             Ok(if out.selection.fails { ExitCode::from(1) } else { ExitCode::SUCCESS })

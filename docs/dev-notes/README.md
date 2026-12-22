@@ -131,3 +131,4 @@ below. Reference that stays true goes to its own file instead:
 - messages give Claude Code's name for a session (`feat/peer-names`); a flaky claims test
 - a new worktree judged without rules (`fix/claims-flake`)
 - the stop finds worktrees changed through the shell (`feat/shell-worktrees`)
+- `check run` holds a change to the base's rules (`feat/check-base-rules`)

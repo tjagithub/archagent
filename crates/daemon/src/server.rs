@@ -262,6 +262,9 @@ fn work(state: &State, method: &str, p: Value) -> Result<Value, RpcError> {
             let req = Request { range: p.range, extent: p.extent, budget: p.budget, page: p.page, accept: p.accept };
             let Prepared { mut report, extent, budget } =
                 engine.prepare(&req, view.as_ref()).map_err(|e| rpc_error(ENGINE_ERROR, e))?;
+            if view.is_none() {
+                engine.hold_to_base(&req.accept, &mut report).map_err(|e| rpc_error(ENGINE_ERROR, e))?;
+            }
             let caller = crate::claims::caller(state, p.session.as_deref(), p.view.as_deref());
             report.notices.extend(crate::claims::notices(state, caller.as_deref(), &engine, &report, view.as_ref())?);
             ok(report.output(extent, budget, req.page))

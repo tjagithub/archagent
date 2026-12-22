@@ -2,8 +2,8 @@
 
 What the shipped milestones do not cover yet. Remove a line when a change closes it.
 
-- Both sides of `check run` use the `archagent.toml` of the worktree, so a looser file passes its own violations there,
-  in a git hook and in CI. Only `hook claude` also checks under the rules of the base.
+- A git hook runs `check run` before the commit exists, so an `Archagent-Accept-Rules` trailer cannot pass it there;
+  `--accept` takes the finding keys instead. A check through a view keeps the worktree's rules alone.
 - Work committed straight to the base branch moves the base. A session knows where it began, so the stop hook still
   checks that work. Without the daemon, in `check run`, and in a repository with no commit at the start, it is missed.
 - Commits of others that a session pulls into the base branch count as its work, so their findings can stop it once.

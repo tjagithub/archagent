@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 pub use accept::TRAILER;
 pub use archagent_rules::{GATED, ModuleInfo, Notice};
 pub use baseline::{Recorded, tool_id};
-pub use lock::{Agreed, Hidden, policy_sha};
+pub use lock::{Agreed, Hidden, RULES_TRAILER, policy_sha};
 pub use report::{CheckOutput, Prepared, Report};
 pub use rules::Rules;
 use source::analyze;
