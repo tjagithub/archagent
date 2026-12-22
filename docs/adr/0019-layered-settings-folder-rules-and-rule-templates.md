@@ -45,6 +45,9 @@ Each setting is read from these layers; a later one replaces an earlier one:
 - A folder file stands alone: no level, view, layer, context or `[[markdown]]` block of an outer file reaches a
   file it covers. What it leaves out takes the default, not the outer value; an empty file means all defaults.
   Behaviour (`[claims]`, `[delivery]`, `[check]`), `[repo]` and signatures stay the repository's.
+- A folder file can be lenient, for a library that is used or forked, while the repository stays strict on its own
+  code. A dependency across the two has its own risk: its finding says it adds complexity, and advises an adapter,
+  an interface or messages.
 - An import across the folder's edge
   is judged by the outer file, where the whole folder belongs to one outer layer. A subproject has its own
   architecture inside and is one part of the repository outside.

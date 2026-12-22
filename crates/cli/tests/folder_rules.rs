@@ -21,8 +21,11 @@ fn the_root_layers_stop_at_a_folder_with_its_own_file() {
         put(d, &format!("{dir}/a.ts"), "import './b';\n");
         put(d, &format!("{dir}/b.ts"), "export const b = 1;\n");
     }
+    put(d, "foo/bar/a_out.ts", "import '../b';\n");
     let out = archagent(d, &["--no-daemon", "check", "run"], "");
     let text = String::from_utf8(out.stdout).unwrap();
     assert_eq!(out.status.code(), Some(1), "{text}");
     assert!(text.contains("foo/a.ts") && !text.contains("foo/bar/a.ts"), "{text}");
+    assert!(text.contains("foo/bar/a_out.ts"), "an import that leaves the folder is the root's to judge: {text}");
+    assert_eq!(text.matches("adds complexity").count(), 1, "said for the crossing import alone: {text}");
 }

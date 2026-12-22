@@ -125,3 +125,4 @@ below. Reference that stays true goes to its own file instead:
 - milestone 6, step 7: the `/archagent:init` skill (`feat/init-skill`)
 - the launcher reads the user file (`fix/launcher-user-file`)
 - a folder's rules stand alone (`fix/folder-rules-alone`)
+- findings for imports across a folder's edge (`feat/crossing-advice`)
