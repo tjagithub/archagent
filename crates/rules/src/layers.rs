@@ -9,8 +9,7 @@ use crate::graph::Graph;
 
 const MODULE: &str = "layers";
 /// Said first when the two files are judged by different rule files (ADR 19).
-const CROSSING: &str = "This couples code under different rule files and adds complexity: \
-    prefer an adapter, an interface or messages to a direct import.";
+const CROSSING: &str = "New coupling between code under different rule files.";
 
 struct Layer<'c> {
     config: &'c LayerConfig,

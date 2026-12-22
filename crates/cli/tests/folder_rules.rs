@@ -27,5 +27,5 @@ fn the_root_layers_stop_at_a_folder_with_its_own_file() {
     assert_eq!(out.status.code(), Some(1), "{text}");
     assert!(text.contains("foo/a.ts") && !text.contains("foo/bar/a.ts"), "{text}");
     assert!(text.contains("foo/bar/a_out.ts"), "an import that leaves the folder is the root's to judge: {text}");
-    assert_eq!(text.matches("adds complexity").count(), 1, "said for the crossing import alone: {text}");
+    assert_eq!(text.matches("New coupling").count(), 1, "said for the crossing import alone: {text}");
 }
