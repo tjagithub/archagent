@@ -265,6 +265,7 @@ dependencies = [
  "hotpath",
  "proptest",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

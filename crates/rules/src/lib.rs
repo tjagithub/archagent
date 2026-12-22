@@ -6,6 +6,7 @@ mod complexity;
 mod cycles;
 mod dialect;
 mod graph;
+mod kinds;
 mod layers;
 mod links;
 mod package_paths;
@@ -34,12 +35,14 @@ pub use unresolved::missing_target;
 pub const GATED: [&str; 3] = ["layers", "markdown:dialect", "package-paths"];
 
 /// The modules that are not signatures, and what each reports.
-const BUILT_IN: [(&str, &str); 8] = [
+const BUILT_IN: [(&str, &str); 10] = [
     ("complexity", "a function that is too complex to read easily"),
     ("cycles", "files that import each other in a loop"),
     ("layers", "an import that the layer list does not allow"),
+    ("markdown:changelog", "a CHANGELOG.md heading that Keep a Changelog does not allow"),
     ("markdown:dialect", "Markdown syntax that the file's renderer does not show"),
     ("markdown:links", "a link, anchor or `@path` import that leads nowhere"),
+    ("markdown:skill", "a SKILL.md whose frontmatter lacks a sound name or description"),
     ("markdown:structure", "frontmatter that does not parse, not one H1, or a skipped heading level"),
     ("package-paths", "a relative import into another workspace package"),
     ("unresolved", "an import of a file that does not exist"),
@@ -105,6 +108,8 @@ pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, Conf
     eval.findings.extend(dialect::check(analysis, policy));
     eval.findings.extend(links::check(analysis, policy));
     eval.findings.extend(structure::check(analysis, policy));
+    eval.findings.extend(kinds::check_skill(analysis, policy));
+    eval.findings.extend(kinds::check_changelog(analysis, policy));
     let (findings, notices) = signatures::check(analysis, &graph, policy);
     eval.findings.extend(findings);
     eval.notices.extend(notices);

@@ -1,0 +1,72 @@
+use std::sync::Arc;
+
+use archagent_core::facts::FileFacts;
+use archagent_core::{Config, Policy};
+use proptest::prelude::*;
+
+use super::*;
+
+fn keys(check: fn(&Analysis, &Policy) -> Vec<Finding>, path: &str, text: &str) -> Vec<String> {
+    let doc = Some(Box::new(archagent_lang_md::analyze(text)));
+    let docs = [(path.to_string(), Arc::new(FileFacts { doc, ..FileFacts::default() }))].into();
+    let policy = Policy::new(Config::default()).unwrap();
+    let prefix = format!("{path}:");
+    check(&Analysis { docs, ..Analysis::default() }, &policy)
+        .into_iter()
+        .map(|f| f.key.split_once(&prefix).unwrap().1.into())
+        .collect()
+}
+
+fn skill(path: &str, text: &str) -> Vec<String> {
+    keys(check_skill, path, text)
+}
+
+fn changelog(text: &str) -> Vec<String> {
+    keys(check_changelog, "CHANGELOG.md", text)
+}
+
+#[test]
+fn a_sound_skill_has_no_finding() {
+    assert!(
+        skill("skills/pdf/SKILL.md", "---\nname: pdf\ndescription: Reads PDFs. Use for forms.\n---\n# Pdf\n")
+            .is_empty()
+    );
+    assert!(skill("SKILL.md", "---\nname: any-name\ndescription: d\n---\n").is_empty());
+}
+
+#[test]
+fn a_skill_names_what_it_lacks() {
+    assert_eq!(skill("a/SKILL.md", "# A\n"), ["frontmatter#1"]);
+    assert_eq!(skill("a/SKILL.md", "---\nx: 1\n---\n"), ["name#1", "description#1"]);
+    assert_eq!(skill("a/SKILL.md", "---\nname: A_b\ndescription: d\n---\n"), ["name#1", "name-dir#1"]);
+    assert_eq!(skill("a/SKILL.md", "---\nname: a--b\ndescription: d\n---\n"), ["name#1", "name-dir#1"]);
+    let long = format!("---\nname: a\ndescription: {}\n---\n", "x".repeat(1025));
+    assert_eq!(skill("a/SKILL.md", &long), ["description-long#1"]);
+    assert!(skill("a/SKILL.md", "---\na: b: c\n---\n").is_empty(), "a broken frontmatter is structure's");
+}
+
+#[test]
+fn only_skill_md_is_a_skill() {
+    assert!(skill("a/README.md", "# A\n").is_empty());
+}
+
+#[test]
+fn a_sound_changelog_has_no_finding() {
+    let text = "# Changelog\n## [Unreleased]\n### Added\n- x\n## [1.1.0] - 2026-02-01\n### Fixed\n## [1.0.0] - 2026-01-01 [YANKED]\n";
+    assert!(changelog(text).is_empty());
+}
+
+#[test]
+fn a_changelog_names_its_odd_headings() {
+    assert_eq!(changelog("# C\n## 1.0\n"), ["release:10#1"]);
+    assert_eq!(changelog("# C\n## [1.0.0]\n"), ["release:100#1"]);
+    assert_eq!(changelog("# C\n## [1.0.0] - 2026-01-01\n### Misc\n"), ["type:misc#1"]);
+    assert_eq!(changelog("# C\n## [1.0.0] - 2026-01-01\n## [1.1.0] - 2026-02-01\n"), ["order:110---2026-02-01#1"]);
+}
+
+proptest! {
+    #[test]
+    fn plain_prose_is_no_finding_in_either(text in "[a-zA-Z0-9 .,\n]{0,200}") {
+        prop_assert!(changelog(&text).is_empty());
+    }
+}

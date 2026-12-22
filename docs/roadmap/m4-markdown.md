@@ -1,6 +1,6 @@
 # Milestone 4: Markdown
 
-Status: in progress, ADR 17. Steps 1 to 3 are done; step 4 is done except kramdown/YAML config narrowing and Hugo and Quarto trials. Quarto cross-references wait. No Obsidian vault was at hand, so Obsidian rests on its help
+Status: in progress, ADR 17. Steps 1 to 3 are done; step 5 has begun (`markdown:skill`, `markdown:changelog`); step 4 is done except kramdown/YAML config narrowing and Hugo and Quarto trials. Quarto cross-references wait. No Obsidian vault was at hand, so Obsidian rests on its help
 pages and the fixtures.
 
 1. `lang-md`: a parser trial (markdown-rs, comrak) on these docs and an Obsidian vault; facts and syntax uses;
