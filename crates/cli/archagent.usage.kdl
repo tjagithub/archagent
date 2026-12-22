@@ -206,6 +206,9 @@ cmd init help="Write `archagent.toml` from a template and the workspace's packag
     flag --exclude help="Leave a workspace package out (repeat for more)" var=#true {
         arg <PACKAGE>
     }
+    flag --target help="Branch that changes are compared with; written only when it is not `main`" {
+        arg <BRANCH>
+    }
 }
 cmd usage help="Print the usage spec (usage.jdx.dev) for completions, docs and agents" effect=read
 cmd update subcommand_required=#true help="Update archagent itself, as the daemon does once a day" {

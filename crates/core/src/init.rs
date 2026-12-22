@@ -18,6 +18,8 @@ pub enum InitError {
     NoWorkspace,
     #[error("the workspace has no packages (excluded: {0})")]
     NoPackages(usize),
+    #[error("template {0} has its own [repo]; drop --target")]
+    TargetSet(String),
 }
 
 fn names() -> String {
@@ -29,6 +31,24 @@ pub struct Proposal {
     pub template: String,
     pub packages: Vec<Package>,
     pub text: String,
+}
+
+impl Proposal {
+    /// Whether the template chose the target branch itself, with a `[repo]` table.
+    pub fn sets_target(&self) -> bool {
+        self.text.lines().any(|l| l.trim_start().starts_with("[repo]"))
+    }
+
+    /// Writes `[repo] target`, which `main` does not need.
+    pub fn with_target(mut self, target: &str) -> Result<Self, InitError> {
+        if self.sets_target() {
+            return Err(InitError::TargetSet(self.template));
+        }
+        if target != crate::config::RepoConfig::default().target {
+            self.text += &format!("\n[repo]\ntarget = {}\n", quote(target));
+        }
+        Ok(self)
+    }
 }
 
 fn quote(s: &str) -> String {

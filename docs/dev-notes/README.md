@@ -118,3 +118,7 @@ below. Reference that stays true goes to its own file instead:
 - Markdown, step 4: site dialects (`feat/md-site-dialects`, `feat/md-config-narrowing`)
 - A new session of a process ends the older one (`fix/one-session-per-process`)
 - Markdown, step 5: kinds, first slice (`feat/md-kinds`), ADR (`feat/md-adr`), the other kinds (`feat/md-facts`), layered settings (`feat/layered-settings`)
+
+## [2026-12-22](2026-12-22.md)
+
+- milestone 6, step 6: prompts in `init` (`feat/init-prompts`)

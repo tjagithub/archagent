@@ -1,5 +1,8 @@
 //! `init`: the first `archagent.toml` of a repository, from a template (ADR 19).
 
+mod choose;
+mod prompt;
+
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -46,15 +49,18 @@ pub(crate) fn init(dir: &Path, args: &InitArgs, json: bool) -> anyhow::Result<Ex
         print(json, &as_json, |_| rows.iter().map(|l| format!("{}  ({})  {}\n", l.name, l.source, l.about)).collect())?;
         return Ok(ExitCode::SUCCESS);
     }
-    let root = Repo::discover(dir, "main")?.root;
+    let repo = Repo::discover(dir, "main")?;
+    let branch = repo.default_branch().unwrap_or_else(|| "main".into());
+    let root = repo.root;
     let target = root.join(FILE_NAME);
     if target.exists() && !args.force && !args.dry_run {
         bail!("{} exists; --force replaces it, --dry-run shows what init would write", target.display());
     }
     let files = tracked(&root)?;
     let read = |p: &str| std::fs::read_to_string(root.join(p)).ok();
-    let proposal =
-        init::propose(args.from.as_deref(), &Repository { files: &files, read: &read }, &user, &args.exclude)?;
+    let mut terminal = prompt::terminal().filter(|_| !json);
+    let ask = terminal.as_mut().map(|t| t as &mut dyn prompt::Ask);
+    let proposal = choose::choose(args, &Repository { files: &files, read: &read }, &user, &branch, ask)?;
     if args.dry_run {
         print(json, &json!({ "template": proposal.template, "text": proposal.text }), |_| proposal.text.clone())?;
         return Ok(ExitCode::SUCCESS);

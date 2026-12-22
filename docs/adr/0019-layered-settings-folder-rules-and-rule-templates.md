@@ -1,6 +1,6 @@
 # 19. Layered settings, folder rules and rule templates that `init` copies
 
-- Status: accepted (built but for prompts and the plugin skill)
+- Status: accepted (built but for the plugin skill)
 - Date: 2026-12-12
 
 > In the context of one user who runs archagent in many repositories, and repositories that hold subprojects and folders with rules of their own, facing settings repeated in every `archagent.toml`, one rule set for code, docs and a subproject in another language, repositories without rules where the hook stays silent, and rules that are slow to write by hand, we decided for layered settings where the nearest layer wins (default, user file, repository, folder, environment), folder files whose rules cover only their subtree, rule templates that `archagent init` copies, and a one-line suggestion in a repository without rules, and neglected a user file that can only tighten, `extends` to home paths, rules applied silently and a full-screen setup UI, to achieve one merge rule for every setting and rules that sit next to the code they judge, accepting that a folder can loosen the repository's rules once the change that does so is reviewed.
@@ -75,7 +75,8 @@ Each setting is read from these layers; a later one replaces an earlier one:
 ### Interface
 
 1. Flags and `--dry-run` (prints the file it would write) come first, so agents and scripts can run `init`.
-2. Prompts only when stdin is a terminal and a flag is missing: template, packages to leave out, the target branch.
+2. Prompts only when stdin is a terminal and a flag is missing: template, packages to leave out, the target branch
+   (`--target`, written as `[repo] target` unless it is `main`; the answer defaults to `origin/HEAD`).
 3. A plugin skill, `/archagent:init`: Claude runs `init --dry-run`, proposes the layers and their reasons, and writes
    the file after the user agrees.
 

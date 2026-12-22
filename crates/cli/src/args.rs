@@ -132,7 +132,7 @@ pub(crate) enum BaselineVerb {
     },
 }
 
-#[derive(clap::Args)]
+#[derive(clap::Args, Default)]
 pub(crate) struct InitArgs {
     /// Template to copy: `rust-workspace`, `ts-monorepo` or `hexagonal`. Default: the one that fits the workspace.
     #[arg(long)]
@@ -149,6 +149,9 @@ pub(crate) struct InitArgs {
     /// Leave a workspace package out (repeat for more).
     #[arg(long = "exclude", value_name = "PACKAGE")]
     pub exclude: Vec<String>,
+    /// Branch that changes are compared with; written only when it is not `main`.
+    #[arg(long, value_name = "BRANCH")]
+    pub target: Option<String>,
 }
 
 #[derive(Subcommand)]

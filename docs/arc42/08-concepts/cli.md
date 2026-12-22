@@ -4,7 +4,7 @@ Grammar: `archagent <noun> <verb> [--param]`.
 
 | Noun | Verbs |
 |---|---|
-| `init` | (a verb): `[--from <template>] [--list] [--dry-run] [--force] [--exclude <package>]` writes `archagent.toml` (ADR 19) |
+| `init` | (a verb): `[--from <template>] [--list] [--dry-run] [--force] [--exclude <package>] [--target <branch>]` writes `archagent.toml`, asking on a terminal for what is left out (ADR 19) |
 | `config` | `show [<path>]`: each effective setting for a path and the file it came from |
 | `daemon` | `start`, `stop`, `status` |
 | `check` | `run [<range>] [--view] [--extent change\|touched\|global] [--accept <key>]... [--no-daemon]` |
