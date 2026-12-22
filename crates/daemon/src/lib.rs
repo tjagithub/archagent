@@ -8,6 +8,7 @@ mod changes;
 mod claims;
 pub mod client;
 mod conflicts;
+mod elsewhere;
 mod exits;
 mod findings;
 mod headroom;

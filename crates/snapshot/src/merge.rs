@@ -62,6 +62,17 @@ impl Repo {
         Ok(git::blob_at(&git::open(&self.root)?, &base, path)? != std::fs::read(self.root.join(path)).ok())
     }
 
+    /// A hash of HEAD and of the files that differ from it, so that any change of the work shows.
+    pub fn state(&self) -> Result<String> {
+        let head = self.rev("HEAD").unwrap_or_default();
+        let line = |p: &String| {
+            let blob = std::fs::read(self.root.join(p)).map_or_else(|_| "-".into(), |b| git::blob_id(&b));
+            format!("{p} {blob}")
+        };
+        let files: Vec<String> = self.changed(&head)?.iter().map(line).collect();
+        Ok(git::blob_id(format!("{head}\n{}", files.join("\n")).as_bytes()))
+    }
+
     /// Every path that commits, the index or the worktree changed since commit `since`, with new files.
     #[hotpath::measure]
     pub fn changed(&self, since: &str) -> Result<BTreeSet<String>> {

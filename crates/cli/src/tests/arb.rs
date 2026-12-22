@@ -74,6 +74,7 @@ pub(crate) fn forest(most: usize) -> impl Strategy<Value = Vec<Session>> {
             pid_start: None,
             start_commit: None,
             worktrees: Default::default(),
+            elsewhere: None,
             started: 0,
             last_seen: 0,
             ended: (end > 0).then_some(1),

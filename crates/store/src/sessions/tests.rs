@@ -40,9 +40,10 @@ fn session() -> impl Strategy<Value = Session> {
     let ids = ("[1-9][0-9]?(\\.[1-9]){0,2}", text(), "/[a-z]{1,5}", text(), text(), text(), text());
     let process = (prop::option::of(any::<u32>()), text(), text());
     let worktrees = prop::collection::btree_map("/[a-z]{1,5}".prop_map(PathBuf::from), "[0-9a-f]{0,8}", 0..3);
+    let elsewhere = prop::option::of(worktrees.clone());
     let reasons = prop::option::of(prop::sample::select(vec![EndReason::Request, EndReason::ProcessExited]));
     let times = (any::<i64>(), any::<i64>(), prop::option::of(any::<i64>()), reasons);
-    (ids, process, worktrees, times).prop_map(|(ids, process, worktrees, times)| {
+    (ids, process, worktrees, elsewhere, times).prop_map(|(ids, process, worktrees, elsewhere, times)| {
         let (id, parent, worktree, client, label, title, harness) = ids;
         let ((pid, pid_start, start_commit), (started, last_seen, ended, end_reason)) = (process, times);
         let worktree = PathBuf::from(worktree);
@@ -58,6 +59,7 @@ fn session() -> impl Strategy<Value = Session> {
             pid_start,
             start_commit,
             worktrees,
+            elsewhere,
             started,
             last_seen,
             ended,

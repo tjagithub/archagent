@@ -35,6 +35,9 @@ pub struct Session {
     /// Every worktree it worked in, with a hash of the work there when its last turn ended. Empty before that.
     #[serde(default)]
     pub worktrees: BTreeMap<PathBuf, String>,
+    /// The state of each other worktree when it was last looked at. None before the first look.
+    #[serde(default)]
+    pub elsewhere: Option<BTreeMap<PathBuf, String>>,
     /// Unix seconds.
     pub started: i64,
     pub last_seen: i64,
@@ -157,6 +160,7 @@ impl Store {
                         pid_start,
                         start_commit,
                         worktrees: BTreeMap::new(),
+                        elsewhere: None,
                         started: t,
                         last_seen,
                         ended,
@@ -222,6 +226,21 @@ impl Store {
     /// Keeps the hash of the work in `worktree` at the end of a turn. False when it is still the same.
     pub fn turn_ended(&self, id: &str, worktree: &Path, work: &str) -> Result<bool, StoreError> {
         self.update(id, |s| s.worktrees.insert(worktree.into(), work.into()).as_deref() != Some(work))
+    }
+
+    /// Keeps the states of the other worktrees, unless it has them already.
+    pub fn mark_elsewhere(&self, id: &str, states: BTreeMap<PathBuf, String>) -> Result<(), StoreError> {
+        self.update(id, |s| {
+            s.elsewhere.get_or_insert(states);
+        })
+    }
+
+    /// Keeps the state of another worktree. False when it is the same, or none was marked yet.
+    pub fn moved(&self, id: &str, worktree: &Path, state: &str) -> Result<bool, StoreError> {
+        self.update(id, |s| {
+            let kept = s.elsewhere.as_mut();
+            kept.is_some_and(|k| k.insert(worktree.into(), state.into()).as_deref() != Some(state))
+        })
     }
 
     /// Ends a session and its open descendants. Returns their IDs, innermost first.

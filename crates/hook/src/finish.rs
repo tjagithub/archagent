@@ -36,6 +36,7 @@ struct Outcome {
 pub(crate) fn stop(cwd: &Path, again: bool, port: &mut dyn Port) -> Option<Value> {
     let root = root(cwd)?;
     let others = port.worktrees(&root);
+    let session_root = root.clone();
     let mut out = Outcome::default();
     let mut places = vec![Place { root, name: None, again }];
     match others {
@@ -46,6 +47,9 @@ pub(crate) fn stop(cwd: &Path, again: bool, port: &mut dyn Port) -> Option<Value
         Err(e) => out.notes.push(format!("other worktrees were not checked: {e:#}")),
     }
     places.iter().for_each(|p| p.check(port, &mut out));
+    if !again {
+        elsewhere(port, &session_root, &mut out);
+    }
     let mut answer = serde_json::Map::new();
     if !out.reasons.is_empty() {
         out.reasons.append(&mut out.advice);
@@ -58,6 +62,38 @@ pub(crate) fn stop(cwd: &Path, again: bool, port: &mut dyn Port) -> Option<Value
         answer.insert("systemMessage".into(), json!(format!("archagent: {}", out.notes.join("\n"))));
     }
     (!answer.is_empty()).then_some(Value::Object(answer))
+}
+
+/// Worktrees changed by no edit of the session, such as through the shell. Who made the change is not known, so
+/// their new findings go to the user alone.
+fn elsewhere(port: &mut dyn Port, root: &Path, out: &mut Outcome) {
+    let dirs = port.elsewhere(root).unwrap_or_else(|e| {
+        out.notes.push(format!("changes in other worktrees were not looked for: {e:#}"));
+        vec![]
+    });
+    for dir in dirs.iter().filter(|d| rules(d).is_some()) {
+        let name = dir.file_name().map_or_else(|| dir.to_string_lossy(), |n| n.to_string_lossy());
+        match port.engine(dir).and_then(|e| crate::run(&e)) {
+            Ok(found) => out.notes.extend(unattributed(&found, dir).map(|t| format!("{name}: {t}"))),
+            Err(e) => out.notes.push(format!("{name}: the rules were not checked: {e:#}")),
+        }
+    }
+}
+
+/// The note on a worktree that changed outside the session's edits. None without new findings.
+fn unattributed(out: &CheckOutput, dir: &Path) -> Option<String> {
+    let found: Vec<&Compared> = out.selection.groups.iter().flat_map(|g| &g.findings).filter(open).collect();
+    if found.is_empty() {
+        return None;
+    }
+    let mut text = String::from("changed, though not by an edit of this session; not sent to the agent:");
+    for c in found.iter().take(LISTED) {
+        let _ = write!(text, "\n  {}:{}  {}", c.finding.path, c.finding.line, c.finding.message);
+    }
+    if found.len() > LISTED || out.selection.remaining > 0 {
+        let _ = write!(text, "\n  and more: archagent -C {} check run", dir.display());
+    }
+    Some(text)
 }
 
 impl Place {

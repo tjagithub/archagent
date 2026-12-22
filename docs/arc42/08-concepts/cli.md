@@ -165,8 +165,10 @@ forged one. Artifact attestations (`gh attestation verify`) need a public reposi
 wait until the repository is public.
 
 The hook does nothing outside a git repository or without an `archagent.toml`. Its own errors exit 1, never 2, so they
-do not block the agent. Edits made through the shell skip `PreToolUse`; `Stop` finds them, but only in a worktree it
-checks.
+do not block the agent. Edits made through the shell skip `PreToolUse`. `Stop` checks them in every worktree the
+session works in. Another worktree that changed since the session last looked, and where no other open session works,
+is checked too: who changed it is not known, so its new findings go to the user alone, once per change. This needs the
+daemon, and a session that started with the hook.
 
 ## Runtime views
 

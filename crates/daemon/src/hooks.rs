@@ -93,6 +93,16 @@ impl Port for Daemon<'_> {
         Ok(session.worktrees.into_keys().filter(|w| w != root && w.is_dir()).collect())
     }
 
+    fn mark_elsewhere(&mut self, root: &Path) -> anyhow::Result<()> {
+        let Some(session) = &self.session else { return Ok(()) };
+        crate::elsewhere::mark(self.state, session, root).map_err(fail)
+    }
+
+    fn elsewhere(&mut self, root: &Path) -> anyhow::Result<Vec<PathBuf>> {
+        let Some(session) = &self.session else { return Ok(vec![]) };
+        crate::elsewhere::changed(self.state, session, root).map_err(fail)
+    }
+
     fn next(&mut self, root: &Path, again: bool) -> anyhow::Result<Option<CheckOutput>> {
         let whole = || {
             let engine: Arc<Engine> = engine_for(self.state, root).map_err(fail)?;
