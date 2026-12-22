@@ -5,6 +5,10 @@ use serde::Deserialize;
 
 use crate::dialect::Dialect;
 use crate::level::Level;
+use crate::settings::{self, pick};
+pub use crate::settings::{
+    Behaviour, CheckConfig, ClaimsConfig, DeliveryConfig, OnConflict, Origin, Setting, UserFile,
+};
 
 pub const FILE_NAME: &str = "archagent.toml";
 
@@ -17,6 +21,8 @@ pub enum ConfigError {
     Parse { path: String, cause: toml::de::Error },
     #[error("invalid glob {glob:?} in {owner}: {cause}")]
     Glob { glob: String, owner: String, cause: globset::Error },
+    #[error("invalid environment: {0}")]
+    Env(String),
     #[error("unknown Markdown feature {feature:?} in {owner}")]
     Feature { feature: String, owner: String },
 }
@@ -45,6 +51,11 @@ pub struct Config {
     pub claims: ClaimsConfig,
     #[serde(default, rename = "markdown")]
     pub markdown: Vec<MarkdownConfig>,
+    /// The user file and the environment, which the repository's own settings override or fill.
+    #[serde(skip)]
+    pub user: Behaviour,
+    #[serde(skip)]
+    pub env: Behaviour,
 }
 
 /// `[[markdown]]`: how the documents under `paths` are rendered.
@@ -60,33 +71,6 @@ pub struct MarkdownConfig {
     /// Feature IDs that may not; this beats `allow`.
     #[serde(default)]
     pub deny: Vec<String>,
-}
-
-/// `[claims]`: what happens when an edit falls in another session's claim (ADR 18).
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ClaimsConfig {
-    #[serde(default)]
-    pub on_conflict: OnConflict,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum OnConflict {
-    /// The user decides, in a permission prompt; once allowed, both sessions share the scope.
-    #[default]
-    Ask,
-    /// The edit is refused; the agents agree between them first.
-    Deny,
-}
-
-/// `[check]`: how checks gate.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CheckConfig {
-    /// Honour `Archagent-Accept: <key>` commit trailers. Read from the original side of a check only.
-    #[serde(default)]
-    pub accept_trailers: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -176,36 +160,62 @@ pub struct SignatureConfig {
     pub fix: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DeliveryConfig {
-    #[serde(default = "default_budget")]
-    pub budget: usize,
-}
-
-impl Default for DeliveryConfig {
-    fn default() -> Self {
-        Self { budget: default_budget() }
-    }
-}
-
-fn default_budget() -> usize {
-    3
-}
-
 impl Config {
     pub fn parse(text: &str, path: &str) -> Result<Self, ConfigError> {
         toml::from_str(text).map_err(|cause| ConfigError::Parse { path: path.into(), cause })
     }
 
-    /// Reads `archagent.toml` from `root`. A missing file gives the default config.
+    /// Reads `archagent.toml` from `root`, with the user file and the environment as layers around it.
+    /// A missing file gives the default config.
     pub fn load(root: &Path) -> Result<Self, ConfigError> {
         let path = root.join(FILE_NAME);
-        match std::fs::read_to_string(&path) {
-            Ok(text) => Self::parse(&text, &path.display().to_string()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(cause) => Err(ConfigError::Read { path: path.display().to_string(), cause }),
+        let mut config = match std::fs::read_to_string(&path) {
+            Ok(text) => Self::parse(&text, &path.display().to_string())?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Self::default(),
+            Err(cause) => return Err(ConfigError::Read { path: path.display().to_string(), cause }),
+        };
+        config.user = user_file()?.behaviour;
+        config.env =
+            settings::from_env(|k| std::env::var(k).ok().filter(|v| !v.is_empty())).map_err(ConfigError::Env)?;
+        Ok(config)
+    }
+
+    pub fn on_conflict(&self) -> Setting<OnConflict> {
+        let at = |o, b: &Behaviour| (o, b.claims.on_conflict);
+        pick(
+            OnConflict::Ask,
+            [at(Origin::User, &self.user), at(Origin::Repository, &self.own()), at(Origin::Environment, &self.env)],
+        )
+    }
+
+    pub fn budget(&self) -> Setting<usize> {
+        let at = |o, b: &Behaviour| (o, b.delivery.budget);
+        pick(3, [at(Origin::User, &self.user), at(Origin::Repository, &self.own()), at(Origin::Environment, &self.env)])
+    }
+
+    pub fn accept_trailers(&self) -> Setting<bool> {
+        let at = |o, b: &Behaviour| (o, b.check.accept_trailers);
+        pick(
+            false,
+            [at(Origin::User, &self.user), at(Origin::Repository, &self.own()), at(Origin::Environment, &self.env)],
+        )
+    }
+
+    /// What `archagent.toml` itself sets.
+    fn own(&self) -> Behaviour {
+        Behaviour { claims: self.claims.clone(), delivery: self.delivery.clone(), check: self.check.clone() }
+    }
+}
+
+/// The user file; none, or a missing one, gives the defaults.
+pub fn user_file() -> Result<UserFile, ConfigError> {
+    let Some(path) = settings::user_file_path() else { return Ok(UserFile::default()) };
+    match std::fs::read_to_string(&path) {
+        Ok(text) => {
+            toml::from_str(&text).map_err(|cause| ConfigError::Parse { path: path.display().to_string(), cause })
         }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(UserFile::default()),
+        Err(cause) => Err(ConfigError::Read { path: path.display().to_string(), cause }),
     }
 }
 

@@ -24,6 +24,11 @@ pub(crate) struct Cli {
 
 #[derive(Subcommand)]
 pub(crate) enum Noun {
+    /// Show the settings that apply, and the file or layer each comes from.
+    Config {
+        #[command(subcommand)]
+        verb: ConfigVerb,
+    },
     /// Start, stop or inspect the repository daemon.
     Daemon {
         #[command(subcommand)]
@@ -123,6 +128,12 @@ pub(crate) enum BaselineVerb {
         #[arg(default_value = "origin")]
         remote: String,
     },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum ConfigVerb {
+    /// Show each effective setting with its origin: default, user file, archagent.toml or environment.
+    Show,
 }
 
 #[derive(Subcommand)]

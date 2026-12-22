@@ -4,6 +4,7 @@
 mod args;
 mod baseline;
 mod claims;
+mod config;
 mod findings;
 mod hook;
 mod overview;
@@ -167,6 +168,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             print(json, &json!({ "path": path, "modules": rows }), |_| render::view(&path, &rows))?;
             Ok(ExitCode::SUCCESS)
         }
+        Noun::Config { verb: ConfigVerb::Show } => config::show(&dir, json),
         Noun::Hook { verb: HookVerb::Claude } => Ok(hook::claude(no_daemon)),
         Noun::Update { verb: UpdateVerb::Check } => {
             let checked = archagent_daemon::check_now().map_err(|e| anyhow!(e))?;

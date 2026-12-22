@@ -69,13 +69,15 @@ impl Update {
         if exe != home.join("bin").join("archagent").canonicalize().ok()? {
             return None;
         }
-        let way = match var("ARCHAGENT_SOURCE") {
-            Some(source) => {
-                let branch =
-                    var("ARCHAGENT_BRANCH").and_then(|b| b.into_string().ok()).unwrap_or_else(|| "main".into());
-                Way::Source(Source { source, branch })
-            }
-            None => Way::Release(Release { repo: var("ARCHAGENT_REPO")?.into_string().ok()? }),
+        // The environment first, then the user file's `[update]` (ADR 19).
+        let file = archagent_core::config::user_file().map(|u| u.update).unwrap_or_default();
+        let text = |k, from: Option<String>| var(k).and_then(|v| v.into_string().ok()).or(from);
+        let way = match var("ARCHAGENT_SOURCE").or(file.source.map(Into::into)) {
+            Some(source) => Way::Source(Source {
+                source,
+                branch: text("ARCHAGENT_BRANCH", file.branch).unwrap_or_else(|| "main".into()),
+            }),
+            None => Way::Release(Release { repo: text("ARCHAGENT_REPO", file.repo)? }),
         };
         Some(Self { home, way, now: Mutex::default() })
     }

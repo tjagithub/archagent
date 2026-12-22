@@ -259,7 +259,7 @@ fn edit(tool: &ToolInput, port: &mut dyn Port) -> anyhow::Result<Option<Value>> 
         if holders.is_empty() {
             return Ok(None);
         }
-        let on = port.engine(&root)?.policy.config.claims.on_conflict;
+        let on = port.engine(&root)?.policy.config.on_conflict().value;
         let (decision, reason) = claims::conflict(&holders, &path, on);
         return Ok(Some(decide(decision, &reason)));
     };

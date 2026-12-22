@@ -108,7 +108,7 @@ pub(crate) fn edit(state: &State, session: &str, root: &Path, path: &str, text: 
         });
     }
     if !holders.is_empty() {
-        if config.claims.on_conflict == OnConflict::Ask {
+        if config.on_conflict().value == OnConflict::Ask {
             let target = root.join(path);
             let mut asked = lock(&state.asked);
             for h in &holders {

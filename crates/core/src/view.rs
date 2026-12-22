@@ -77,7 +77,7 @@ impl Policy {
     }
 
     pub fn budget(&self) -> usize {
-        self.config.delivery.budget
+        self.config.budget().value
     }
 }
 

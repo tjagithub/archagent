@@ -14,7 +14,7 @@ One file per milestone; each roadmap step gets its own branch (ADR index: `docs/
 | [3](m3-sessions-and-views.md) | sessions and views | in progress |
 | [4](m4-markdown.md) | Markdown | done but for the leftovers listed in its file, ADR 17 |
 | [5](m5-coordination-between-sessions.md) | coordination between sessions | done |
-| [6](m6-user-level-setup.md) | layered settings, folder rules and `init` | planned, ADR 19 |
+| [6](m6-user-level-setup.md) | layered settings, folder rules and `init` | in progress: step 1, ADR 19 |
 
 - [gaps.md](gaps.md): known gaps in what is shipped.
 - [questions.md](questions.md): open questions.

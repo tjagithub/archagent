@@ -130,6 +130,16 @@ no memory of what a session was sent.
 
 ### Bootstrap and self-update
 
+## Settings in layers
+
+Behaviour settings (`[claims] on_conflict`, `[delivery] budget`, `[check] accept_trailers`) come from the default, the
+user file (`$XDG_CONFIG_HOME/archagent/config.toml`, else `~/.config/archagent/config.toml`), `archagent.toml` and the
+environment (`ARCHAGENT_ON_CONFLICT`, `ARCHAGENT_BUDGET`, `ARCHAGENT_ACCEPT_TRAILERS`); the nearest layer that sets a value
+wins. The user file takes no rules, and `[update]` (`source`, `branch`, `repo`) is valid in it only. `archagent config show`
+prints each value and its layer. `accept_trailers` is read from the base commit's `archagent.toml` alone. A daemon reads the
+user file when it loads a repository, so a change reaches it at its next reload. The plugin launcher still reads
+`ARCHAGENT_SOURCE` from the environment; the daemon's update reads the environment, then the file.
+
 Nothing is installed by hand. `plugin/bin/archagent` runs `$ARCHAGENT_HOME/bin/archagent` (default
 `~/.local/share/archagent`). The first time, it downloads the latest GitHub release of `$ARCHAGENT_REPO` (default
 `tjagithub/archagent`) with `gh`, as the repository is private. It checks the archive against its `.sha256` file and

@@ -1,6 +1,6 @@
 # Milestone 6: layered settings, folder rules and `init`
 
-Status: planned, ADR 19.
+Status: in progress, ADR 19. Step 1 is built but for folder layers, `[sessions] auto_name` and the launcher reading the user file.
 
 1. Layers, nearest wins: default, user file `~/.config/archagent/config.toml`, repository, folders, environment.
    Machine settings from the user file and env only. `archagent config show [<path>]` names each value's file.

@@ -38,7 +38,7 @@ impl Engine {
 
     fn trailers_allowed(&self, base: &str) -> bool {
         let text = self.repo.file_at(base, FILE_NAME).ok().flatten();
-        text.and_then(|t| Config::parse(&t, FILE_NAME).ok()).is_some_and(|c| c.check.accept_trailers)
+        text.and_then(|t| Config::parse(&t, FILE_NAME).ok()).is_some_and(|c| c.check.accept_trailers == Some(true))
     }
 }
 

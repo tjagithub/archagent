@@ -4,6 +4,7 @@ use proptest::prelude::*;
 
 use super::{Config, ConfigError, FILE_NAME, OnConflict};
 use crate::level::Level;
+use crate::settings::Origin;
 
 const LEVELS: [Level; 4] = [Level::Off, Level::Observe, Level::Warn, Level::Enforce];
 
@@ -23,10 +24,26 @@ fn empty_dir(name: &str) -> PathBuf {
 }
 
 #[test]
+fn a_repository_value_beats_the_user_file_and_the_environment_beats_both() {
+    let mut c = Config::parse("[delivery]\nbudget = 5\n", "x").unwrap();
+    c.user = toml::from_str("[claims]\non_conflict = \"deny\"\n[delivery]\nbudget = 9\n").unwrap();
+    assert_eq!((c.budget().value, c.budget().origin), (5, Origin::Repository));
+    assert_eq!((c.on_conflict().value, c.on_conflict().origin), (OnConflict::Deny, Origin::User));
+    c.env = toml::from_str("[delivery]\nbudget = 1\n").unwrap();
+    assert_eq!((c.budget().value, c.budget().origin), (1, Origin::Environment));
+    assert_eq!(c.accept_trailers().origin, Origin::Default);
+}
+
+#[test]
+fn a_repository_may_not_set_the_update_source() {
+    assert!(Config::parse("[update]\nsource = \"/x\"\n", "x").is_err());
+}
+
+#[test]
 fn an_empty_file_gives_the_defaults() {
     for c in [parse("").unwrap(), Config::default()] {
-        assert_eq!((c.repo.target.as_str(), c.delivery.budget, c.claims.on_conflict), ("main", 3, OnConflict::Ask));
-        assert!(!c.check.accept_trailers && c.modules.is_empty() && c.views.is_empty());
+        assert_eq!((c.repo.target.as_str(), c.budget().value, c.on_conflict().value), ("main", 3, OnConflict::Ask));
+        assert!(!c.accept_trailers().value && c.modules.is_empty() && c.views.is_empty());
         assert!(c.layers.is_empty() && c.contexts.is_empty() && c.signatures.is_empty());
     }
 }
@@ -66,7 +83,7 @@ fix = "use one type"
     assert_eq!(c.repo.target, "trunk");
     assert_eq!((c.modules["layers"].level(), c.modules["complexity"].level()), (Some(Level::Enforce), None));
     assert_eq!(c.modules["complexity"].params().unwrap()["max_cognitive"].as_integer(), Some(12));
-    assert_eq!((c.delivery.budget, c.check.accept_trailers, c.claims.on_conflict), (0, true, OnConflict::Deny));
+    assert_eq!((c.budget().value, c.accept_trailers().value, c.on_conflict().value), (0, true, OnConflict::Deny));
     assert_eq!((c.views[0].name.as_str(), c.views[0].modules["complexity"].level()), ("legacy", Some(Level::Off)));
     assert_eq!((c.layers[0].may_import.len(), c.layers[0].deny_packages[0].as_str()), (1, "express"));
     assert_eq!((c.contexts[0].name.as_str(), c.signatures[0].differ.len()), ("billing", 0));
@@ -130,7 +147,7 @@ proptest! {
     #[test]
     fn the_budget_and_target_read_back(budget in any::<u32>(), target in "[a-zA-Z0-9/_.-]{1,20}") {
         let c = parse(&format!("[repo]\ntarget = {target:?}\n[delivery]\nbudget = {budget}")).unwrap();
-        prop_assert_eq!((c.repo.target, c.delivery.budget), (target, budget as usize));
+        prop_assert_eq!((c.budget().value, c.repo.target), (budget as usize, target));
     }
 
     #[test]

@@ -9,6 +9,9 @@ flag -C help="Run as if started in this directory" global=#true {
 }
 flag --json help="Print JSON instead of text" global=#true
 flag --no-daemon help="Run the engine in this process; never start or use the daemon. Also ARCHAGENT_NO_DAEMON=1" global=#true
+cmd config subcommand_required=#true help="Show the settings that apply, and the file or layer each comes from" {
+    cmd show help="Show each effective setting with its origin: default, user file, archagent.toml or environment" effect=read
+}
 cmd daemon subcommand_required=#true help="Start, stop or inspect the repository daemon" {
     cmd start help="Start the daemon in the background, if it does not run" effect=write
     cmd stop help="Stop the daemon" effect=write
