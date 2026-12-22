@@ -12,6 +12,7 @@ pub mod finding;
 pub mod folder;
 pub mod glob;
 pub mod inbox;
+pub mod init;
 pub mod level;
 pub mod lines;
 pub mod markdown;

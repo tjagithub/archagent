@@ -7,6 +7,7 @@ mod claims;
 mod config;
 mod findings;
 mod hook;
+mod init;
 mod overview;
 mod render;
 #[cfg(test)]
@@ -169,13 +170,14 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Noun::Config { verb: ConfigVerb::Show } => config::show(&dir, json),
+        Noun::Init(args) => init::init(&dir, &args, json),
         Noun::Hook { verb: HookVerb::Claude } => Ok(hook::claude(no_daemon)),
         Noun::Update { verb: UpdateVerb::Check } => {
             let checked = archagent_daemon::check_now().map_err(|e| anyhow!(e))?;
             print(json, &checked, render::checked)?;
             Ok(ExitCode::SUCCESS)
         }
-        noun if no_daemon && !matches!(noun, Noun::Baseline { .. } | Noun::Usage) => {
+        noun if no_daemon && !matches!(noun, Noun::Baseline { .. } | Noun::Usage | Noun::Init(_)) => {
             let name = match noun {
                 Noun::Daemon { .. } => "daemon",
                 Noun::Events { .. } => "events",

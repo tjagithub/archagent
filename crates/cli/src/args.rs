@@ -84,6 +84,8 @@ pub(crate) enum Noun {
         #[command(subcommand)]
         verb: HookVerb,
     },
+    /// Write `archagent.toml` from a template and the workspace's packages; `--dry-run` prints it instead.
+    Init(InitArgs),
     /// Print the usage spec (usage.jdx.dev) for completions, docs and agents.
     Usage,
     /// Update archagent itself, as the daemon does once a day.
@@ -128,6 +130,25 @@ pub(crate) enum BaselineVerb {
         #[arg(default_value = "origin")]
         remote: String,
     },
+}
+
+#[derive(clap::Args)]
+pub(crate) struct InitArgs {
+    /// Template to copy: `rust-workspace`, `ts-monorepo` or `hexagonal`. Default: the one that fits the workspace.
+    #[arg(long)]
+    pub from: Option<String>,
+    /// Print the file that would be written, and write nothing.
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Replace an existing `archagent.toml`.
+    #[arg(long)]
+    pub force: bool,
+    /// Name the templates and stop.
+    #[arg(long)]
+    pub list: bool,
+    /// Leave a workspace package out (repeat for more).
+    #[arg(long = "exclude", value_name = "PACKAGE")]
+    pub exclude: Vec<String>,
 }
 
 #[derive(Subcommand)]

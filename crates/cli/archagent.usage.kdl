@@ -196,6 +196,17 @@ cmd baseline subcommand_required=#true help="Record findings per commit in git n
 cmd hook subcommand_required=#true help="Answer an agent's hook events: introduce the rules, refuse an edit that breaks one, check the finished change" {
     cmd claude help="Read a Claude Code hook event from stdin: SessionStart, SubagentStart, UserPromptSubmit, PreToolUse or Stop" effect=write
 }
+cmd init help="Write `archagent.toml` from a template and the workspace's packages; `--dry-run` prints it instead" effect=write {
+    flag --from help="Template to copy: `rust-workspace`, `ts-monorepo` or `hexagonal`. Default: the one that fits the workspace" {
+        arg <FROM>
+    }
+    flag --dry-run help="Print the file that would be written, and write nothing"
+    flag --force help="Replace an existing `archagent.toml`"
+    flag --list help="Name the templates and stop"
+    flag --exclude help="Leave a workspace package out (repeat for more)" var=#true {
+        arg <PACKAGE>
+    }
+}
 cmd usage help="Print the usage spec (usage.jdx.dev) for completions, docs and agents" effect=read
 cmd update subcommand_required=#true help="Update archagent itself, as the daemon does once a day" {
     cmd check help="Look for a newer release (or branch head, with ARCHAGENT_SOURCE) now and install it. Daemons switch at their next call" effect=write
