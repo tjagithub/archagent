@@ -55,3 +55,24 @@ fn list_names_the_templates() {
         assert!(out.contains(name), "{out}");
     }
 }
+
+#[test]
+fn a_user_template_is_listed_and_copied_without_a_reference_to_it() {
+    let tmp = workspace();
+    let cfg = tempfile::tempdir().unwrap();
+    put(cfg.path(), "archagent/rules/team.toml", "[modules]\nlayers = \"warn\"\n");
+    let with = |args: &[&str]| {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_archagent"))
+            .args(args)
+            .current_dir(tmp.path())
+            .env("XDG_CONFIG_HOME", cfg.path())
+            .output()
+            .unwrap();
+        (out.status.code(), String::from_utf8(out.stdout).unwrap())
+    };
+    let (_, list) = with(&["init", "--list"]);
+    assert!(list.contains("team") && list.contains("team.toml") && list.contains("hexagonal"), "{list}");
+    assert_eq!(with(&["init", "--from", "team"]).0, Some(0));
+    let written = std::fs::read_to_string(tmp.path().join("archagent.toml")).unwrap();
+    assert!(written.ends_with("[modules]\nlayers = \"warn\"\n") && !written.contains("extends"), "{written}");
+}

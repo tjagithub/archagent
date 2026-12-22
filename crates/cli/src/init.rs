@@ -5,7 +5,8 @@ use std::process::ExitCode;
 
 use anyhow::{Context, bail};
 use archagent_core::config::FILE_NAME;
-use archagent_core::init::{self, BUILT_IN, Repository};
+use archagent_core::init::{self, Repository, UserTemplate};
+use archagent_core::settings::templates_dir;
 use archagent_snapshot::{Repo, Spec};
 use serde_json::json;
 
@@ -20,11 +21,29 @@ fn tracked(root: &Path) -> anyhow::Result<Vec<String>> {
     Ok(repo.snapshot(&Spec::Worktree, &keep)?.files.into_keys().collect())
 }
 
+/// The `<name>.toml` files of the user's rules folder, sorted by name; no folder means none.
+fn user_templates() -> anyhow::Result<Vec<UserTemplate>> {
+    let Some(dir) = templates_dir() else { return Ok(vec![]) };
+    let Ok(entries) = std::fs::read_dir(&dir) else { return Ok(vec![]) };
+    let mut found = Vec::new();
+    for path in entries.filter_map(|e| e.ok().map(|e| e.path())) {
+        let (Some(name), Some("toml")) = (path.file_stem(), path.extension().and_then(|e| e.to_str())) else {
+            continue;
+        };
+        let text = std::fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
+        found.push(UserTemplate { name: name.to_string_lossy().into(), path: path.display().to_string(), text });
+    }
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(found)
+}
+
 pub(crate) fn init(dir: &Path, args: &InitArgs, json: bool) -> anyhow::Result<ExitCode> {
+    let user = user_templates()?;
     if args.list {
-        let rows: Vec<_> =
-            BUILT_IN.iter().map(|b| json!({ "name": b.name, "source": "built in", "about": b.about })).collect();
-        print(json, &rows, |_| BUILT_IN.iter().map(|b| format!("{}  (built in)  {}\n", b.name, b.about)).collect())?;
+        let rows = init::list(&user);
+        let as_json: Vec<_> =
+            rows.iter().map(|l| json!({ "name": l.name, "source": l.source, "about": l.about })).collect();
+        print(json, &as_json, |_| rows.iter().map(|l| format!("{}  ({})  {}\n", l.name, l.source, l.about)).collect())?;
         return Ok(ExitCode::SUCCESS);
     }
     let root = Repo::discover(dir, "main")?.root;
@@ -34,7 +53,8 @@ pub(crate) fn init(dir: &Path, args: &InitArgs, json: bool) -> anyhow::Result<Ex
     }
     let files = tracked(&root)?;
     let read = |p: &str| std::fs::read_to_string(root.join(p)).ok();
-    let proposal = init::propose(args.from.as_deref(), &Repository { files: &files, read: &read }, &args.exclude)?;
+    let proposal =
+        init::propose(args.from.as_deref(), &Repository { files: &files, read: &read }, &user, &args.exclude)?;
     if args.dry_run {
         print(json, &json!({ "template": proposal.template, "text": proposal.text }), |_| proposal.text.clone())?;
         return Ok(ExitCode::SUCCESS);

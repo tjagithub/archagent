@@ -102,6 +102,11 @@ pub fn user_file_path() -> Option<PathBuf> {
     Some(base.join("archagent").join("config.toml"))
 }
 
+/// The folder of the user's rule templates: `rules` beside the user file.
+pub fn templates_dir() -> Option<PathBuf> {
+    Some(user_file_path()?.parent()?.join("rules"))
+}
+
 /// The settings from `ARCHAGENT_*` variables; `get` reads one. A value that does not parse is an error.
 pub fn from_env(get: impl Fn(&str) -> Option<String>) -> Result<Behaviour, String> {
     let mut out = Behaviour::default();

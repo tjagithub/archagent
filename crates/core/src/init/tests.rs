@@ -13,7 +13,7 @@ fn propose_in(files: &[(&str, &str)], name: Option<&str>, exclude: &[&str]) -> R
     let (paths, texts) = repo(files);
     let read = |p: &str| texts.get(p).cloned();
     let exclude: Vec<String> = exclude.iter().map(|s| s.to_string()).collect();
-    propose(name, &Repository { files: &paths, read: &read }, &exclude)
+    propose(name, &Repository { files: &paths, read: &read }, &[], &exclude)
 }
 
 const CARGO: [(&str, &str); 5] = [
@@ -77,4 +77,32 @@ fn a_repository_without_workspace_or_with_a_wrong_name_is_refused() {
     assert!(matches!(propose_in(&[], None, &[]), Err(InitError::NoWorkspace)));
     assert!(matches!(propose_in(&[], Some("nope"), &[]), Err(InitError::Unknown(_))));
     assert!(matches!(propose_in(&[], Some("rust-workspace"), &[]), Err(InitError::NoPackages(0))));
+}
+
+fn mine(name: &str, text: &str) -> UserTemplate {
+    UserTemplate { name: name.into(), path: format!("rules/{name}.toml"), text: text.into() }
+}
+
+#[test]
+fn a_user_template_is_copied_and_hides_the_built_in_of_its_name() {
+    let text = "[[layer]]\nname = \"mine\"\npaths = [\"x/**\"]\n";
+    let user = [mine("hexagonal", text), mine("team", text)];
+    let repo = Repository { files: &[], read: &|_| None };
+    let p = propose(Some("hexagonal"), &repo, &user, &[]).unwrap();
+    assert!(p.text.ends_with(text) && !p.text.contains("domain"), "{}", p.text);
+    let listed: Vec<_> = list(&user).into_iter().map(|l| (l.name, l.source)).collect();
+    let want = [
+        ("hexagonal", "rules/hexagonal.toml"),
+        ("team", "rules/team.toml"),
+        ("rust-workspace", "built in"),
+        ("ts-monorepo", "built in"),
+    ];
+    assert_eq!(listed, want.map(|(n, s)| (n.to_string(), s.to_string())));
+}
+
+#[test]
+fn a_user_template_that_does_not_parse_is_refused() {
+    let repo = Repository { files: &[], read: &|_| None };
+    let bad = [mine("bad", "[[layer]\n")];
+    assert!(matches!(propose(Some("bad"), &repo, &bad, &[]), Err(InitError::Template { .. })));
 }

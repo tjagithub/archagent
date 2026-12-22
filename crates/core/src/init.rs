@@ -5,13 +5,15 @@ mod repository;
 mod templates;
 
 pub use detect::{Kind, Package};
-pub use repository::Repository;
+pub use repository::{Repository, UserTemplate};
 pub use templates::{BUILT_IN, Builtin};
 
 #[derive(Debug, thiserror::Error)]
 pub enum InitError {
     #[error("no template named {0}; archagent init --list names them")]
     Unknown(String),
+    #[error("template {name} does not parse as rules: {cause}")]
+    Template { name: String, cause: String },
     #[error("no Cargo, pnpm or npm workspace found; name a template with --from ({})", names())]
     NoWorkspace,
     #[error("the workspace has no packages (excluded: {0})")]
@@ -48,9 +50,44 @@ fn sections(packages: &[Package]) -> String {
     out
 }
 
+fn header(name: &str) -> String {
+    format!("# Written by archagent init from the {name} template. Review it, then commit it.\n")
+}
+
+/// Where a template comes from, for `init --list`.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Listed {
+    pub name: String,
+    pub source: String,
+    pub about: String,
+}
+
+/// Every template: the user's first, and the built-in ones they do not hide.
+pub fn list(user: &[UserTemplate]) -> Vec<Listed> {
+    let mine = user.iter().map(|t| Listed { name: t.name.clone(), source: t.path.clone(), about: String::new() });
+    let hidden = |b: &&Builtin| !user.iter().any(|t| t.name == b.name);
+    let own = BUILT_IN.iter().filter(hidden).map(|b| Listed {
+        name: b.name.into(),
+        source: "built in".into(),
+        about: b.about.into(),
+    });
+    mine.chain(own).collect()
+}
+
 /// The file `init` would write. `name` picks a built-in template; none picks the one that fits the workspace.
 /// Packages named in `exclude` get no section and are no one's dependency.
-pub fn propose(name: Option<&str>, repo: &Repository, exclude: &[String]) -> Result<Proposal, InitError> {
+pub fn propose(
+    name: Option<&str>,
+    repo: &Repository,
+    user: &[UserTemplate],
+    exclude: &[String],
+) -> Result<Proposal, InitError> {
+    if let Some(t) = name.and_then(|n| user.iter().find(|t| t.name == n)) {
+        let cause = |e: crate::config::ConfigError| InitError::Template { name: t.name.clone(), cause: e.to_string() };
+        crate::Config::parse(&t.text, &t.path).map_err(cause)?;
+        let text = format!("{}{}", header(&t.name), t.text);
+        return Ok(Proposal { template: t.name.clone(), packages: vec![], text });
+    }
     let builtin = match name {
         Some(n) => BUILT_IN.iter().find(|b| b.name == n).ok_or_else(|| InitError::Unknown(n.into()))?,
         None => BUILT_IN
@@ -65,12 +102,7 @@ pub fn propose(name: Option<&str>, repo: &Repository, exclude: &[String]) -> Res
             return Err(InitError::NoPackages(exclude.len()));
         }
     }
-    let text = format!(
-        "# Written by archagent init from the {} template. Review it, then commit it: rules count from the base commit on.\n{}{}",
-        builtin.name,
-        builtin.text,
-        sections(&packages)
-    );
+    let text = format!("{}{}{}", header(builtin.name), builtin.text, sections(&packages));
     Ok(Proposal { template: builtin.name.into(), packages, text })
 }
 
