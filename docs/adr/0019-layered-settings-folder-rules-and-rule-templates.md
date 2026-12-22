@@ -1,6 +1,6 @@
 # 19. Layered settings, folder rules and rule templates that `init` copies
 
-- Status: accepted (built but for `config show <path>`)
+- Status: accepted (built)
 - Date: 2026-12-12
 
 > In the context of one user who runs archagent in many repositories, and repositories that hold subprojects and folders with rules of their own, facing settings repeated in every `archagent.toml`, one rule set for code, docs and a subproject in another language, repositories without rules where the hook stays silent, and rules that are slow to write by hand, we decided for layered settings where the nearest layer wins (default, user file, repository, folder, environment), folder files that alone judge their subtree, rule templates that `archagent init` copies, and a one-line suggestion in a repository without rules, and neglected a user file that can only tighten, `extends` to home paths, rules applied silently and a full-screen setup UI, to achieve one merge rule for every setting and rules that sit next to the code they judge, accepting that a folder can loosen the repository's rules once the change that does so is reviewed.
@@ -36,7 +36,8 @@ Each setting is read from these layers; a later one replaces an earlier one:
 - Machine settings (`[update] source`, `branch`, `repo`) are read from the user file and the environment only. In
   a repository or folder file they are an error.
 - The user file holds behaviour only; a rule section there (`[[layer]]`, `[modules]`) is an error.
-- `archagent config show [<path>]` prints each effective value for a path and the file it came from.
+- `archagent config show` prints each effective value and the layer it came from. It takes no path: `view show <path>`
+  lists the rules for one (changed 2026-12-22).
 
 ### Folder files
 

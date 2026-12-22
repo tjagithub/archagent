@@ -127,3 +127,4 @@ below. Reference that stays true goes to its own file instead:
 - a folder's rules stand alone (`fix/folder-rules-alone`)
 - findings for imports across a folder's edge (`feat/crossing-advice`)
 - the `coupling` rule (`feat/coupling`)
+- `config show <path>` dropped (`docs/drop-config-show-path`)

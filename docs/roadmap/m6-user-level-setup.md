@@ -1,9 +1,9 @@
 # Milestone 6: layered settings, folder rules and `init`
 
-Status: in progress, ADR 19. Steps 1 to 7 are built, but for `[sessions] auto_name` and `config show <path>` with folder layers.
+Status: in progress, ADR 19. Steps 1 to 7 are built, but for `[sessions] auto_name`.
 
 1. Layers, nearest wins: default, user file `~/.config/archagent/config.toml`, repository, folders, environment.
-   Machine settings from the user file and env only. `archagent config show [<path>]` names each value's file.
+   Machine settings from the user file and env only. `archagent config show` names each value's layer.
    `[sessions] auto_name` (milestone 5, step 2) lands here.
 2. Built: folder `archagent.toml` files: globs relative to the folder, rules scoped to its subtree, imports across its
    edge judged by the outer file. The hook's rules prompt and the rules version cover every `archagent.toml`.
