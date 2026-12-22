@@ -35,14 +35,18 @@ pub use unresolved::missing_target;
 pub const GATED: [&str; 3] = ["layers", "markdown:dialect", "package-paths"];
 
 /// The modules that are not signatures, and what each reports.
-const BUILT_IN: [(&str, &str); 11] = [
-    ("markdown:adr", "a decision record without context, decision or consequences, or with two numbers"),
+const BUILT_IN: [(&str, &str); 15] = [
+    ("markdown:adr", "a decision record without context, decision, consequences or status, or with a number twice"),
+    ("markdown:agent-file", "a CLAUDE.md or AGENTS.md with frontmatter, which is read as text, or too long"),
+    ("markdown:llms", "an llms.txt that does not start with an H1 or whose list items are not links"),
     ("complexity", "a function that is too complex to read easily"),
     ("cycles", "files that import each other in a loop"),
     ("layers", "an import that the layer list does not allow"),
     ("markdown:changelog", "a CHANGELOG.md heading that Keep a Changelog does not allow"),
     ("markdown:dialect", "Markdown syntax that the file's renderer does not show"),
     ("markdown:links", "a link, anchor or `@path` import that leads nowhere"),
+    ("markdown:site", "a Jekyll post that is not built, or a date that is not one"),
+    ("markdown:template", "a CODE_OF_CONDUCT.md or LICENSE that still holds a template blank"),
     ("markdown:skill", "a SKILL.md whose frontmatter lacks a sound name or description"),
     ("markdown:structure", "frontmatter that does not parse, not one H1, or a skipped heading level"),
     ("package-paths", "a relative import into another workspace package"),
@@ -112,6 +116,10 @@ pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, Conf
     eval.findings.extend(kinds::check_skill(analysis, policy));
     eval.findings.extend(kinds::check_changelog(analysis, policy));
     eval.findings.extend(kinds::check_adr(analysis, policy));
+    eval.findings.extend(kinds::check_agent_file(analysis, policy));
+    eval.findings.extend(kinds::check_llms(analysis, policy));
+    eval.findings.extend(kinds::check_site(analysis, policy));
+    eval.findings.extend(kinds::check_template(analysis, policy));
     let (findings, notices) = signatures::check(analysis, &graph, policy);
     eval.findings.extend(findings);
     eval.notices.extend(notices);

@@ -5,7 +5,7 @@ mod link;
 
 use std::ops::Range;
 
-use archagent_core::doc::{Doc, Fence, Heading, Span, Syntax};
+use archagent_core::doc::{Doc, Fence, Heading, Item, Quote, Span, Syntax};
 use comrak::nodes::{AstNode, NodeCodeBlock, NodeValue, Sourcepos};
 use comrak::{Anchorizer, Arena, Options, parse_document};
 
@@ -38,6 +38,14 @@ pub(crate) fn walk(body: &str, doc: &mut Doc, prose: &mut Masked) {
                 doc.headings.push(Heading { level: h.level, text, anchor, line: at.line });
                 None
             }
+            NodeValue::Item(_) | NodeValue::TaskItem(_) => {
+                doc.items.push(item(node, at.line));
+                matches!(data.value, NodeValue::TaskItem(_)).then_some("gfm.tasklist")
+            }
+            NodeValue::BlockQuote => {
+                doc.quotes.push(Quote { line: at.line, text: text_of(node) });
+                None
+            }
             NodeValue::CodeBlock(block) => {
                 prose.blank(prose.range(at));
                 code_block(block, at, doc)
@@ -53,7 +61,6 @@ pub(crate) fn walk(body: &str, doc: &mut Doc, prose: &mut Masked) {
             NodeValue::HtmlBlock(h) => html::read(&h.literal, at.line, doc, &mut anchors),
             NodeValue::HtmlInline(h) => html::read(h, at.line, doc, &mut anchors),
             NodeValue::Table(_) => Some("gfm.table"),
-            NodeValue::TaskItem(_) => Some("gfm.tasklist"),
             NodeValue::Strikethrough(_) => Some("gfm.strikethrough"),
             NodeValue::FootnoteReference(_) => Some("footnote"),
             NodeValue::DescriptionList => Some("definition-list"),
@@ -66,6 +73,14 @@ pub(crate) fn walk(body: &str, doc: &mut Doc, prose: &mut Masked) {
             doc.syntax.push(Syntax { feature, span: at });
         }
     }
+}
+
+fn item<'a>(node: &'a AstNode<'a>, line: u32) -> Item {
+    let first = node.first_child();
+    let text = first.map(text_of).unwrap_or_default();
+    let link_first =
+        first.and_then(|p| p.first_child()).is_some_and(|c| matches!(c.data.borrow().value, NodeValue::Link(_)));
+    Item { line, text, link_first }
 }
 
 /// Records the fence; the feature, when its language is one that only some renderers run.

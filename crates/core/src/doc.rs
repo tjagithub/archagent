@@ -68,8 +68,36 @@ pub struct Syntax {
     pub span: Span,
 }
 
+/// A list item, with the text of its first paragraph.
+#[derive(Debug, Clone, Serialize)]
+pub struct Item {
+    pub line: u32,
+    pub text: String,
+    /// The first thing in the item is a link.
+    pub link_first: bool,
+}
+
+/// A block quote, with its text.
+#[derive(Debug, Clone, Serialize)]
+pub struct Quote {
+    pub line: u32,
+    pub text: String,
+}
+
+/// Text that a template leaves to fill in, such as `[INSERT CONTACT METHOD]` or `[yyyy]`.
+#[derive(Debug, Clone, Serialize)]
+pub struct Placeholder {
+    pub line: u32,
+    pub text: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Doc {
+    /// Lines of the text, frontmatter included.
+    pub lines: u32,
+    pub items: Vec<Item>,
+    pub quotes: Vec<Quote>,
+    pub placeholders: Vec<Placeholder>,
     pub frontmatter: Option<Frontmatter>,
     pub headings: Vec<Heading>,
     pub links: Vec<Link>,

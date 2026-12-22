@@ -3,7 +3,7 @@
 use std::ops::Range;
 use std::sync::LazyLock;
 
-use archagent_core::doc::{Link, Syntax};
+use archagent_core::doc::{Doc, Link, Placeholder};
 use regex::Regex;
 
 use crate::position::Masked;
@@ -23,6 +23,11 @@ static FEATURES: LazyLock<Vec<(&str, Regex)>> = LazyLock::new(|| {
     .into_iter()
     .filter_map(|(feature, pattern)| Some((feature, Regex::new(pattern).ok()?)))
     .collect()
+});
+
+static PLACEHOLDER: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    let pattern = r"(?i)\[INSERT [^\]\n]*\]|\[(?:yyyy|year|fullname|full name|name of copyright owner|name of author)\]|<(?:year|copyright holders?|name of author)>";
+    Regex::new(pattern).ok()
 });
 
 static CALLOUT: LazyLock<Option<Regex>> =
@@ -45,8 +50,10 @@ fn links_somewhere(prose: &Masked, range: &Range<usize>, links: &[Link]) -> bool
     defines || links.iter().any(inside)
 }
 
-pub(crate) fn scan(prose: &Masked, links: &[Link], out: &mut Vec<Syntax>, ids: &mut Vec<String>) {
-    let mut add = |feature, range| out.push(Syntax { feature, span: prose.span(range) });
+pub(crate) fn scan(prose: &Masked, doc: &mut Doc) {
+    let Doc { links, syntax: out, ids, placeholders, .. } = doc;
+    let links: &[Link] = links;
+    let mut add = |feature, range| out.push(archagent_core::doc::Syntax { feature, span: prose.span(range) });
     for (feature, pattern) in FEATURES.iter() {
         for found in pattern.find_iter(&prose.text) {
             if *feature == "pandoc.citation" && links_somewhere(prose, &found.range(), links) {
@@ -57,6 +64,10 @@ pub(crate) fn scan(prose: &Masked, links: &[Link], out: &mut Vec<Syntax>, ids: &
     }
     let block_ids = FEATURES.iter().filter(|(feature, _)| *feature == "obsidian.block-id");
     ids.extend(block_ids.flat_map(|(_, p)| p.find_iter(&prose.text)).map(|m| m.as_str().trim().to_string()));
+    for found in PLACEHOLDER.iter().flat_map(|p| p.find_iter(&prose.text)) {
+        let line = prose.span(found.range()).line;
+        placeholders.push(Placeholder { line, text: found.as_str().into() });
+    }
     for found in CALLOUT.iter().flat_map(|c| c.captures_iter(&prose.text)) {
         let (Some(all), Some(kind), Some(fold), Some(title)) = (found.get(0), found.get(1), found.get(2), found.get(3))
         else {

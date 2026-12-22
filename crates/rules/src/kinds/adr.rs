@@ -7,7 +7,7 @@ use super::problem::Problem;
 pub(super) const MODULE: &str = "markdown:adr";
 
 /// The number that starts the file name, when the name is `NNNN-title.md` (four digits or more).
-fn number(path: &str) -> Option<u64> {
+pub(super) fn number(path: &str) -> Option<u64> {
     let (_, name) = path.rsplit_once('/').unwrap_or(("", path));
     let digits: String = name.chars().take_while(char::is_ascii_digit).collect();
     (digits.len() >= 4 && name[digits.len()..].starts_with('-') && name.ends_with(".md"))
@@ -35,6 +35,18 @@ pub(super) fn problems(path: &str, doc: &Doc) -> Vec<Problem> {
             let message = format!("the decision record has no `{word}` section");
             out.push((format!("section:{}", word.to_ascii_lowercase()), 1, None, message, fix));
         }
+    }
+    let front = doc.frontmatter.as_ref().and_then(|f| f.values.as_ref().ok()).is_some_and(|v| v.contains_key("status"));
+    let listed = doc.items.iter().any(|i| i.text.trim_start().to_ascii_lowercase().starts_with("status:"));
+    if !(front || listed || has(doc, "Status")) {
+        let message = "the decision record states no status".to_string();
+        out.push((
+            "status".into(),
+            1,
+            None,
+            message,
+            "Add `- Status: accepted`, or `proposed`, `rejected`, `deprecated`.",
+        ));
     }
     // adr-tools writes `# 3. Title`; the number is that of the file name.
     let title = doc.headings.iter().find(|h| h.level == 1);
