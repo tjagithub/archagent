@@ -40,7 +40,7 @@ pub(crate) fn conflict(holders: &[Holder], path: &str, on: OnConflict) -> (&'sta
             "deny",
             format!(
                 "archagent refused this edit: {path} is in another session's claim. Nothing was written.\n{text}\
-             Agree with that session first: ListAgents finds it by its title, SendMessage asks it. \
+             Agree with that session first: ListAgents finds it by its name, SendMessage asks it. \
              It can release its claim (`archagent claim release <id>`), or the task can go on in other files.\n"
             ),
         ),

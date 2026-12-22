@@ -69,10 +69,14 @@ fn with_deny_the_edit_is_refused_and_names_the_way_to_agree() {
     git(d, &["commit", "-q", "-am", "deny"]);
 
     assert!(hook_as(d, "a", "PreToolUse", write_call(d, "src/export/track.ts", MINE)).is_null());
+    put(d, ".git/claude/sessions/1.json", r#"{"sessionId":"a","name":"Billing work"}"#);
     let refused = hook_as(d, "b", "PreToolUse", write_call(d, "src/export/track.ts", THEIRS));
     let (verdict, reason) = decision(&refused);
     assert_eq!(verdict, "deny");
-    assert!(reason.contains(&format!("session 1 claims {TRACK}")) && reason.contains("SendMessage"), "{reason}");
+    assert!(
+        reason.contains(&format!("session 1 (\"Billing work\") claims {TRACK}")) && reason.contains("SendMessage"),
+        "{reason}"
+    );
     put(d, "src/export/track.ts", THEIRS);
     let still = hook_as(d, "b", "PreToolUse", write_call(d, "src/export/track.ts", MINE));
     assert_eq!(decision(&still).0, "deny", "a refusal shares nothing");

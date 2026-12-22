@@ -68,7 +68,8 @@ impl<'a> Others<'a> {
         for other in &self.list {
             let Some(hunks) = other.trial.clash(path, text).map_err(git)? else { continue };
             if let Some(s) = self.author(other, path)? {
-                let (session, title, worktree) = (s.id.clone(), s.title.clone(), other.repo.root.clone());
+                let (session, worktree) = (s.id.clone(), other.repo.root.clone());
+                let title = crate::peer::name(self.state, &s.id);
                 out.push(Clash { path: path.into(), session, title, worktree, hunks });
             }
         }

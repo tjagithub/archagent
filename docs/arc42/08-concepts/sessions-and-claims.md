@@ -53,6 +53,10 @@
 
 - A session keeps its Claude Code title (`session_title` on `SessionStart` and `UserPromptSubmit`) and the
   worktrees it edits in.
+- A message to an agent names the other session as `SendMessage` takes it, read when the message is made: the
+  `name` in `~/.claude/sessions/<pid>.json` (or `$CLAUDE_CONFIG_DIR`), else the last title in the last 64 KiB of
+  its transcript, else the reported title. A subagent is reached through its top session. These files are no
+  documented interface. archagent renames no session.
 - An edit (`PreToolUse` on `Edit` and `Write`) claims the symbols it changes or creates, `symbol:<path>#<name>`, with
   the reason `first edit: <path>`. Symbols that a claim of the session, or one shared with it, covers are left out.
   - The innermost symbol counts: `Plan.stop`, not `Plan`. A method added to a class claims the method only.
@@ -67,7 +71,7 @@
 - An edit that another session's live claim covers gets `[claims] on_conflict`:
   - `ask` (the default): a permission prompt that names the claim, its session (ID and title), its reason, its age
     and its worktree. A run without a user refuses it.
-  - `deny`: refused with the same facts and the way to agree: `ListAgents` finds the other session by its title,
+  - `deny`: refused with the same facts and the way to agree: `ListAgents` finds the other session by its name,
     `SendMessage` asks it, and the holder can release its claim.
 - An allowed edit shows when the file holds the asked text at the session's next hook event. The claim is then
   shared with the session (`shared` in `claim list`), so the prompt does not come back, and the session claims

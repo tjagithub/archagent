@@ -11,7 +11,7 @@ const PLACES: usize = 3;
 const LINES: usize = 12;
 
 const WAYS: &str = "Ways on: make this change in other lines; or put the same lines here as the other session has; or \
-                    agree with it who changes them (ListAgents finds it by its title, SendMessage asks it).\n";
+                    agree with it who changes them (ListAgents finds it by its name, SendMessage asks it).\n";
 
 /// One clash in one line.
 pub(crate) fn line(c: &Clash) -> String {

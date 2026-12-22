@@ -22,7 +22,7 @@
 ### Who holds a scope
 
 - A session stores its Claude session ID, its title (refreshed on each prompt, for `/rename`), its process and its
-  worktrees. Naming an unnamed session through `sessionTitle` is opt-in: it changes the user's session list.
+  worktrees. A message names it by Claude Code's own name for it; archagent names no session (changed 2026-12-22).
 - The first edit of a session in a context claims that context (the innermost one) for the session.
   `claim acquire` stays for a wider scope, before a large change. Changed on 2026-12-18: an edit claims only the
   symbols it changes (decision log).

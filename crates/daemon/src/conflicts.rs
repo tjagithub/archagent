@@ -95,7 +95,7 @@ pub(crate) fn edit(state: &State, session: &str, root: &Path, path: &str, text: 
     let others = others(state, Some(session))?;
     let mut holders = Vec::new();
     for c in others.iter().filter(|c| covers(c)) {
-        let title = state.store.session(&c.session).ok().and_then(|s| s.title);
+        let title = crate::peer::name(state, &c.session);
         let (claim, scope, worktree) = (c.id.clone(), c.scope.clone(), c.worktree.clone());
         holders.push(Holder {
             claim,
@@ -185,7 +185,8 @@ pub(crate) fn joined(state: &State, session: &str) -> Result<Vec<Joined>, RpcErr
     for claim in state.store.claims(false).map_err(store_error)?.into_iter().filter(|c| mine.contains(&c.session)) {
         for s in claim.shared.iter().filter(|s| !s.told) {
             state.store.told(&claim.id, &s.session).map_err(store_error)?;
-            let (scope, title) = (claim.scope.clone(), s.title.clone());
+            let scope = claim.scope.clone();
+            let title = crate::peer::name(state, &s.session).or_else(|| s.title.clone());
             out.push(Joined { claim: claim.id.clone(), scope, session: s.session.clone(), title });
         }
     }
