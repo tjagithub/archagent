@@ -18,6 +18,7 @@ pub mod lines;
 pub mod markdown;
 pub mod moves;
 pub mod runtime;
+pub mod scope;
 pub mod settings;
 pub mod symbols;
 #[cfg(test)]

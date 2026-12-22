@@ -16,7 +16,8 @@ fn matching(globs: &[String], scope: &str, paths: &[&str]) -> Result<BTreeSet<St
 
 /// A `[[context]]` name, else a package or crate directory; its final `/` is optional.
 fn context(name: &str, config: &Config, paths: &[&str]) -> Result<BTreeSet<String>, String> {
-    let contexts = Contexts::new(paths.iter().copied(), &config.contexts).map_err(|e| e.to_string())?;
+    let contexts =
+        Contexts::new(paths.iter().copied(), &config.contexts, &config.folders).map_err(|e| e.to_string())?;
     let files = |name: &str| contexts.files(name).map(str::to_string).collect::<BTreeSet<_>>();
     if config.contexts.iter().any(|c| c.name == name) {
         return Ok(files(name));

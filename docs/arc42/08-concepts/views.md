@@ -26,7 +26,7 @@ repo (global, from committed config)
 ```
 
 - **Static views** come from `[[view]]` blocks in committed config. They set levels by path. A folder's
-  `archagent.toml` is a static view rooted at that folder; it can also hold layers and contexts for its subtree.
+  `archagent.toml` replaces the outer files' rules for its subtree; what it leaves out takes the default.
 - **Runtime views** open with a session or task (`view open`) and close when it ends.
 - Settings merge from the root to the innermost view. The innermost view wins.
 - A runtime view can raise a level. Only a static view in committed config can lower one.

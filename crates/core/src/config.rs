@@ -51,6 +51,9 @@ pub struct Config {
     pub claims: ClaimsConfig,
     #[serde(default, rename = "markdown")]
     pub markdown: Vec<MarkdownConfig>,
+    /// The folders that have an `archagent.toml` of their own.
+    #[serde(skip)]
+    pub folders: Vec<String>,
     /// The user file and the environment, which the repository's own settings override or fill.
     #[serde(skip)]
     pub user: Behaviour,
@@ -71,6 +74,9 @@ pub struct MarkdownConfig {
     /// Feature IDs that may not; this beats `allow`.
     #[serde(default)]
     pub deny: Vec<String>,
+    /// The folder whose `archagent.toml` declares the block; empty for the root file.
+    #[serde(skip)]
+    pub scope: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -124,6 +130,9 @@ impl ModuleSetting {
 pub struct ViewConfig {
     pub name: String,
     pub paths: Vec<String>,
+    /// The folder whose `archagent.toml` declares the view; empty for the root file.
+    #[serde(skip)]
+    pub scope: String,
     #[serde(flatten)]
     pub modules: BTreeMap<String, ModuleSetting>,
 }
@@ -150,6 +159,9 @@ pub struct LayerConfig {
 pub struct ContextConfig {
     pub name: String,
     pub paths: Vec<String>,
+    /// The folder whose `archagent.toml` declares the context; empty for the root file.
+    #[serde(skip)]
+    pub scope: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]

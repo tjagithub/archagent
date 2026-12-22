@@ -137,7 +137,7 @@ fn value_and_context_cannot_compare_an_unknown_side() {
     assert_eq!(describe("value", &one, &none), None);
     assert_eq!(score("value", ("a.ts", &one), ("b.ts", &none), &Graph::default()), None);
     let mut g = Graph::default();
-    g.contexts = Contexts::new(["a.ts", "c.ts"], &[]).unwrap();
+    g.contexts = Contexts::new(["a.ts", "c.ts"], &[], &[]).unwrap();
     assert_eq!(score("context", ("a.ts", &one), ("c.ts", &one), &g), Some(1.0));
     assert_eq!(score("context", ("a.ts", &one), ("b.ts", &one), &g), None);
     assert_eq!(score("context", ("b.ts", &one), ("a.ts", &one), &g), None);

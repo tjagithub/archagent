@@ -1,4 +1,5 @@
 use super::*;
+use crate::level::Level;
 
 fn merged(root: &str, folders: &[(&str, &str)]) -> Result<Config, ConfigError> {
     let folders: Vec<_> = folders.iter().map(|(d, t)| (d.to_string(), t.to_string())).collect();
@@ -27,6 +28,24 @@ fn a_folder_file_covers_its_subtree_only() {
     );
     assert_eq!(c.contexts[0].name, "services/billing:money");
     assert_eq!(c.markdown[0].paths, ["services/billing/docs/**"]);
+}
+
+#[test]
+fn nothing_of_an_outer_file_reaches_into_a_folder_with_its_own() {
+    let c = merged(
+        "[modules]\n\"markdown:links\" = \"off\"\n[[view]]\nname = \"all\"\npaths = [\"**\"]\ncomplexity = \"off\"\n\
+         [[markdown]]\npaths = [\"**\"]\ndialect = \"obsidian\"\n",
+        &[("foo/bar", "")],
+    )
+    .unwrap();
+    let policy = crate::view::Policy::new(c).unwrap();
+    let level = |module: &str, path: &str| policy.effective(module, path).level;
+    for module in ["markdown:links", "complexity"] {
+        assert_eq!(level(module, "foo/bar/example.md"), Level::default_for(module), "{module}");
+        assert_eq!(level(module, "foo/example.md"), Level::Off, "{module}");
+    }
+    let dialects = |path: &str| policy.dialects.rendering(path, &Default::default()).dialects;
+    assert_ne!(dialects("foo/bar/example.md"), dialects("foo/example.md"));
 }
 
 #[test]

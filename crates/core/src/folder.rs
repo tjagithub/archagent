@@ -1,4 +1,4 @@
-//! `archagent.toml` files of folders: rules for one subtree, written beside the code (ADR 19).
+//! `archagent.toml` files of folders: rules for one subtree, which replace the outer files' there (ADR 19).
 
 use std::collections::BTreeMap;
 
@@ -31,12 +31,14 @@ pub fn merge(mut config: Config, folders: &[(String, String)]) -> Result<Config,
         let path = format!("{dir}/{}", crate::config::FILE_NAME);
         let file: FolderFile =
             toml::from_str(text).map_err(|cause| ConfigError::Parse { path: path.clone(), cause })?;
+        config.folders.push(dir.clone());
         if !file.modules.is_empty() {
-            let name = format!("{dir}/");
-            config.views.push(ViewConfig { name, paths: vec![format!("{dir}/**")], modules: file.modules });
+            let (name, paths, scope) = (format!("{dir}/"), vec![format!("{dir}/**")], dir.clone());
+            config.views.push(ViewConfig { name, paths, scope, modules: file.modules });
         }
         for mut v in file.views {
             (v.name, v.paths) = (format!("{dir}/{}", v.name), under(dir, &v.paths));
+            v.scope = dir.clone();
             config.views.push(v);
         }
         for mut l in file.layers {
@@ -45,10 +47,11 @@ pub fn merge(mut config: Config, folders: &[(String, String)]) -> Result<Config,
         }
         for mut c in file.contexts {
             (c.name, c.paths) = (format!("{dir}:{}", c.name), under(dir, &c.paths));
+            c.scope = dir.clone();
             config.contexts.push(c);
         }
         for mut m in file.markdown {
-            m.paths = under(dir, &m.paths);
+            (m.paths, m.scope) = (under(dir, &m.paths), dir.clone());
             config.markdown.push(m);
         }
     }

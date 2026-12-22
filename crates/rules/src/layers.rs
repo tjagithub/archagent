@@ -1,4 +1,5 @@
 use archagent_core::config::{ConfigError, LayerConfig};
+use archagent_core::scope::{self, contains};
 use archagent_core::view::{compile_glob, specificity};
 use archagent_core::{Finding, Level, Policy};
 use globset::GlobMatcher;
@@ -31,17 +32,15 @@ struct Scope<'c> {
     layers: Vec<Layer<'c>>,
 }
 
-fn contains(dir: &str, path: &str) -> bool {
-    dir.is_empty() || path.strip_prefix(dir).is_some_and(|rest| rest.starts_with('/'))
-}
-
-/// The deepest scope that holds `path`, and `other` too when it is given. An import across a folder's edge is
-/// judged by the scope outside it, where the whole folder is part of one layer.
-fn scope_of<'a, 'c>(scopes: &'a [Scope<'c>], path: &str, other: Option<&str>) -> Option<&'a Scope<'c>> {
-    scopes
-        .iter()
-        .filter(|s| contains(s.dir, path) && other.is_none_or(|o| contains(s.dir, o)))
-        .max_by_key(|s| s.dir.len())
+/// The layers that judge an import of `path`: those of its own rule file, unless the import leaves that folder.
+/// Then the deepest layers that hold both ends judge it, where the whole folder is part of one layer.
+fn scope_of<'a, 'c>(scopes: &'a [Scope<'c>], owner: &str, path: &str, other: Option<&str>) -> Option<&'a Scope<'c>> {
+    match other {
+        Some(o) if !contains(owner, o) => {
+            scopes.iter().filter(|s| contains(s.dir, path) && contains(s.dir, o)).max_by_key(|s| s.dir.len())
+        }
+        _ => scopes.iter().find(|s| s.dir == owner),
+    }
 }
 
 /// The layer whose matching glob has the longest literal prefix.
@@ -110,16 +109,17 @@ pub fn check(graph: &Graph, policy: &Policy) -> Result<Vec<Finding>, ConfigError
     }
     let mut out = Vec::new();
     for (path, edges) in &graph.imports {
-        let own = scope_of(&scopes, path, None);
+        let owner = scope::owner(&policy.config.folders, path);
         let eff = policy.effective(MODULE, path);
         if eff.level == Level::Off {
             continue;
         }
         for (target, line) in edges {
-            let judge = match target {
-                Target::File(t) => scope_of(&scopes, path, Some(t)),
-                _ => own,
+            let file = match target {
+                Target::File(t) => Some(t.as_str()),
+                _ => None,
             };
+            let judge = scope_of(&scopes, owner, path, file);
             let Some(scope) = judge else { continue };
             let Some(from) = layer_of(&scope.layers, path) else { continue };
             let Some((key_target, message, fix)) = violation(&scope.layers, from, path, target) else { continue };

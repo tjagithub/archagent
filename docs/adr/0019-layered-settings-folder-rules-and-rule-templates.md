@@ -3,7 +3,7 @@
 - Status: accepted (built but for `config show <path>`)
 - Date: 2026-12-12
 
-> In the context of one user who runs archagent in many repositories, and repositories that hold subprojects and folders with rules of their own, facing settings repeated in every `archagent.toml`, one rule set for code, docs and a subproject in another language, repositories without rules where the hook stays silent, and rules that are slow to write by hand, we decided for layered settings where the nearest layer wins (default, user file, repository, folder, environment), folder files whose rules cover only their subtree, rule templates that `archagent init` copies, and a one-line suggestion in a repository without rules, and neglected a user file that can only tighten, `extends` to home paths, rules applied silently and a full-screen setup UI, to achieve one merge rule for every setting and rules that sit next to the code they judge, accepting that a folder can loosen the repository's rules once the change that does so is reviewed.
+> In the context of one user who runs archagent in many repositories, and repositories that hold subprojects and folders with rules of their own, facing settings repeated in every `archagent.toml`, one rule set for code, docs and a subproject in another language, repositories without rules where the hook stays silent, and rules that are slow to write by hand, we decided for layered settings where the nearest layer wins (default, user file, repository, folder, environment), folder files that alone judge their subtree, rule templates that `archagent init` copies, and a one-line suggestion in a repository without rules, and neglected a user file that can only tighten, `extends` to home paths, rules applied silently and a full-screen setup UI, to achieve one merge rule for every setting and rules that sit next to the code they judge, accepting that a folder can loosen the repository's rules once the change that does so is reviewed.
 
 ## Context
 
@@ -28,10 +28,10 @@ Each setting is read from these layers; a later one replaces an earlier one:
 1. the default;
 2. the user file, `$XDG_CONFIG_HOME/archagent/config.toml` (default `~/.config/archagent/config.toml`);
 3. the repository's `archagent.toml`;
-4. each `archagent.toml` in a folder between the root and the file, outermost first;
+4. for rules, only the nearest `archagent.toml` above the file (a folder's replaces the repository's, below);
 5. the environment (`ARCHAGENT_*`), for one run.
 
-- One rule for every setting: the user sets habits, a repository or folder that cares overrides them.
+- One rule for every setting: the user sets habits, a repository that cares overrides them.
   A user who wants `deny` gets it wherever a repository does not set `on_conflict`.
 - Machine settings (`[update] source`, `branch`, `repo`) are read from the user file and the environment only. In
   a repository or folder file they are an error.
@@ -42,9 +42,10 @@ Each setting is read from these layers; a later one replaces an earlier one:
 
 - A folder's `archagent.toml` uses the same format. Its globs are relative to its folder, and everything it
   declares covers only its subtree: a `[[layer]]` in `services/billing/` cannot name a file outside it.
-- Levels and settings in a folder file replace the outer ones for its subtree. It is the outer file's `[[view]]`
-  written beside the code.
-- Layers and contexts in a folder file replace the outer ones inside the subtree. An import across the folder's edge
+- A folder file stands alone: no level, view, layer, context or `[[markdown]]` block of an outer file reaches a
+  file it covers. What it leaves out takes the default, not the outer value; an empty file means all defaults.
+  Behaviour (`[claims]`, `[delivery]`, `[check]`), `[repo]` and signatures stay the repository's.
+- An import across the folder's edge
   is judged by the outer file, where the whole folder belongs to one outer layer. A subproject has its own
   architecture inside and is one part of the repository outside.
 - A file no language adapter reads stays unchecked; a folder can hold rules for a language before its adapter exists.

@@ -4,6 +4,7 @@ use crate::config::{Config, ConfigError, ModuleSetting, ViewConfig};
 pub use crate::glob::compile_glob;
 use crate::level::Level;
 use crate::markdown::Dialects;
+use crate::scope;
 
 /// The module settings that apply to one path, after merging views.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,7 +50,7 @@ impl Policy {
                 .collect::<Result<_, ConfigError>>()?;
             views.push(CompiledView { config: view.clone(), matchers });
         }
-        let dialects = Dialects::new(&config.markdown)?;
+        let dialects = Dialects::new(&config.markdown)?.within(&config.folders);
         Ok(Self { config, views, dialects })
     }
 
@@ -57,11 +58,15 @@ impl Policy {
     pub fn effective(&self, module: &str, path: &str) -> Effective {
         let keys = setting_keys(module);
         let mut out = Effective { level: Level::default_for(module), params: toml::Table::new(), views: Vec::new() };
-        apply(&mut out, &keys, |k| self.config.modules.get(k));
+        let owner = scope::owner(&self.config.folders, path);
+        if owner.is_empty() {
+            apply(&mut out, &keys, |k| self.config.modules.get(k));
+        }
 
         let mut matching: Vec<(usize, &CompiledView)> = self
             .views
             .iter()
+            .filter(|v| v.config.scope == owner)
             .filter_map(|v| {
                 let best = v.matchers.iter().filter(|(m, _)| m.is_match(path)).map(|(_, s)| *s).max();
                 best.map(|s| (s, v))

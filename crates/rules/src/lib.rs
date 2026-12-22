@@ -103,7 +103,8 @@ pub struct ModuleInfo {
 #[hotpath::measure]
 pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, ConfigError> {
     let mut graph = Graph::build(analysis);
-    graph.contexts = Contexts::new(analysis.files.keys().map(String::as_str), &policy.config.contexts)?;
+    graph.contexts =
+        Contexts::new(analysis.files.keys().map(String::as_str), &policy.config.contexts, &policy.config.folders)?;
     let mut eval = Evaluation::default();
     eval.findings.extend(complexity::check(analysis, policy));
     eval.findings.extend(layers::check(&graph, policy)?);

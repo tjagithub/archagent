@@ -23,7 +23,10 @@ fn config() -> impl Strategy<Value = Config> {
     let views = prop::collection::vec(("[a-z]{1,6}", prop::collection::vec("[a-z]{1,6}/\\*\\*", 1..3)), 0..3);
     (prop::collection::vec(layer(), 0..4), views).prop_map(|(layers, views)| Config {
         layers,
-        views: views.into_iter().map(|(name, paths)| ViewConfig { name, paths, modules: Default::default() }).collect(),
+        views: views
+            .into_iter()
+            .map(|(name, paths)| ViewConfig { name, paths, scope: String::new(), modules: Default::default() })
+            .collect(),
         ..Config::default()
     })
 }
