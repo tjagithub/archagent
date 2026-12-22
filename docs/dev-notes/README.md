@@ -126,3 +126,4 @@ below. Reference that stays true goes to its own file instead:
 - the launcher reads the user file (`fix/launcher-user-file`)
 - a folder's rules stand alone (`fix/folder-rules-alone`)
 - findings for imports across a folder's edge (`feat/crossing-advice`)
+- the `coupling` rule (`feat/coupling`)

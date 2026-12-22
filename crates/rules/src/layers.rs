@@ -8,9 +8,6 @@ use crate::Target;
 use crate::graph::Graph;
 
 const MODULE: &str = "layers";
-/// Said first when the two files are judged by different rule files (ADR 19).
-const CROSSING: &str = "New coupling between code under different rule files.";
-
 struct Layer<'c> {
     config: &'c LayerConfig,
     paths: Vec<(GlobMatcher, usize)>,
@@ -124,10 +121,7 @@ pub fn check(graph: &Graph, policy: &Policy) -> Result<Vec<Finding>, ConfigError
             let judge = scope_of(&scopes, owner, path, file);
             let Some(scope) = judge else { continue };
             let Some(from) = layer_of(&scope.layers, path) else { continue };
-            let Some((key_target, message, mut fix)) = violation(&scope.layers, from, path, target) else { continue };
-            if file.is_some_and(|t| scope::owner(&policy.config.folders, t) != owner) {
-                fix = format!("{CROSSING} {fix}");
-            }
+            let Some((key_target, message, fix)) = violation(&scope.layers, from, path, target) else { continue };
             out.push(Finding {
                 module: MODULE.into(),
                 key: format!("{MODULE}:{path}:{key_target}"),

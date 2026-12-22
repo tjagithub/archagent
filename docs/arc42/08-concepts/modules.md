@@ -37,6 +37,7 @@ Built-in rules. The first four judge imports and default to `enforce`; the other
 - `unresolved`: a TypeScript import of a file that does not exist, relative or through an alias such as `@/x`. A file that
   git ignores counts as generated, so it is not reported. Rust is left to its compiler.
 - `package-paths`: a relative import into another named package. Import the package by its name.
+- `coupling` (warns): an import between files that different rule files judge. It states the fact, with no fix.
 - `signature:<name>`: overlap signatures (see [Vectors](vectors.md)). `signature:homonym` reads `[[context]]` blocks.
 - `complexity`: cognitive complexity per function against `max_cognitive` (15).
 

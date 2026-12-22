@@ -46,8 +46,9 @@ Each setting is read from these layers; a later one replaces an earlier one:
   file it covers. What it leaves out takes the default, not the outer value; an empty file means all defaults.
   Behaviour (`[claims]`, `[delivery]`, `[check]`), `[repo]` and signatures stay the repository's.
 - A folder file can be lenient, for a library that is used or forked, while the repository stays strict on its own
-  code. A dependency across the two has its own risk: its finding calls it new coupling, and leaves the way around it
-  to the user or agent.
+  code. A dependency across the two has its own risk, so the `coupling` rule warns of each new one, allowed by the layers
+  or not. It states the fact, with each side's `layers` level, and offers no fix and no verdict. It sees imports
+  only: a link over IPC or a message queue is not its concern.
 - An import across the folder's edge
   is judged by the outer file, where the whole folder belongs to one outer layer. A subproject has its own
   architecture inside and is one part of the repository outside.

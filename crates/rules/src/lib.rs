@@ -3,6 +3,7 @@
 mod aliases;
 pub mod axes;
 mod complexity;
+mod coupling;
 mod cycles;
 mod dialect;
 mod graph;
@@ -35,11 +36,12 @@ pub use unresolved::missing_target;
 pub const GATED: [&str; 3] = ["layers", "markdown:dialect", "package-paths"];
 
 /// The modules that are not signatures, and what each reports.
-const BUILT_IN: [(&str, &str); 15] = [
+const BUILT_IN: [(&str, &str); 16] = [
     ("markdown:adr", "a decision record without context, decision, consequences or status, or with a number twice"),
     ("markdown:agent-file", "a CLAUDE.md or AGENTS.md with frontmatter, which is read as text, or too long"),
     ("markdown:llms", "an llms.txt that does not start with an H1 or whose list items are not links"),
     ("complexity", "a function that is too complex to read easily"),
+    ("coupling", "an import between files that different rule files judge"),
     ("cycles", "files that import each other in a loop"),
     ("layers", "an import that the layer list does not allow"),
     ("markdown:changelog", "a CHANGELOG.md heading that Keep a Changelog does not allow"),
@@ -108,6 +110,7 @@ pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, Conf
     let mut eval = Evaluation::default();
     eval.findings.extend(complexity::check(analysis, policy));
     eval.findings.extend(layers::check(&graph, policy)?);
+    eval.findings.extend(coupling::check(&graph, policy));
     eval.findings.extend(cycles::check(&graph, policy));
     eval.findings.extend(unresolved::check(&graph, analysis, policy));
     eval.findings.extend(package_paths::check(analysis, policy));
@@ -148,8 +151,11 @@ pub fn modules(policy: &Policy) -> Vec<ModuleInfo> {
             level: root(name),
             about: (*about).into(),
             requires: vec![],
-            inactive: (*name == "layers" && policy.config.layers.is_empty())
-                .then(|| "no [[layer]] blocks in archagent.toml".into()),
+            inactive: match *name {
+                "layers" if policy.config.layers.is_empty() => Some("no [[layer]] blocks in archagent.toml".into()),
+                "coupling" if policy.config.folders.is_empty() => Some("no folder has its own archagent.toml".into()),
+                _ => None,
+            },
         })
         .collect();
     for sig in signatures::effective_signatures(policy) {
