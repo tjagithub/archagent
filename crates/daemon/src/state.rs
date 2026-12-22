@@ -202,6 +202,13 @@ impl State {
         Ok(engine)
     }
 
+    /// Forgets the engine of a worktree, as a rule file came or went and the engine cannot see that itself.
+    pub fn drop_engine(&self, root: &Path) {
+        if let Some(t) = lock(&self.worktrees).get_mut(root) {
+            t.engine = None;
+        }
+    }
+
     /// Queues a recheck on the worktree's actor; requests merge while one is queued or running.
     pub fn request_recheck(&self, root: &Path) {
         self.sample_headroom();

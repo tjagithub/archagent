@@ -184,9 +184,11 @@ fn start(input: &Input, port: &mut dyn Port) -> anyhow::Result<Option<Value>> {
             0
         });
     }
-    let Some(rules) = rules else { return Ok(None) };
+    if rules.is_none() {
+        return Ok(None);
+    }
     let engine = port.engine(&root)?;
-    let (config, modules, sha) = (&engine.policy.config, engine.modules(), policy_sha(&rules));
+    let (config, modules, sha) = (&engine.policy.config, engine.modules(), engine.rules_sha());
     let mut text = intro::text(config, &modules, &sha);
     let mut line = intro::line(config, &modules, &sha);
     if open > 0 {
@@ -237,10 +239,11 @@ fn edit(tool: &ToolInput, port: &mut dyn Port) -> anyhow::Result<Option<Value>> 
     let Some((file, root)) = edited(tool) else { return Ok(None) };
     let (Some(rules), Ok(path)) = (rules(&root), file.strip_prefix(&root)) else { return Ok(None) };
     let Some(text) = proposed(&file, tool) else { return Ok(None) };
-    if path == Path::new(FILE_NAME) {
-        let (old, new) = (policy_sha(&rules), policy_sha(&text));
-        let reason =
-            format!("{FILE_NAME} holds the architecture rules, so the user decides on this change ({old} → {new}).");
+    if path.file_name().is_some_and(|n| n == FILE_NAME) {
+        let before =
+            if path == Path::new(FILE_NAME) { rules } else { std::fs::read_to_string(&file).unwrap_or_default() };
+        let (old, new) = (policy_sha(&before), policy_sha(&text));
+        let reason = format!("{path:?} holds architecture rules, so the user decides on this change ({old} → {new}).");
         return Ok((old != new).then(|| decide("ask", &reason)));
     }
     let path = path.to_string_lossy().into_owned();

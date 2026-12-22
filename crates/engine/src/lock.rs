@@ -9,7 +9,7 @@ use archagent_snapshot::{Repo, blob_id};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Cache, CheckOutput, Engine, Prepared, Request, Result, baseline};
+use crate::{Cache, CheckOutput, Engine, Prepared, Request, Result, Rules};
 
 /// The first 8 digits of the file's git blob ID, as `git hash-object archagent.toml` prints it.
 pub fn policy_sha(text: &str) -> String {
@@ -36,7 +36,7 @@ pub struct Hidden {
 
 struct AtBase {
     base: String,
-    text: String,
+    rules: Rules,
     config: Config,
 }
 
@@ -50,10 +50,13 @@ fn at_base(repo: &mut Repo, now: Option<&str>, start: Option<&str>) -> Result<Op
         repo.target = target;
         for _ in 0..3 {
             let Some(base) = repo.base_since(start)? else { break };
-            let Some(text) = repo.file_at(&base, FILE_NAME)? else { break };
-            let Ok(config) = Config::parse(&text, FILE_NAME) else { break };
+            let rules = Rules::at(repo, &base)?;
+            if rules.root_text().is_none() {
+                break;
+            }
+            let Ok(config) = rules.config() else { break };
             if config.repo.target == repo.target {
-                return Ok(Some(AtBase { base, text, config }));
+                return Ok(Some(AtBase { base, rules, config }));
             }
             repo.target = config.repo.target;
         }
@@ -65,14 +68,14 @@ impl Agreed {
     /// None when the rules are the same, or when the base has none to agree to. `start`: the session's first commit.
     pub fn open(dir: &Path, cache: Cache, start: Option<&str>) -> Result<Option<Self>> {
         let mut repo = Repo::discover(dir, "main")?;
-        let now = std::fs::read_to_string(repo.root.join(FILE_NAME)).ok();
-        let Some(AtBase { base, text, config }) = at_base(&mut repo, now.as_deref(), start)? else { return Ok(None) };
-        if now.as_ref() == Some(&text) {
+        let now = Rules::worktree(&repo)?;
+        let Some(AtBase { base, rules, config }) = at_base(&mut repo, now.root_text(), start)? else { return Ok(None) };
+        if now == rules {
             return Ok(None);
         }
-        let policy_id = baseline::policy_id(text.as_bytes());
-        let engine = Engine { repo, policy: Policy::new(config)?, policy_id, cache };
-        Ok(Some(Self { old: policy_sha(&text), new: now.as_deref().map(policy_sha), base, engine }))
+        let engine = Engine { repo, policy: Policy::new(config)?, policy_id: rules.id(), rules: rules.clone(), cache };
+        let new = (!now.is_empty()).then(|| now.sha());
+        Ok(Some(Self { old: rules.sha(), new, base, engine }))
     }
 
     /// Base → worktree under the agreed rules: the findings that fail there and that the worktree's rules let pass.

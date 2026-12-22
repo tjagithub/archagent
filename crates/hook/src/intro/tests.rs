@@ -8,8 +8,15 @@ use crate::tests::support::level;
 
 fn layer() -> impl Strategy<Value = LayerConfig> {
     let names = || prop::collection::vec("[a-z]{1,6}", 0..3);
-    ("[a-z]{1,8}", prop::collection::vec("[a-z]{1,6}/\\*\\*", 1..3), names(), names())
-        .prop_map(|(name, paths, may_import, deny_packages)| LayerConfig { name, paths, may_import, deny_packages })
+    ("[a-z]{1,8}", prop::collection::vec("[a-z]{1,6}/\\*\\*", 1..3), names(), names()).prop_map(
+        |(name, paths, may_import, deny_packages)| LayerConfig {
+            name,
+            paths,
+            may_import,
+            deny_packages,
+            scope: String::new(),
+        },
+    )
 }
 
 fn config() -> impl Strategy<Value = Config> {

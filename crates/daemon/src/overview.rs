@@ -10,7 +10,7 @@ use std::thread;
 
 use archagent_core::config::FILE_NAME;
 use archagent_core::{Compared, Level};
-use archagent_engine::{Engine, EngineError, policy_sha};
+use archagent_engine::{Engine, EngineError};
 use archagent_snapshot::Spec;
 use archagent_store::Session;
 use serde_json::json;
@@ -76,9 +76,11 @@ fn overview(state: &Arc<State>, id: &str) -> Result<Option<Overview>, RpcError> 
 
 fn place(state: &Arc<State>, session: &Session, root: &Path) -> Place {
     let mut place = Place { root: root.into(), rules: None, change: None, error: None };
-    let Ok(text) = std::fs::read_to_string(root.join(FILE_NAME)) else { return place };
+    if !root.join(FILE_NAME).exists() {
+        return place;
+    }
     match state.engine(root) {
-        Ok(engine) => place.rules = Some(rules(&engine, &text)),
+        Ok(engine) => place.rules = Some(rules(&engine)),
         Err(e) => {
             place.error = Some(e.to_string());
             return place;
@@ -91,10 +93,10 @@ fn place(state: &Arc<State>, session: &Session, root: &Path) -> Place {
     place
 }
 
-fn rules(engine: &Engine, text: &str) -> Rules {
+fn rules(engine: &Engine) -> Rules {
     let modules = engine.modules();
     let at = |level| modules.iter().filter(|m| m.level == level && m.inactive.is_none()).count();
-    Rules { sha: policy_sha(text), enforce: at(Level::Enforce), warn: at(Level::Warn) }
+    Rules { sha: engine.rules_sha(), enforce: at(Level::Enforce), warn: at(Level::Warn) }
 }
 
 /// The last check against the base. Work committed to the base branch is not in it, so that is checked from the

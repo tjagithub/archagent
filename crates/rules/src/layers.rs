@@ -25,6 +25,25 @@ fn compile(config: &LayerConfig) -> Result<Layer<'_>, ConfigError> {
     Ok(Layer { config, paths, deny })
 }
 
+/// The layers of one folder file, or of the root file when `scope` is empty.
+struct Scope<'c> {
+    dir: &'c str,
+    layers: Vec<Layer<'c>>,
+}
+
+fn contains(dir: &str, path: &str) -> bool {
+    dir.is_empty() || path.strip_prefix(dir).is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// The deepest scope that holds `path`, and `other` too when it is given. An import across a folder's edge is
+/// judged by the scope outside it, where the whole folder is part of one layer.
+fn scope_of<'a, 'c>(scopes: &'a [Scope<'c>], path: &str, other: Option<&str>) -> Option<&'a Scope<'c>> {
+    scopes
+        .iter()
+        .filter(|s| contains(s.dir, path) && other.is_none_or(|o| contains(s.dir, o)))
+        .max_by_key(|s| s.dir.len())
+}
+
 /// The layer whose matching glob has the longest literal prefix.
 fn layer_of<'a, 'c>(layers: &'a [Layer<'c>], path: &str) -> Option<&'a Layer<'c>> {
     layers
@@ -79,19 +98,31 @@ fn violation(layers: &[Layer], from: &Layer, path: &str, target: &Target) -> Opt
 
 #[hotpath::measure]
 pub fn check(graph: &Graph, policy: &Policy) -> Result<Vec<Finding>, ConfigError> {
-    let layers = policy.config.layers.iter().map(compile).collect::<Result<Vec<_>, _>>()?;
-    if layers.is_empty() {
+    let mut scopes: Vec<Scope> = Vec::new();
+    for config in &policy.config.layers {
+        match scopes.iter_mut().find(|s| s.dir == config.scope) {
+            Some(s) => s.layers.push(compile(config)?),
+            None => scopes.push(Scope { dir: &config.scope, layers: vec![compile(config)?] }),
+        }
+    }
+    if scopes.is_empty() {
         return Ok(vec![]);
     }
     let mut out = Vec::new();
     for (path, edges) in &graph.imports {
-        let Some(from) = layer_of(&layers, path) else { continue };
+        let own = scope_of(&scopes, path, None);
         let eff = policy.effective(MODULE, path);
         if eff.level == Level::Off {
             continue;
         }
         for (target, line) in edges {
-            let Some((key_target, message, fix)) = violation(&layers, from, path, target) else { continue };
+            let judge = match target {
+                Target::File(t) => scope_of(&scopes, path, Some(t)),
+                _ => own,
+            };
+            let Some(scope) = judge else { continue };
+            let Some(from) = layer_of(&scope.layers, path) else { continue };
+            let Some((key_target, message, fix)) = violation(&scope.layers, from, path, target) else { continue };
             out.push(Finding {
                 module: MODULE.into(),
                 key: format!("{MODULE}:{path}:{key_target}"),

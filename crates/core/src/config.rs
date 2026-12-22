@@ -139,6 +139,9 @@ pub struct LayerConfig {
     /// Package globs this layer must not import, for example `express` or `@prisma/*`.
     #[serde(default)]
     pub deny_packages: Vec<String>,
+    /// The folder whose `archagent.toml` declares the layer; empty for the root file.
+    #[serde(skip)]
+    pub scope: String,
 }
 
 /// `[[context]]`: a bounded context, inside which a name has one meaning.
@@ -169,15 +172,19 @@ impl Config {
     /// A missing file gives the default config.
     pub fn load(root: &Path) -> Result<Self, ConfigError> {
         let path = root.join(FILE_NAME);
-        let mut config = match std::fs::read_to_string(&path) {
+        let config = match std::fs::read_to_string(&path) {
             Ok(text) => Self::parse(&text, &path.display().to_string())?,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Self::default(),
             Err(cause) => return Err(ConfigError::Read { path: path.display().to_string(), cause }),
         };
-        config.user = user_file()?.behaviour;
-        config.env =
-            settings::from_env(|k| std::env::var(k).ok().filter(|v| !v.is_empty())).map_err(ConfigError::Env)?;
-        Ok(config)
+        config.with_layers()
+    }
+
+    /// Adds the user file and the environment as layers around the settings of the repository.
+    pub fn with_layers(mut self) -> Result<Self, ConfigError> {
+        self.user = user_file()?.behaviour;
+        self.env = settings::from_env(|k| std::env::var(k).ok().filter(|v| !v.is_empty())).map_err(ConfigError::Env)?;
+        Ok(self)
     }
 
     pub fn on_conflict(&self) -> Setting<OnConflict> {

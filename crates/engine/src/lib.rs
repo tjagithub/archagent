@@ -5,6 +5,7 @@ mod baseline;
 mod edit;
 mod lock;
 mod report;
+mod rules;
 mod source;
 mod uses;
 
@@ -12,14 +13,14 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use archagent_core::config::{ConfigError, FILE_NAME};
+use archagent_core::config::ConfigError;
 use archagent_core::delivery::Extent;
 use archagent_core::dialect::Site;
 use archagent_core::facts::FileFacts;
 use archagent_core::finding::compare;
 use archagent_core::moves::follow;
 use archagent_core::runtime::Resolved;
-use archagent_core::{Config, Finding, Level, Policy};
+use archagent_core::{Finding, Level, Policy};
 use archagent_rules::{Analysis, Evaluation, evaluate, missing_link, missing_target};
 use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, parse_range};
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,7 @@ pub use archagent_rules::{GATED, ModuleInfo, Notice};
 pub use baseline::{Recorded, tool_id};
 pub use lock::{Agreed, Hidden, policy_sha};
 pub use report::{CheckOutput, Prepared, Report};
+pub use rules::Rules;
 use source::analyze;
 pub use source::{facts, is_read, is_source};
 pub use uses::Changes;
@@ -53,6 +55,7 @@ pub struct Engine {
     pub policy: Policy,
     /// Hash of `archagent.toml`, to match recorded findings.
     policy_id: String,
+    rules: Rules,
     cache: Cache,
 }
 
@@ -93,16 +96,22 @@ impl Engine {
     #[hotpath::measure]
     pub fn open_with(dir: &Path, cache: Cache) -> Result<Self> {
         let mut repo = Repo::discover(dir, "main")?;
-        // Read before the config: a write in between then makes this engine outdated, not wrong.
-        let policy_id = baseline::policy_id(&std::fs::read(repo.root.join(FILE_NAME)).unwrap_or_default());
-        let config = Config::load(&repo.root)?;
+        // The config is made from these texts, so a write in between makes this engine outdated, not wrong.
+        let rules = Rules::worktree(&repo)?;
+        let config = rules.config()?.with_layers()?;
         repo.target = config.repo.target.clone();
-        Ok(Self { repo, policy: Policy::new(config)?, policy_id, cache })
+        Ok(Self { repo, policy: Policy::new(config)?, policy_id: rules.id(), rules, cache })
     }
 
-    /// False once `archagent.toml` has another text than this engine was opened with.
+    /// The short hash of every rule file, shown to the agent and the user.
+    pub fn rules_sha(&self) -> String {
+        self.rules.sha()
+    }
+
+    /// False once a rule file has another text than this engine was opened with. A new folder file is not seen here;
+    /// the daemon's watcher drops the engine for it.
     pub fn is_current(&self) -> bool {
-        self.policy_id == baseline::policy_id(&std::fs::read(self.repo.root.join(FILE_NAME)).unwrap_or_default())
+        self.rules.reread(&self.repo.root) == self.rules
     }
 
     pub fn snapshot(&self, spec: &Spec) -> Result<Snapshot> {

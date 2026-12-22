@@ -46,12 +46,17 @@ fn classify(state: &State, path: &Path) -> Option<Change> {
         return None;
     }
     let rel = rel.to_str()?;
-    (rel == FILE_NAME || is_read(rel)).then_some(Change::Worktree(root))
+    (rel.rsplit('/').next() == Some(FILE_NAME) || is_read(rel)).then_some(Change::Worktree(root))
 }
 
 fn note(state: &State, path: &Path) {
     match classify(state, path) {
-        Some(Change::Worktree(root)) => state.changes.update(|c| c.changed(root)),
+        Some(Change::Worktree(root)) => {
+            if path.file_name().is_some_and(|n| n == FILE_NAME) {
+                state.drop_engine(&root);
+            }
+            state.changes.update(|c| c.changed(root));
+        }
         Some(Change::Worktrees) => state.changes.update(|c| c.rediscover()),
         None => {}
     }

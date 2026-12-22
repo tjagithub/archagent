@@ -9,6 +9,7 @@ pub mod dialect;
 pub mod doc;
 pub mod facts;
 pub mod finding;
+pub mod folder;
 pub mod glob;
 pub mod inbox;
 pub mod level;
