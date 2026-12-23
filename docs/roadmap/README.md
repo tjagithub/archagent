@@ -15,6 +15,7 @@ One file per milestone; each roadmap step gets its own branch (ADR index: `docs/
 | [4](m4-markdown.md) | Markdown | done but for the leftovers listed in its file, ADR 17 |
 | [5](m5-coordination-between-sessions.md) | coordination between sessions | done |
 | [6](m6-user-level-setup.md) | layered settings, folder rules and `init` | done, ADR 19 |
+| [7](m7-types.md) | types from TypeScript's server | not started, ADR 20 |
 
 - [gaps.md](gaps.md): known gaps in what is shipped.
 - [questions.md](questions.md): open questions.
