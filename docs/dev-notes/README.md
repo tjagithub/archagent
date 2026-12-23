@@ -139,3 +139,4 @@ below. Reference that stays true goes to its own file instead:
 - spike: how an agent reads an `any` finding (`docs/any-message-spike`)
 - session start: choose a fix with the other places in mind (`feat/intro-same-cause`)
 - wording rules for findings (`docs/message-style`)
+- ADR 20, types from TypeScript's server: review and Rust client test (`docs/adr-types`)
