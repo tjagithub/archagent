@@ -11,7 +11,7 @@ reads what they know. The scope test for a feature: does it concern what may cro
 another?
 
 archagent never changes code on its own. An agent that writes `x` and later finds `y` cannot tell why, so archagent
-reports or refuses and names a fix, and whoever wrote the code applies it.
+reports or refuses and says what would clear the finding. Whoever wrote the code chooses how, and applies it.
 
 ## Requirements overview
 
