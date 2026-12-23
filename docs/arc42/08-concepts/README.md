@@ -10,4 +10,5 @@
 | [vocabulary.md](vocabulary.md) | SKOS vocabulary and naming checks |
 | [modules.md](modules.md) | modules, levels, packaging |
 | [messaging.md](messaging.md) | bounded mailboxes, worker pool, outboxes, start locks |
+| [diagnostics.md](diagnostics.md) | how a finding is worded |
 | [cli.md](cli.md) | `archagent <noun> <verb>` reference |

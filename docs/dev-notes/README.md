@@ -138,3 +138,4 @@ below. Reference that stays true goes to its own file instead:
 - spike: type information from TypeScript 7.1's native API (`docs/type-spike`)
 - spike: how an agent reads an `any` finding (`docs/any-message-spike`)
 - session start: choose a fix with the other places in mind (`feat/intro-same-cause`)
+- wording rules for findings (`docs/message-style`)
