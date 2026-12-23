@@ -27,4 +27,4 @@ C4Context
 | Architecture, complexity, vocabulary and overlap checks | Formatting and style (external linters own these) |
 | Coordination signals between agents: claims, overlap, merge order | Running or scheduling agents |
 | Comparisons between git snapshots | Building or testing the code |
-| Safe fixes from external linters, rename actions | Rewriting code with a model |
+| Offering safe fixes and renames, applied only on request | Changing code unasked, or rewriting it with a model |

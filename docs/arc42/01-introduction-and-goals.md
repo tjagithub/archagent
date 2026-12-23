@@ -4,6 +4,15 @@ archagent is a deterministic daemon that keeps coding agents on domain-first arc
 It sees the whole repository, every worktree and every agent session.
 Agents ask it questions and get scoped, budgeted findings about their own change.
 
+## What it is
+
+Architecture oversight for agents, and for people who want it. It is not a linter, compiler or debugger, though it
+reads what they know. The scope test for a feature: does it concern what may cross from one part of the system to
+another?
+
+archagent never changes code on its own. An agent that writes `x` and later finds `y` cannot tell why, so archagent
+reports or refuses and names a fix, and whoever wrote the code applies it.
+
 ## Requirements overview
 
 - Enforce layer, boundary and purity rules on a code graph.
