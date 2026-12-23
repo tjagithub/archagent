@@ -136,3 +136,4 @@ below. Reference that stays true goes to its own file instead:
 ## [2026-12-23](2026-12-23.md)
 
 - spike: type information from TypeScript 7.1's native API (`docs/type-spike`)
+- spike: how an agent reads an `any` finding (`docs/any-message-spike`)
