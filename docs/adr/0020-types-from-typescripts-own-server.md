@@ -1,6 +1,6 @@
 # 20. Types for TypeScript come from TypeScript's own server, as an optional layer
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-23
 
 > In the context of rules about what may cross from one part of a system to another, facing values whose type only a
