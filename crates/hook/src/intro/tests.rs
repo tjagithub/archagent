@@ -103,6 +103,7 @@ fn an_empty_config_still_explains_how_findings_arrive() {
     let out = text(&Config::default(), &[], "abc");
     assert!(!out.contains("Layers,") && !out.contains("Rules that"));
     assert!(out.contains("How findings arrive:"));
+    assert!(out.contains("choose a fix with them in mind"));
     assert_eq!(
         line(&Config::default(), &[], "abc"),
         "archagent: 0 layers, 0 rules must pass, 0 only warn (archagent.toml abc)"

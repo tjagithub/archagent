@@ -66,6 +66,7 @@ pub(crate) fn text(config: &Config, modules: &[ModuleInfo], sha: &str) -> String
          the task goes on with that fix.\n\
          - The other rules run when the work is finished. Only new or worse findings count.\n\
          - A finding reads `path:line  what is wrong`, then `see` (the other places), `fix` and `key` (its ID).\n\
+         - Where `see` lists other places with the same cause, choose a fix with them in mind. Old ones may stay.\n\
          - A change to {FILE_NAME} is the user's decision.\n\
          `archagent check run` checks the current change. `archagent view show PATH` lists the rules for one path.\n",
         gated.join(" or ")
