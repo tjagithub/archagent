@@ -132,3 +132,7 @@ below. Reference that stays true goes to its own file instead:
 - a new worktree judged without rules (`fix/claims-flake`)
 - the stop finds worktrees changed through the shell (`feat/shell-worktrees`)
 - `check run` holds a change to the base's rules (`feat/check-base-rules`)
+
+## [2026-12-23](2026-12-23.md)
+
+- spike: type information from TypeScript 7.1's native API (`docs/type-spike`)
