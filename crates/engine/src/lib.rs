@@ -7,6 +7,7 @@ mod lock;
 mod report;
 mod rules;
 mod source;
+mod types;
 mod uses;
 
 use std::collections::{BTreeMap, HashMap};
@@ -26,6 +27,7 @@ use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, parse_range};
 use serde::{Deserialize, Serialize};
 
 pub use accept::TRAILER;
+pub use archagent_lang_ts::server::{Layer, Limits, Refusal, Server, ServerError, locate};
 pub use archagent_rules::{GATED, ModuleInfo, Notice};
 pub use baseline::{Recorded, tool_id};
 pub use lock::{Agreed, Hidden, RULES_TRAILER, policy_sha};

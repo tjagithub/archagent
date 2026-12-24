@@ -260,6 +260,7 @@ mod members;
 mod names;
 mod nested;
 pub mod server;
+pub use tsconfig::is_tsconfig;
 #[cfg(test)]
 mod tests;
 mod tsconfig;

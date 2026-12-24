@@ -7,7 +7,7 @@ use std::time::Duration;
 use proptest::prelude::*;
 use serde_json::json;
 
-use super::{Limits, Refusal, Server, ServerError, frame, locate};
+use super::{Limits, Refusal, Server, ServerError, extended, frame, locate, missing_packages};
 
 const TIME: Duration = Duration::from_secs(10);
 
@@ -81,6 +81,24 @@ fn a_server_that_exits_names_what_it_said() {
     let binary = script(dir.path(), "crash", "echo 'panic: no' >&2; exit 2");
     let error = Server::start(&binary, dir.path(), Limits::default()).err().unwrap();
     assert!(matches!(&error, ServerError::Exited { cause, .. } if cause == "panic: no"), "{error}");
+}
+
+#[test]
+fn follows_relative_extends_inside_the_repository() {
+    let text = r#"{ "extends": ["../base", "./near.json", "@tsconfig/strict", "../../out"] }"#;
+    assert_eq!(extended("app/tsconfig.json", text), ["base.json", "app/near.json"]);
+}
+
+#[test]
+fn a_declared_package_that_no_folder_holds_is_missing() {
+    let dir = tempfile::tempdir().unwrap();
+    let (root, app) = (dir.path(), dir.path().join("app"));
+    fs::create_dir_all(root.join("node_modules/@x/up")).unwrap();
+    fs::create_dir_all(app.join("node_modules/near")).unwrap();
+    let manifest = r#"{ "dependencies": { "near": "1", "gone": "1", "maybe": "1" },
+        "devDependencies": { "@x/up": "1" }, "optionalDependencies": { "maybe": "1" },
+        "peerDependencies": { "theirs": "1" } }"#;
+    assert_eq!(missing_packages(root, &app, manifest), ["gone"]);
 }
 
 proptest! {

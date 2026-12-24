@@ -145,3 +145,4 @@ below. Reference that stays true goes to its own file instead:
 
 - milestone 3 closed; concept claims wait for a vocabulary (`docs/close-m3`)
 - milestone 7 step 1: the TypeScript server client (`feat/types-server`)
+- milestone 7 step 2: snapshots as layers (`feat/types-snapshots`)

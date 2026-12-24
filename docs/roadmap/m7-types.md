@@ -20,9 +20,11 @@ so it is wired there. The real-server test is ignored unless run with `--run-ign
 - A snapshot is a new server snapshot with a layer: changed files added, missing files hidden, workspace links
   redirected.
 - The base is typed from its blobs; a change also under the base's `tsconfig` files.
-- A missing package from the lockfile makes types unavailable.
+- A declared package that is not installed makes types unavailable.
 
 Done when base and worktree give different types for one changed file, without a checkout.
+
+Built 2026-12-24 (`Engine::layer`, `Engine::missing_packages`). Step 3 calls both.
 
 ## 3. The `any` rule
 

@@ -4,7 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use archagent_lang_ts::server::{Limits, Server, locate};
+use archagent_lang_ts::server::{Layer, Limits, Server, locate};
 
 /// The binary and its version, which `ARCHAGENT_TSC_VERSION` names.
 fn binary() -> PathBuf {
@@ -29,7 +29,7 @@ fn reads_a_type_in_a_referenced_project() {
     write("app/a.ts", source);
 
     let mut server = Server::start(&binary, dir.path(), Limits::default()).unwrap();
-    let snapshot = server.open(&[dir.path().join("tsconfig.json")]).unwrap();
+    let snapshot = server.open(&[dir.path().join("tsconfig.json")], &Layer::default()).unwrap();
     let file = dir.path().join("app/a.ts");
     let project = server.project_of(&snapshot, &file).unwrap().expect("the file is in the referenced project");
     for (name, expected) in [("parsed", "any"), ("count", "number")] {

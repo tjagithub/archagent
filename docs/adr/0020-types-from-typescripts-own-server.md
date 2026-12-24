@@ -51,7 +51,7 @@
   layer keyed by a symlinked path (`/var` on macOS) is silently ignored. Workspace packages linked into `node_modules` resolve to the snapshot too.
 - Installed packages and build output are read from disk, for both sides alike. A base is therefore typed against
   today's dependencies.
-- Unresolved packages turn into `any`. If the lockfile names a package that is not installed, types are unavailable.
+- Unresolved packages turn into `any`. If a `package.json` declares a package that is not installed, types are unavailable (decision log, 2026-12-24).
 
 ### What a change cannot hide
 

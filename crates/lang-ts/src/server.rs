@@ -3,6 +3,7 @@
 mod binary;
 mod error;
 mod frame;
+mod layer;
 mod memory;
 mod rpc;
 #[cfg(test)]
@@ -17,6 +18,7 @@ use serde_json::{Value, json};
 
 pub use binary::locate;
 pub use error::{Limits, Refusal, ServerError};
+pub use layer::{Layer, extended, is_type_input, missing_packages};
 use rpc::Rpc;
 
 /// A running server; dropping it stops the child.
@@ -102,11 +104,16 @@ impl Server {
         Ok(Self(rpc))
     }
 
-    /// A new snapshot with these config files and every project they reference, directly or not.
-    pub fn open(&mut self, configs: &[PathBuf]) -> Result<Snapshot, ServerError> {
+    /// A new snapshot of the disk under `layer`, with these config files and every project they reference.
+    pub fn open(&mut self, configs: &[PathBuf], layer: &Layer) -> Result<Snapshot, ServerError> {
         let mut open: BTreeSet<PathBuf> = configs.iter().map(|c| canonical(c)).collect();
         loop {
-            let answer = self.0.call("createSnapshot", json!({ "openProjects": open }))?;
+            let mut params = json!({ "openProjects": open });
+            if !layer.is_empty() {
+                params["fileSystem"] = json!(layer);
+                params["fileSystem"]["kind"] = "layer".into();
+            }
+            let answer = self.0.call("createSnapshot", params)?;
             let answer: SnapshotAnswer = decode("createSnapshot", answer)?;
             let snapshot =
                 Snapshot { id: answer.snapshot, projects: answer.projects.into_iter().map(Project::from).collect() };
