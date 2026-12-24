@@ -259,6 +259,7 @@ mod manifest;
 mod members;
 mod names;
 mod nested;
+pub mod server;
 #[cfg(test)]
 mod tests;
 mod tsconfig;

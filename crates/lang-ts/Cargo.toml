@@ -9,6 +9,7 @@ publish.workspace = true
 archagent-core = { path = "../core" }
 cccc-core = "1.10.2"
 cccc-es = "1.10.2"
+libc = "0.2.191"
 oxc_allocator = "0.160"
 oxc_ast = "0.160"
 oxc_ast_visit = "0.160"
@@ -16,7 +17,10 @@ oxc_parser = "0.160"
 oxc_span = "0.160"
 oxc_syntax = "0.160"
 # Export conditions are tried in the order the manifest lists them.
+serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
+thiserror = "2.0.21"
 
 [dev-dependencies]
 proptest = "1.12.0"
+tempfile = "3.27.0"

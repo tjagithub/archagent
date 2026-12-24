@@ -7,7 +7,7 @@ use crate::dialect::Dialect;
 use crate::level::Level;
 use crate::settings::{self, pick};
 pub use crate::settings::{
-    Behaviour, CheckConfig, ClaimsConfig, DeliveryConfig, OnConflict, Origin, Setting, UserFile,
+    Behaviour, CheckConfig, ClaimsConfig, DeliveryConfig, OnConflict, Origin, Setting, TypesConfig, UserFile,
 };
 
 pub const FILE_NAME: &str = "archagent.toml";
@@ -49,6 +49,8 @@ pub struct Config {
     pub check: CheckConfig,
     #[serde(default)]
     pub claims: ClaimsConfig,
+    #[serde(default)]
+    pub types: TypesConfig,
     #[serde(default, rename = "markdown")]
     pub markdown: Vec<MarkdownConfig>,
     /// The folders that have an `archagent.toml` of their own.

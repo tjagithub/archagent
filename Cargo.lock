@@ -244,6 +244,7 @@ dependencies = [
  "archagent-core",
  "cccc-core",
  "cccc-es",
+ "libc",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
@@ -251,7 +252,10 @@ dependencies = [
  "oxc_span",
  "oxc_syntax",
  "proptest",
+ "serde",
  "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

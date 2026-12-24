@@ -12,6 +12,9 @@ ADR 20. Off by default; without a type rule nothing changes. One branch per step
 
 Done when a test starts a real server, reads a type and stops it, and each refusal names its cause.
 
+Built 2026-12-24 (`lang_ts::server`), except the daemon's ownership of the child: nothing asks for types before step 3,
+so it is wired there. The real-server test is ignored unless run with `--run-ignored all` and `ARCHAGENT_TSC`.
+
 ## 2. Snapshots
 
 - A snapshot is a new server snapshot with a layer: changed files added, missing files hidden, workspace links

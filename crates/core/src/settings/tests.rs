@@ -36,3 +36,13 @@ fn a_user_file_holds_behaviour_and_the_update_source_but_no_rules() {
     assert!(toml::from_str::<UserFile>("[[layer]]\nname = \"a\"\npaths = []\n").is_err());
     assert!(toml::from_str::<UserFile>("[modules]\nlayers = \"warn\"\n").is_err());
 }
+
+#[test]
+fn a_set_environment_binary_stands_alone() {
+    let user: UserFile = toml::from_str("[types]\ntsc = [\"/a/tsc\", \"/b/tsc\"]\n").unwrap();
+    let from = |env: Option<&str>| compilers(&user.types, env.map(PathBuf::from));
+    assert_eq!(from(None), Setting { value: user.types.tsc.clone(), origin: Origin::User });
+    assert_eq!(from(Some("")).origin, Origin::User);
+    assert_eq!(from(Some("/c/tsc")), Setting { value: vec!["/c/tsc".into()], origin: Origin::Environment });
+    assert_eq!(compilers(&TypesMachine::default(), None).origin, Origin::Default);
+}

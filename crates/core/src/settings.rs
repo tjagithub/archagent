@@ -35,6 +35,31 @@ pub struct DeliveryConfig {
     pub budget: Option<usize>,
 }
 
+/// `[types]` in `archagent.toml`: the repository asks for types (ADR 20).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TypesConfig {
+    /// The exact TypeScript version the rules are written against.
+    pub typescript: Option<String>,
+}
+
+/// `[types]` in the user file: the native TypeScript binaries of this machine, one per version.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TypesMachine {
+    #[serde(default)]
+    pub tsc: Vec<PathBuf>,
+}
+
+/// The binaries to choose from. A set `ARCHAGENT_TSC` stands alone.
+pub fn compilers(user: &TypesMachine, env: Option<PathBuf>) -> Setting<Vec<PathBuf>> {
+    match env.filter(|p| !p.as_os_str().is_empty()) {
+        Some(path) => Setting { value: vec![path], origin: Origin::Environment },
+        None if user.tsc.is_empty() => Setting { value: vec![], origin: Origin::Default },
+        None => Setting { value: user.tsc.clone(), origin: Origin::User },
+    }
+}
+
 /// `[update]`: which binary runs on the machine. Only the user file and the environment may say.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -70,6 +95,7 @@ pub struct UserFile {
     pub behaviour: Behaviour,
     pub update: UpdateConfig,
     pub setup: SetupConfig,
+    pub types: TypesMachine,
 }
 
 /// Where a value came from, later layers over earlier ones.
