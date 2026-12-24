@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use archagent_core::facts::EntryKind;
 use oxc_ast::ast::*;
 
-use super::Found;
+use super::found::Found;
 
 pub(super) fn parameters(program: &Program, found: &mut Found) {
     let listed = listed(program);

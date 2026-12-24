@@ -16,6 +16,7 @@ impl Level {
         match module {
             "layers" | "cycles" | "unresolved" | "package-paths" | "markdown:dialect" | "markdown:links"
             | "markdown:skill" => Level::Enforce,
+            "types:any-crossing" => Level::Off,
             _ => Level::Warn,
         }
     }

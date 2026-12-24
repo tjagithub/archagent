@@ -7,6 +7,7 @@ mod lock;
 mod report;
 mod rules;
 mod source;
+mod typed;
 mod types;
 mod uses;
 
@@ -198,7 +199,10 @@ impl Engine {
             }
             None => self.evaluate(&before)?.findings,
         };
-        let new = self.evaluate(&after)?;
+        let mut new = self.evaluate(&after)?;
+        let typed = self.typed((&before, &after), (original, changed))?;
+        old.extend(typed.0);
+        new.findings.extend(typed.1);
         if !old.is_empty() && !new.findings.is_empty() {
             follow(&mut old, &new.findings, &self.repo.moves(&before, &after)?);
         }

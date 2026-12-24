@@ -20,6 +20,8 @@ pub struct Graph {
     /// (importer, file) → the names the importer binds from it unqualified; `None` for all.
     names: BTreeMap<(String, String), Option<BTreeSet<String>>>,
     pub contexts: Contexts,
+    /// (importer, specifier) → where it leads.
+    targets: BTreeMap<(String, String), Target>,
 }
 
 impl Graph {
@@ -40,6 +42,7 @@ impl Graph {
                     resolve_ts(path, &i.specifier, &files, (&aliases, &packages))
                 };
                 g.link(path, &t, i);
+                g.targets.insert((path.clone(), i.specifier.clone()), t.clone());
                 // One edge per target: Rust names a module in many paths. An item of this file is no edge.
                 if matches!(&t, Target::File(f) if f == path) || edges.iter().any(|(e, _)| *e == t) {
                     continue;
@@ -60,6 +63,10 @@ impl Graph {
             }
         }
         self.bind(from, to, import.names.as_deref());
+    }
+
+    pub fn target(&self, from: &str, specifier: &str) -> Option<&Target> {
+        self.targets.get(&(from.to_string(), specifier.to_string()))
     }
 
     /// Files that import `file`, directly or through files that re-export it.

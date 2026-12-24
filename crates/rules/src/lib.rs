@@ -4,6 +4,7 @@ mod aliases;
 pub mod axes;
 mod complexity;
 mod coupling;
+mod crossing;
 mod cycles;
 mod dialect;
 mod graph;
@@ -28,6 +29,7 @@ use archagent_core::facts::FileFacts;
 use archagent_core::{Finding, Level, Policy};
 use serde::{Deserialize, Serialize};
 
+pub use crossing::{ANY_CROSSING, Boundary, Loose, covered, findings, unavailable, unchecked};
 pub use graph::{Graph, resolve};
 pub use links::missing_link;
 pub use unresolved::missing_target;
@@ -36,7 +38,7 @@ pub use unresolved::missing_target;
 pub const GATED: [&str; 3] = ["layers", "markdown:dialect", "package-paths"];
 
 /// The modules that are not signatures, and what each reports.
-const BUILT_IN: [(&str, &str); 16] = [
+const BUILT_IN: [(&str, &str); 17] = [
     ("markdown:adr", "a decision record without context, decision, consequences or status, or with a number twice"),
     ("markdown:agent-file", "a CLAUDE.md or AGENTS.md with frontmatter, which is read as text, or too long"),
     ("markdown:llms", "an llms.txt that does not start with an H1 or whose list items are not links"),
@@ -52,6 +54,7 @@ const BUILT_IN: [(&str, &str); 16] = [
     ("markdown:skill", "a SKILL.md whose frontmatter lacks a sound name or description"),
     ("markdown:structure", "frontmatter that does not parse, not one H1, or a skipped heading level"),
     ("package-paths", "a relative import into another workspace package"),
+    (ANY_CROSSING, "an `any` that enters a path from another layer, a package, a global or a caller"),
     ("unresolved", "an import of a file that does not exist"),
 ];
 
@@ -153,6 +156,9 @@ pub fn modules(policy: &Policy) -> Vec<ModuleInfo> {
             requires: vec![],
             inactive: match *name {
                 "layers" if policy.config.layers.is_empty() => Some("no [[layer]] blocks in archagent.toml".into()),
+                ANY_CROSSING if policy.config.types.typescript.is_none() => {
+                    Some("no [types] typescript version in archagent.toml".into())
+                }
                 "coupling" if policy.config.folders.is_empty() => Some("no folder has its own archagent.toml".into()),
                 _ => None,
             },

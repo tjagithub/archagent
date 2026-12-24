@@ -51,6 +51,37 @@ fn layer_of<'a, 'c>(layers: &'a [Layer<'c>], path: &str) -> Option<&'a Layer<'c>
         .map(|(_, l)| l)
 }
 
+/// Which layer each path is in, for rules that care whether two files share one.
+pub(crate) struct Layering<'c> {
+    scopes: Vec<Scope<'c>>,
+    folders: &'c [String],
+}
+
+impl<'c> Layering<'c> {
+    pub(crate) fn new(policy: &'c Policy) -> Result<Self, ConfigError> {
+        Ok(Self { scopes: scopes(policy)?, folders: &policy.config.folders })
+    }
+
+    /// Whether `target` is in another layer than `path`; `None` when either is in none.
+    pub(crate) fn apart(&self, path: &str, target: &str) -> Option<bool> {
+        let owner = scope::owner(self.folders, path);
+        let scope = scope_of(&self.scopes, owner, path, Some(target))?;
+        let (from, to) = (layer_of(&scope.layers, path)?, layer_of(&scope.layers, target)?);
+        Some(from.config.name != to.config.name)
+    }
+}
+
+fn scopes(policy: &Policy) -> Result<Vec<Scope<'_>>, ConfigError> {
+    let mut scopes: Vec<Scope> = Vec::new();
+    for config in &policy.config.layers {
+        match scopes.iter_mut().find(|s| s.dir == config.scope) {
+            Some(s) => s.layers.push(compile(config)?),
+            None => scopes.push(Scope { dir: &config.scope, layers: vec![compile(config)?] }),
+        }
+    }
+    Ok(scopes)
+}
+
 /// Layers that both sides may import, the importer's own included: where code they share can live.
 fn shared<'a>(from: &'a Layer, to: &Layer) -> Vec<&'a str> {
     let open = |n: &&String| **n == to.config.name || to.config.may_import.contains(n);
@@ -96,13 +127,7 @@ fn violation(layers: &[Layer], from: &Layer, path: &str, target: &Target) -> Opt
 
 #[hotpath::measure]
 pub fn check(graph: &Graph, policy: &Policy) -> Result<Vec<Finding>, ConfigError> {
-    let mut scopes: Vec<Scope> = Vec::new();
-    for config in &policy.config.layers {
-        match scopes.iter_mut().find(|s| s.dir == config.scope) {
-            Some(s) => s.layers.push(compile(config)?),
-            None => scopes.push(Scope { dir: &config.scope, layers: vec![compile(config)?] }),
-        }
-    }
+    let scopes = scopes(policy)?;
     if scopes.is_empty() {
         return Ok(vec![]);
     }

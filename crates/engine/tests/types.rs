@@ -5,6 +5,7 @@ mod support;
 use std::path::Path;
 use std::time::Duration;
 
+use archagent_core::Status;
 use archagent_engine::{Engine, Layer, Limits, Server, locate};
 use archagent_snapshot::Spec;
 use support::{git, put, repo};
@@ -72,6 +73,48 @@ fn typed(server: &mut Server, root: &Path, layer: &Layer) -> (String, String, bo
     let files = (holds(server, "app/old.ts"), holds(server, "app/new.ts"));
     server.release(snapshot).unwrap();
     (out, nothing, files.0, files.1)
+}
+
+const STRICT: &str = r#"
+[types]
+typescript = "VERSION"
+
+[modules]
+"types:any-crossing" = "enforce"
+"#;
+
+/// A committed file with one loose entry, and a new one in the worktree.
+fn loose(version: &str) -> tempfile::TempDir {
+    let tmp = repo(&STRICT.replace("VERSION", version));
+    let d = tmp.path();
+    put(d, "tsconfig.json", r#"{ "compilerOptions": { "strict": true } }"#);
+    put(d, "a.ts", "export const old = JSON.parse('1');\n");
+    git(d, &["add", "."]);
+    git(d, &["commit", "-qm", "loose"]);
+    put(d, "a.ts", "export const old = JSON.parse('1');\nexport const fresh = JSON.parse('2');\n");
+    tmp
+}
+
+fn check(dir: &Path) -> Vec<(String, Status, bool)> {
+    let engine = Engine::open(dir).unwrap();
+    let report = engine.check(&Spec::Head, &Spec::Worktree, &[]).unwrap();
+    report.compared.iter().map(|c| (c.finding.key.clone(), c.status, c.fails())).collect()
+}
+
+#[test]
+fn a_check_without_types_is_no_pass() {
+    let tmp = loose("0.0.0");
+    let key = "types:any-crossing:archagent.toml:unavailable";
+    assert_eq!(check(tmp.path()), [(key.to_string(), Status::New, true)]);
+}
+
+#[test]
+#[ignore = "needs ARCHAGENT_TSC"]
+fn only_the_new_any_fails() {
+    let tmp = loose("7.1.2");
+    let key = |name: &str| format!("types:any-crossing:a.ts:{name}");
+    let expected = [(key("fresh"), Status::New, true), (key("old"), Status::Unchanged, false)];
+    assert_eq!(check(tmp.path()), expected);
 }
 
 #[test]

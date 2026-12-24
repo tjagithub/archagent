@@ -9,6 +9,8 @@ use oxc_ast_visit::{Visit, walk};
 use oxc_parser::Parser;
 use oxc_span::{GetSpan, SourceType};
 
+use found::Found;
+
 pub fn entries(path: &str, src: &str) -> Vec<Entry> {
     let allocator = Allocator::default();
     let ret = Parser::new(&allocator, src, SourceType::from_path(path).unwrap_or_default()).parse();
@@ -25,37 +27,6 @@ pub fn entries(path: &str, src: &str) -> Vec<Entry> {
     exported::parameters(&ret.program, &mut found);
     found.out.sort_by_key(|e| e.position);
     found.out
-}
-
-struct Found<'s> {
-    src: &'s str,
-    out: Vec<Entry>,
-}
-
-impl Found<'_> {
-    fn add(&mut self, kind: EntryKind, name: String, from: Option<&str>, callee: Option<String>, at: u32) {
-        let before = &self.src[..at as usize];
-        let line = before.matches('\n').count() as u32 + 1;
-        let position = before.encode_utf16().count() as u32;
-        let from = from.map(str::to_string);
-        self.out.push(Entry { kind, name, from, callee, line, position });
-    }
-
-    /// Each value an import binds; `imports` maps the local name to the specifier.
-    fn import(&mut self, i: &ImportDeclaration, imports: &mut BTreeMap<String, String>) {
-        let Some(from) = i.source.value.as_str() else { return };
-        for specifier in i.specifiers.iter().flatten() {
-            let (local, type_only) = match specifier {
-                ImportDeclarationSpecifier::ImportSpecifier(s) => (&s.local, s.import_kind.is_type()),
-                ImportDeclarationSpecifier::ImportDefaultSpecifier(s) => (&s.local, false),
-                ImportDeclarationSpecifier::ImportNamespaceSpecifier(s) => (&s.local, false),
-            };
-            imports.insert(local.name.to_string(), from.to_string());
-            if !type_only && !i.import_kind.is_type() {
-                self.add(EntryKind::Import, local.name.to_string(), Some(from), None, local.span.start);
-            }
-        }
-    }
 }
 
 /// Every name the file binds, at any depth: a call rooted elsewhere is a call to a global.
@@ -117,5 +88,6 @@ impl<'a> Visit<'a> for Calls<'_, '_> {
 }
 
 mod exported;
+mod found;
 #[cfg(test)]
 mod tests;
