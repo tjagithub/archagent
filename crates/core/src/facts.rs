@@ -69,6 +69,31 @@ pub struct FnMetric {
     pub cyclomatic: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntryKind {
+    /// A name an import binds.
+    Import,
+    /// A name that takes the result of a call into an import or a global.
+    Result,
+    /// A parameter of an exported function or method.
+    Parameter,
+}
+
+/// A place where a value enters a file, whose type a type rule may ask for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entry {
+    pub kind: EntryKind,
+    /// The bound name; for a parameter, `function(name)`.
+    pub name: String,
+    /// The specifier the value comes from; `None` for a global and for a parameter.
+    pub from: Option<String>,
+    /// For `Result`: what is called, as written.
+    pub callee: Option<String>,
+    pub line: u32,
+    /// Of the name, in UTF-16 units, as TypeScript counts.
+    pub position: u32,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct FileFacts {
     pub imports: Vec<Import>,

@@ -5,6 +5,7 @@ mod error;
 mod frame;
 mod layer;
 mod memory;
+mod query;
 mod rpc;
 #[cfg(test)]
 mod tests;
@@ -19,6 +20,7 @@ use serde_json::{Value, json};
 pub use binary::locate;
 pub use error::{Limits, Refusal, ServerError};
 pub use layer::{Layer, extended, is_type_input, missing_packages};
+pub use query::Looseness;
 use rpc::Rpc;
 
 /// A running server; dropping it stops the child.

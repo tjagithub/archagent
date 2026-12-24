@@ -14,6 +14,8 @@ use oxc_ast_visit::Visit;
 use oxc_parser::Parser;
 use oxc_span::{GetSpan, SourceType, Span};
 
+pub use entries::entries;
+
 pub const EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs"];
 
 pub fn is_source(path: &str) -> bool {
@@ -254,6 +256,7 @@ pub fn analyze(path: &str, src: &str) -> FileFacts {
     facts
 }
 
+mod entries;
 mod fixed;
 mod manifest;
 mod members;
