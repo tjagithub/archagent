@@ -52,14 +52,19 @@ fn root<'e>(expr: &'e Expression) -> Option<&'e str> {
     }
 }
 
-/// The call an initializer takes its value from. A cast is accepted, so it is not looked through.
+/// The call an initializer takes its value from, also through a property of the result. A cast is accepted, so it is not looked through.
 fn call<'e, 'a>(expr: &'e Expression<'a>) -> Option<&'e CallExpression<'a>> {
     match expr {
         Expression::CallExpression(c) => Some(c),
         Expression::AwaitExpression(a) => call(&a.argument),
         Expression::ParenthesizedExpression(p) => call(&p.expression),
         Expression::TSNonNullExpression(e) => call(&e.expression),
-        _ => None,
+        Expression::ChainExpression(c) => match &c.expression {
+            ChainElement::CallExpression(c) => Some(c),
+            ChainElement::TSNonNullExpression(e) => call(&e.expression),
+            other => other.as_member_expression().and_then(|m| call(m.object())),
+        },
+        other => other.as_member_expression().and_then(|m| call(m.object())),
     }
 }
 

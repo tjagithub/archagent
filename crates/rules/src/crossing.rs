@@ -1,6 +1,6 @@
 //! `types:any-crossing`: an `any` that enters a covered path from outside (ADR 20). The types come from the caller.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use archagent_core::config::ConfigError;
 use archagent_core::facts::{Entry, EntryKind};
@@ -53,22 +53,23 @@ pub struct Loose<'e> {
     pub returns: bool,
 }
 
-/// One finding per name. A result of an import that is already reported is the same cause.
+/// One finding per entry, numbered by name so that a second one of a name is new. A result of an import that is already reported is the same cause.
 pub fn findings(path: &str, loose: &[Loose], policy: &Policy) -> Vec<Finding> {
     let imported: BTreeSet<&str> =
         loose.iter().filter(|l| l.entry.kind == EntryKind::Import).map(|l| l.entry.name.as_str()).collect();
     let root = |callee: &str| callee.split(['.', '(', '[', '!', '?']).next().unwrap_or("").to_string();
     let effective = policy.effective(ANY_CROSSING, path);
-    let mut seen = BTreeSet::new();
+    let mut seen = BTreeMap::<&str, u32>::new();
     loose
         .iter()
-        .filter(|l| {
-            let repeat = l.entry.callee.as_deref().is_some_and(|c| imported.contains(root(c).as_str()));
-            !repeat && seen.insert(l.entry.name.as_str())
-        })
+        .filter(|l| !l.entry.callee.as_deref().is_some_and(|c| imported.contains(root(c).as_str())))
         .map(|l| {
             let (message, fix) = wording(l);
-            finding(path, &l.entry.name, l.entry.line, message, fix, &effective)
+            let n = seen.entry(l.entry.name.as_str()).or_default();
+            *n += 1;
+            let mut found = finding(path, &l.entry.name, l.entry.line, message, fix, &effective);
+            found.key = format!("{}#{n}", found.key);
+            found
         })
         .collect()
 }

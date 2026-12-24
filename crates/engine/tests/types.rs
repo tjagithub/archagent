@@ -112,7 +112,7 @@ fn a_check_without_types_is_no_pass() {
 #[ignore = "needs ARCHAGENT_TSC"]
 fn only_the_new_any_fails() {
     let tmp = loose("7.1.2");
-    let key = |name: &str| format!("types:any-crossing:a.ts:{name}");
+    let key = |name: &str| format!("types:any-crossing:a.ts:{name}#1");
     let expected = [(key("fresh"), Status::New, true), (key("old"), Status::Unchanged, false)];
     assert_eq!(check(tmp.path()), expected);
 }

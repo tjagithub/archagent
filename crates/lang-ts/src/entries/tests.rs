@@ -34,6 +34,19 @@ export { listed };
     assert_eq!((e.from.as_deref(), e.callee.as_deref(), e.line), (None, Some("JSON.parse"), 8));
 }
 
+#[test]
+fn reads_a_member_or_an_optional_call_of_a_result() {
+    let src = r#"
+const a = JSON.parse("1").findings;
+const b = (await fetch("u").then(r))["k"].deep;
+const c = window.api?.load();
+const d = window.api?.load().first;
+const e = JSON.parse("2").x as number;
+const f = window.api?.name;
+"#;
+    assert_eq!(names(&entries("a.ts", src), EntryKind::Result), ["a", "b", "c", "d"]);
+}
+
 proptest! {
     #[test]
     fn positions_count_utf16_units(lead in "[a-zé😀 ]{0,20}") {

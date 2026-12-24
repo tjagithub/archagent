@@ -73,18 +73,18 @@ fn a_result_of_a_reported_import_is_one_cause() {
     ];
     let found = findings("core/a.ts", &loose, &policy());
     let keys: Vec<&str> = found.iter().map(|f| f.key.as_str()).collect();
-    assert_eq!(keys, ["types:any-crossing:core/a.ts:parse", "types:any-crossing:core/a.ts:b"]);
+    assert_eq!(keys, ["types:any-crossing:core/a.ts:parse#1", "types:any-crossing:core/a.ts:b#1"]);
     assert_eq!(found[0].message, "`parse` from 'pkg' returns `any`. This path requires strict types.");
     assert_eq!(found[0].level, Level::Enforce);
 }
 
 proptest! {
     #[test]
-    fn one_finding_per_name(names in prop::collection::vec("[a-c]", 0..6)) {
+    fn every_entry_has_its_own_key(names in prop::collection::vec("[a-c]", 0..6)) {
         let entries: Vec<Entry> = names.iter().map(|n| entry(EntryKind::Parameter, n, None, None)).collect();
         let loose: Vec<Loose> = entries.iter().map(|entry| Loose { entry, returns: false }).collect();
         let found = findings("core/a.ts", &loose, &policy());
-        let unique: std::collections::BTreeSet<&String> = names.iter().collect();
-        prop_assert_eq!(found.len(), unique.len());
+        let keys: std::collections::BTreeSet<&String> = found.iter().map(|f| &f.key).collect();
+        prop_assert_eq!((found.len(), keys.len()), (names.len(), names.len()));
     }
 }
