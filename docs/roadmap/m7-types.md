@@ -13,7 +13,7 @@ ADR 20. Off by default; without a type rule nothing changes. One branch per step
 Done when a test starts a real server, reads a type and stops it, and each refusal names its cause.
 
 Built 2026-12-24 (`lang_ts::server`), except the daemon's ownership of the child: nothing asks for types before step 3,
-so it is wired there. The real-server test is ignored unless run with `--run-ignored all` and `ARCHAGENT_TSC`.
+so it was left to step 3. The real-server test is ignored unless run with `--run-ignored all` and `ARCHAGENT_TSC`.
 
 ## 2. Snapshots
 
@@ -28,17 +28,24 @@ Built 2026-12-24 (`Engine::layer`, `Engine::missing_packages`). Step 3 calls bot
 
 ## 3. The `any` rule
 
-- Flags an `any` that enters a covered path: an import, a call's result from another layer or package, a parameter of
-  an exported function (decision log, 2026-12-23). Casts are accepted.
-- A covered file in no project is a finding. Keys name path and symbol.
+- `types:any-crossing`, off by default. It flags an `any` that enters a covered path: an import, a call's result from
+  another layer, package or global, or a parameter of an export (decision log, 2026-12-23). Casts are accepted.
+- A covered file in no project is a finding. Keys name path, symbol and a count.
 - Findings read as [Finding messages](../arc42/08-concepts/diagnostics.md) says.
-- At `enforce`, unavailable types fail `check run` and hold the end of a turn once.
-- Recorded sets name the TypeScript version and lockfile; none is recorded when the rule did not run.
+- At `enforce`, unavailable types fail `check run`.
 
-Done when the rule runs on optilint and psx-music and each finding is read by hand for false positives.
+Built 2026-12-24 (`lang_ts::entries`, `archagent_rules::crossing`, `Engine::typed`). Run on copies of two repositories:
+optilint had 15 `any` values (`JSON.parse`, TypeScript's config readers, `workerData`) and 3 files in no project,
+psx-music none and 2 files in no project. Each was read by hand, with no false positive.
+
+Not flagged:
+
+- A method call on a local that holds an outside object.
+- A value passed on without being bound, such as `f(JSON.parse(x))`.
+- An assignment to a `let` declared without a type.
 
 ## Open
 
-- The rule's name and its key in `archagent.toml`.
-- Installing TypeScript in CI.
-- Several worktrees at once: one server each or one shared.
+- Each check starts its own server, also in the daemon.
+- Grouping the places of one cause into one finding.
+- Installing TypeScript in CI. Until then the real-server tests are ignored there.

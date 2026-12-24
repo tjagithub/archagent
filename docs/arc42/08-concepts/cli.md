@@ -141,7 +141,7 @@ user file when it loads a repository, so a change reaches it at its next reload.
 both read the environment, then the file; the launcher reads `[update]` written as a table or as `update.` keys.
 
 For types (ADR 20), `archagent.toml` names the version (`[types] typescript = "7.1.2"`) and the machine names the binary:
-`[types] tsc = ["/path/to/tsc"]` in the user file, one per version, or `ARCHAGENT_TSC`, which then stands alone.
+`[types] tsc = ["/path/to/tsc"]` in the user file, one per version, or `ARCHAGENT_TSC`, which then stands alone. A daemon reads that variable from its own environment.
 
 Nothing is installed by hand. `plugin/bin/archagent` runs `$ARCHAGENT_HOME/bin/archagent` (default
 `~/.local/share/archagent`). The first time, it downloads the latest GitHub release of `$ARCHAGENT_REPO` (default

@@ -27,7 +27,8 @@ paths = ["src/domain/**"]
 complexity = { level = "enforce", max_cognitive = 10 }
 ```
 
-Built-in rules. The first four judge imports and default to `enforce`; the others default to `warn`:
+Built-in rules. The first four judge imports and default to `enforce`; `types:any-crossing`
+defaults to `off`, and the others to `warn`:
 
 - `layers`: `[[layer]]` blocks with `may_import` and `deny_packages`. In TypeScript, `import()`, type imports, bundler
   queries (`./w.ts?worker`) and JSON files count like any import, here and in `cycles`.
@@ -40,6 +41,10 @@ Built-in rules. The first four judge imports and default to `enforce`; the other
 - `coupling` (warns): an import between files that different rule files judge. It states the fact, with no fix.
 - `signature:<name>`: overlap signatures (see [Vectors](vectors.md)). `signature:homonym` reads `[[context]]` blocks.
 - `complexity`: cognitive complexity per function against `max_cognitive` (15).
+- `types:any-crossing` (off): an `any` that enters a `.ts` file from outside: an import, the result of a call into
+  another layer, package or global, or a parameter of an export. Casts and annotations are accepted. It needs
+  `[types] typescript` (ADR 20). A covered file that no `tsconfig.json` includes is a finding. So are types that are
+  unavailable, so at `enforce` a check that could not run fails.
 
 - Levels merge through the view tree (see Views).
 - Modules declare dependencies. A module whose dependency is off is turned off, with one notice.

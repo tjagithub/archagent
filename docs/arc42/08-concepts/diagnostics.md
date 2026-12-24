@@ -30,7 +30,7 @@ src/core/invoice.ts:6  `parse` from 'foobar' returns `any`. `core` requires stri
   clear  what `core` receives from `parse` has a type that is not `any`
 ```
 
-No `any` rule exists yet; the example shows the shape.
+`types:any-crossing` follows this shape in one line per finding, without grouping the places of one cause.
 
 ## Not yet so
 
