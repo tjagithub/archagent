@@ -57,3 +57,5 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
   subagent a write scope ("these crates, test code only") that the hook enforces; "test code only" needs the line above.
 - A folder's `archagent.toml` that is written while the daemon loads that worktree's engine, as during a checkout, is
   seen only if the watcher reports it. The root file is reread at each use.
+- The SKOS vocabulary (ADR 10) is not built and is in no milestone, so `homonym` has no preferred names to check
+  against and a claim cannot name a concept.

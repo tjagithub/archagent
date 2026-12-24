@@ -140,3 +140,7 @@ below. Reference that stays true goes to its own file instead:
 - session start: choose a fix with the other places in mind (`feat/intro-same-cause`)
 - wording rules for findings (`docs/message-style`)
 - ADR 20, types from TypeScript's server: review and Rust client test (`docs/adr-types`)
+
+## [2026-12-24](2026-12-24.md)
+
+- milestone 3 closed; concept claims wait for a vocabulary (`docs/close-m3`)
