@@ -35,6 +35,32 @@ fn an_edit_claims_a_new_file_but_no_ignored_one_and_nothing_twice() {
 }
 
 #[test]
+fn an_edit_in_two_places_leaves_what_lies_between_to_another_session() {
+    let r = Repo::new();
+    let (a, b) = (r.session(), r.session());
+    let old = "export const x = 1;\nexport const y = 1;\nexport const z = 1;\n";
+    r.put(PATH, old);
+    let held = format!("symbol:{PATH}#y");
+    claim(&r, &a, &held);
+    let text = old.replace("x = 1", "x = 2").replace("z = 1", "z = 2");
+    assert!(edit(&r.state, &b, &r.dir, PATH, &text).unwrap().is_empty(), "y stays as it is");
+    assert_eq!(scopes(&r), [held, format!("symbol:{PATH}#x"), format!("symbol:{PATH}#z")]);
+    assert_eq!(edit(&r.state, &b, &r.dir, PATH, &text.replace("y = 1", "y = 2")).unwrap().len(), 1);
+}
+
+#[test]
+fn an_edit_of_a_document_claims_each_place_it_changes() {
+    let r = Repo::new();
+    let s = r.session();
+    // No adapter reads .gitignore, and the repository commits it.
+    let old = std::fs::read_to_string(r.dir.join(".gitignore")).unwrap();
+    let text = format!("first/\n{old}last/\n");
+    assert!(edit(&r.state, &s, &r.dir, ".gitignore", &text).unwrap().is_empty());
+    let end = old.lines().count() + 1;
+    assert_eq!(scopes(&r), ["lines:.gitignore:1-0".to_string(), format!("lines:.gitignore:{end}-{}", end - 1)]);
+}
+
+#[test]
 fn an_asked_edit_waits_until_the_file_changes_and_is_shared_only_when_written_as_asked() {
     let text = "export const order = 2;\n";
     for (written, shared, waits) in [(None, false, true), (Some("other\n"), false, false), (Some(text), true, false)] {

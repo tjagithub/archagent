@@ -13,9 +13,16 @@ pub fn moves(old: &str, new: &str) -> Vec<Move> {
     let ended = |t: &str| format!("{}\n", t.replace("\r\n", "\n"));
     let (old, new) = (ended(old), ended(new));
     let input = InternedInput::new(old.as_str(), new.as_str());
-    let diff = Diff::compute(Algorithm::Histogram, &input);
+    let mut diff = Diff::compute(Algorithm::Histogram, &input);
+    // Text that fits in several places goes to the last one, so a method added after another is not inside it.
+    diff.postprocess_no_heuristic(&input);
     let span = |r: std::ops::Range<u32>| Change { first: r.start + 1, last: r.end };
     diff.hunks().map(|h| Move { old: span(h.before), new: span(h.after) }).collect()
+}
+
+/// The lines of `old` that an edit to `new` replaces, each block apart.
+pub fn changes(old: &str, new: &str) -> Vec<Change> {
+    moves(old, new).into_iter().map(|m| m.old).collect()
 }
 
 impl Repo {

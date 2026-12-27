@@ -31,17 +31,6 @@ pub struct Change {
     pub last: u32,
 }
 
-/// The one region that differs, after the lines both texts share at the start and the end. None when equal.
-pub fn change(old: &str, new: &str) -> Option<Change> {
-    if old == new {
-        return None;
-    }
-    let (a, b): (Vec<&str>, Vec<&str>) = (old.split('\n').collect(), new.split('\n').collect());
-    let head = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
-    let tail = a[head..].iter().rev().zip(b[head..].iter().rev()).take_while(|(x, y)| x == y).count();
-    Some(Change { first: head as u32 + 1, last: (a.len() - tail) as u32 })
-}
-
 impl Change {
     /// The change falls inside lines `line..=end`. An insertion at either edge is beside it, not in it.
     pub fn hits(&self, (line, end): (u32, u32)) -> bool {
@@ -71,15 +60,18 @@ pub fn created(old: &[Symbol], new: &[Symbol]) -> Vec<String> {
     out
 }
 
-/// What an edit should claim: the innermost symbols it changes and the outermost it creates.
+/// What an edit should claim: the innermost symbols that each change falls in and the outermost it creates.
 /// Text inserted into a type to add a member claims the member, not the type.
-pub fn to_claim(old: &[Symbol], new: &[Symbol], change: Change) -> Vec<String> {
+pub fn to_claim(old: &[Symbol], new: &[Symbol], changes: &[Change]) -> Vec<String> {
     let mut made = created(old, new);
     let all = made.clone();
     made.retain(|m| !all.iter().any(|o| o != m && within(m, o)));
-    let insertion = change.last < change.first;
-    let mut out = touched(old, change);
-    out.retain(|t| !(insertion && made.iter().any(|m| within(m, t))));
+    let mut out = Vec::new();
+    for change in changes {
+        let insertion = change.last < change.first;
+        let hit = touched(old, *change).into_iter();
+        out.extend(hit.filter(|t| !(insertion && made.iter().any(|m| within(m, t)))));
+    }
     out.extend(made);
     out.sort();
     out.dedup();

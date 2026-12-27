@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use archagent_core::symbols;
 use archagent_rules::Graph;
-use archagent_snapshot::Snapshot;
+use archagent_snapshot::{Snapshot, line_changes};
 
 use crate::{Engine, Report, Result, facts};
 
@@ -34,12 +34,12 @@ impl Engine {
 }
 
 impl Changes {
-    /// The change falls in the lines of `name`, as `path` was before it. A file added or deleted changes whole.
+    /// A change falls in the lines of `name`, as `path` was before it. A file added or deleted changes whole.
     pub fn edits(&self, path: &str, name: &str) -> bool {
         match (self.before.get(path), self.after.get(path)) {
             (Some(old), Some(new)) => {
                 let spans = symbols::spans(&facts(path, old).symbols, name);
-                symbols::change(old, new).is_some_and(|c| spans.into_iter().any(|s| c.hits(s)))
+                line_changes(old, new).iter().any(|c| spans.iter().any(|s| c.hits(*s)))
             }
             (old, new) => old.is_some() || new.is_some(),
         }

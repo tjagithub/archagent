@@ -43,6 +43,10 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
 - The daemon does not recheck when a linked file that no adapter reads, such as an image, is deleted.
 - `/clear` ends the session only in the repository of the conversation's directory; one it also edited in another
   repository keeps it until the process exits. Claude Code gives `SessionEnd` 1.5 s, so a busy daemon may miss it.
+- A claim outlives the commit of the work it protects, until its session ends. In a shared worktree the notice then says
+  that the edit may be the claimant's, though its work is committed.
+- A conversation that Claude Code continues in another process (`continued-in` in the transcript) gets a new session.
+  The old one keeps its claims while its process runs, so the conversation meets its own claims.
 - The blob-ID cache never evicts entries.
 - The daemon's footprint stays at its high-water mark (about 28 MB on zod, 4.4 MB live): macOS malloc keeps
   fragmented regions and ignores pressure relief. Fewer long-lived allocations amid parse churn would help.

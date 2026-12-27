@@ -10,7 +10,7 @@ use archagent_core::lines;
 use archagent_core::runtime::Resolved;
 use archagent_core::symbols::{self, Change};
 use archagent_engine::{Changes, Engine, Notice, Report, is_source};
-use archagent_snapshot::{Repo, Spec};
+use archagent_snapshot::{Repo, Spec, line_changes};
 use archagent_store::{Claim, NewClaim};
 use serde_json::Value;
 
@@ -106,7 +106,7 @@ fn met(
     let Some((_, name)) = symbols::scope(&claim.scope) else {
         let held = |old: &str, new: &str| {
             let span = crate::placed::span(&engine.repo, claim, old)?;
-            Some(symbols::change(old, new).is_some_and(|c| lines::hits(c, span)))
+            Some(line_changes(old, new).into_iter().any(|c| lines::hits(c, span)))
         };
         // A file added or deleted, or lines that cannot be placed, change whole.
         let met = changes.texts(path).and_then(|(old, new)| held(old, new)).unwrap_or(true);

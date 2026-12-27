@@ -20,6 +20,15 @@ proptest! {
 }
 
 #[test]
+fn each_block_is_a_change_of_its_own() {
+    let at = |first, last| Change { first, last };
+    assert_eq!(changes("a\nb\nc", "a\nb\nc"), []);
+    assert_eq!(changes("a\nb\nc\nd", "A\nb\nc\nD"), [at(1, 1), at(4, 4)]);
+    assert_eq!(changes("a\nb\nc", "a\nb\nx\nc"), [at(3, 2)], "an insertion is the place before a line");
+    assert_eq!(changes("f {\n}\nz", "f {\n}\ng {\n}\nz"), [at(3, 2)], "after f, not inside it");
+}
+
+#[test]
 fn line_endings_do_not_count() {
     assert!(moves("a\nb\n", "a\r\nb\r\n").is_empty());
 }

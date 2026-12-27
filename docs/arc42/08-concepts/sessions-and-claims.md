@@ -59,6 +59,7 @@
   documented interface. archagent renames no session.
 - An edit (`PreToolUse` on `Edit` and `Write`) claims the symbols it changes or creates, `symbol:<path>#<name>`, with
   the reason `first edit: <path>`. Symbols that a claim of the session, or one shared with it, covers are left out.
+  - Each changed block of the file counts apart, here and in a check; what lies between two blocks is not changed.
   - The innermost symbol counts: `Plan.stop`, not `Plan`. A method added to a class claims the method only.
   - A file no adapter reads (Markdown, TOML) is claimed by `lines:`, the committed lines that the change replaces.
     Inserted text claims the place it went to (`12-11`: before line 12).
@@ -80,8 +81,7 @@
   card, which lists the sharers after the owner.
 - Limits: in one worktree, text that two sessions insert at the same place cannot be told apart: a change of it asks
   each of them about the other. The asked edits live in the daemon's memory, so a restart forgets them and the next edit asks again. Two
-  sessions whose edits of one symbol come at the same moment can both claim it. When a
-  file has two changes, a check counts every line between them as changed.
+  sessions whose edits of one symbol come at the same moment can both claim it.
 
 **The trial merge (milestone 5, ADR 18, step 4):** sessions in different worktrees stay mergeable.
 

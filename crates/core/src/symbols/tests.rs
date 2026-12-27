@@ -16,15 +16,6 @@ fn scopes_parse() {
 }
 
 #[test]
-fn change_is_the_region_between_shared_lines() {
-    assert_eq!(change("a\nb\nc", "a\nb\nc"), None);
-    assert_eq!(change("a\nb\nc", "a\nB\nc"), Some(Change { first: 2, last: 2 }));
-    // Inserting a line before `c`.
-    assert_eq!(change("a\nb\nc", "a\nb\nx\nc"), Some(Change { first: 3, last: 2 }));
-    assert_eq!(change("a\nb\nc", "a\nc"), Some(Change { first: 2, last: 2 }));
-}
-
-#[test]
 fn an_insertion_hits_inside_a_span_only() {
     let at = |first| Change { first, last: first - 1 };
     assert!(at(3).hits((2, 4)));
@@ -50,10 +41,13 @@ fn a_type_covers_its_members_and_touched_keeps_the_innermost() {
 fn an_edit_claims_the_members_it_changes_or_adds() {
     let old = [sym("A", 1, 10), sym("A.run", 2, 4), sym("A.stop", 6, 8)];
     let added = [sym("A", 1, 14), sym("A.run", 2, 4), sym("A.stop", 6, 8), sym("A.go", 10, 12)];
-    assert_eq!(to_claim(&old, &added, Change { first: 10, last: 9 }), ["A.go"], "not A, which holds the others");
-    assert_eq!(to_claim(&old, &added, Change { first: 9, last: 9 }), ["A", "A.go"], "a line of A changed too");
-    assert_eq!(to_claim(&old, &old, Change { first: 3, last: 7 }), ["A.run", "A.stop"]);
-    assert_eq!(to_claim(&[], &old, Change { first: 1, last: 0 }), ["A"], "a new type covers its members");
+    assert_eq!(to_claim(&old, &added, &[Change { first: 10, last: 9 }]), ["A.go"], "not A, which holds the others");
+    assert_eq!(to_claim(&old, &added, &[Change { first: 9, last: 9 }]), ["A", "A.go"], "a line of A changed too");
+    assert_eq!(to_claim(&old, &old, &[Change { first: 3, last: 7 }]), ["A.run", "A.stop"]);
+    let apart = [Change { first: 3, last: 3 }, Change { first: 12, last: 12 }];
+    let three = [sym("a", 1, 4), sym("b", 5, 8), sym("c", 11, 13)];
+    assert_eq!(to_claim(&three, &three, &apart), ["a", "c"], "not b, which lies between");
+    assert_eq!(to_claim(&[], &old, &[Change { first: 1, last: 0 }]), ["A"], "a new type covers its members");
 }
 
 #[test]
@@ -82,10 +76,6 @@ fn a_claim_on_a_path_with_a_hash_round_trips() {
 
 const NAMES: [&str; 7] = ["A", "A.run", "A.stop", "Ab", "B", "B.x", "c"];
 
-fn text() -> impl Strategy<Value = String> {
-    prop::collection::vec(prop::sample::select(vec!["a", "b", "c", ""]), 0..8).prop_map(|l| l.join("\n"))
-}
-
 fn name() -> impl Strategy<Value = &'static str> {
     prop::sample::select(NAMES.to_vec())
 }
@@ -101,28 +91,6 @@ fn member_of(name: &str, of: &str) -> bool {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
-
-    #[test]
-    fn change_is_none_exactly_when_the_texts_are_equal(old in text(), new in text()) {
-        prop_assert_eq!(change(&old, &new).is_none(), old == new);
-    }
-
-    #[test]
-    fn change_keeps_the_longest_shared_head_and_tail(old in text(), new in text()) {
-        let Some(Change { first, last }) = change(&old, &new) else { return Ok(()) };
-        let (a, b): (Vec<&str>, Vec<&str>) = (old.split('\n').collect(), new.split('\n').collect());
-        let (head, tail, short) = (first as usize - 1, a.len() - last as usize, a.len().min(b.len()));
-        prop_assert!(head + tail <= short);
-        prop_assert_eq!(&a[..head], &b[..head]);
-        prop_assert_eq!(&a[a.len() - tail..], &b[b.len() - tail..]);
-        prop_assert!(head == short || a[head] != b[head], "the head is as long as it can be");
-        prop_assert!(head + tail == short || a[a.len() - tail - 1] != b[b.len() - tail - 1], "so is the tail");
-    }
-
-    #[test]
-    fn change_starts_at_the_same_line_both_ways(old in text(), new in text()) {
-        prop_assert_eq!(change(&old, &new).map(|c| c.first), change(&new, &old).map(|c| c.first));
-    }
 
     #[test]
     fn a_replacement_hits_the_spans_it_shares_a_line_with(first in 1u32..12, len in 0u32..4, line in 1u32..12, size in 0u32..4) {
@@ -163,7 +131,7 @@ proptest! {
         old in symbols(), new in symbols(), first in 1u32..25, len in 0u32..5,
     ) {
         let c = Change { first, last: first + len - 1 };
-        let (hit, made, got) = (touched(&old, c), created(&old, &new), to_claim(&old, &new, c));
+        let (hit, made, got) = (touched(&old, c), created(&old, &new), to_claim(&old, &new, &[c]));
         prop_assert!(got.windows(2).all(|w| w[0] < w[1]));
         prop_assert!(got.iter().all(|n| hit.contains(n) || made.contains(n)));
         prop_assert!(made.iter().all(|m| got.iter().any(|g| within(m, g))), "{:?} lacks one of {:?}", got, made);

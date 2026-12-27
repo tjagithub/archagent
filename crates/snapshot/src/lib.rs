@@ -11,7 +11,7 @@ mod range;
 mod worktrees;
 
 pub use git::blob_id;
-pub use lines::moves as line_moves;
+pub use lines::{changes as line_changes, moves as line_moves};
 pub use merge::Trial;
 pub use notes::NOTES_REF;
 pub use range::{Spec, parse_range};

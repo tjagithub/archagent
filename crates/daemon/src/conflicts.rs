@@ -11,7 +11,7 @@ use archagent_core::facts::Symbol;
 use archagent_core::lines;
 use archagent_core::symbols::{self, Change};
 use archagent_engine::is_source;
-use archagent_snapshot::{Repo, Spec, line_moves};
+use archagent_snapshot::{Repo, Spec, line_changes, line_moves};
 use archagent_store::{Claim, NewClaim};
 
 use crate::claims::{lineage, others};
@@ -59,15 +59,15 @@ pub(crate) fn settle(state: &State, session: &str) -> Result<(), RpcError> {
 }
 
 /// A claim covers an edit of its file; one on a symbol or lines only when the changed lines fall inside them.
-fn hits(repo: &Repo, claim: &Claim, old: &str, change: Option<Change>, before: &dyn Fn() -> Vec<Symbol>) -> bool {
+fn hits(repo: &Repo, claim: &Claim, old: &str, changes: &[Change], before: &dyn Fn() -> Vec<Symbol>) -> bool {
     if let Some((_, name)) = symbols::scope(&claim.scope) {
-        return change.is_some_and(|c| symbols::spans(&before(), name).into_iter().any(|s| c.hits(s)));
+        return symbols::spans(&before(), name).into_iter().any(|s| changes.iter().any(|c| c.hits(s)));
     }
     if lines::scope(&claim.scope).is_none() {
         return true;
     }
     // Lines that cannot be placed count as the whole file.
-    crate::placed::span(repo, claim, old).is_none_or(|held| change.is_some_and(|c| lines::hits(c, held)))
+    crate::placed::span(repo, claim, old).is_none_or(|held| changes.iter().any(|c| lines::hits(*c, held)))
 }
 
 /// Runs in the pool: other sessions' claims that cover `path`, which would get `text`. Without any, the session
@@ -85,12 +85,12 @@ pub(crate) fn edit(state: &State, session: &str, root: &Path, path: &str, text: 
     let config = &engine.policy.config;
     let paths: Vec<&str> = snap.files.keys().map(String::as_str).chain([path]).collect();
     let old = std::fs::read_to_string(root.join(path)).unwrap_or_default();
-    let change = symbols::change(&old, text);
+    let changes = line_changes(&old, text);
     let parsed = OnceCell::new();
     let before = || parsed.get_or_init(|| archagent_engine::facts(path, &old).symbols).clone();
     let covers = |c: &Claim| {
         files(&c.scope, config, paths.iter().copied()).is_ok_and(|f| f.contains(path))
-            && hits(&engine.repo, c, &old, change, &before)
+            && hits(&engine.repo, c, &old, &changes, &before)
     };
     let others = others(state, Some(session))?;
     let mut holders = Vec::new();
@@ -124,7 +124,8 @@ pub(crate) fn edit(state: &State, session: &str, root: &Path, path: &str, text: 
     if mine.iter().copied().filter(whole).any(covers) {
         return Ok(vec![]);
     }
-    let edit = Edit { path, old: &old, text, change, listed: is_source(path) && snap.files.contains_key(path) };
+    let edit =
+        Edit { path, old: &old, text, changes: &changes, listed: is_source(path) && snap.files.contains_key(path) };
     let (scopes, blob) = wanted(&engine.repo, &edit, &mine)?;
     for scope in &scopes {
         let reason = Some(format!("first edit: {path}"));
@@ -143,14 +144,14 @@ struct Edit<'a> {
     path: &'a str,
     old: &'a str,
     text: &'a str,
-    change: Option<Change>,
+    changes: &'a [Change],
     /// Among the source files of the snapshot.
     listed: bool,
 }
 
 /// The scopes an edit claims beyond those in `mine`, and the blob that `lines:` scopes count in.
 fn wanted(repo: &Repo, edit: &Edit, mine: &[&Claim]) -> Result<(Vec<String>, Option<String>), RpcError> {
-    let Edit { path, old, text, change, listed } = *edit;
+    let Edit { path, old, text, changes, listed } = *edit;
     let committed = if is_source(path) { Ok(None) } else { repo.committed(path) };
     if let Some((blob, base)) = committed.map_err(|e| rpc_error(ENGINE_ERROR, e))? {
         let here = |c: &&&Claim| lines::scope(&c.scope).is_some_and(|(p, _)| p == path);
@@ -159,15 +160,17 @@ fn wanted(repo: &Repo, edit: &Edit, mine: &[&Claim]) -> Result<(Vec<String>, Opt
             spans.any(|h| lines::holds(h, span))
         };
         let moves = line_moves(&base, old);
-        let span = change.filter(|c| !held(*c)).map(|c| lines::claim(path, lines::back(c, &moves)));
-        return Ok((span.into_iter().collect(), Some(blob)));
+        let free = changes.iter().filter(|c| !held(**c));
+        let mut scopes: Vec<String> = free.map(|c| lines::claim(path, lines::back(*c, &moves))).collect();
+        // Two changes inside lines the worktree already changed go back to the same committed lines.
+        scopes.dedup();
+        return Ok((scopes, Some(blob)));
     }
     if !listed {
         return Ok((vec![file(path)], None));
     }
     let (before, after) = (archagent_engine::facts(path, old).symbols, archagent_engine::facts(path, text).symbols);
-    let names = change.map(|c| symbols::to_claim(&before, &after, c)).unwrap_or_default();
-    Ok((unheld(path, names, mine), None))
+    Ok((unheld(path, symbols::to_claim(&before, &after, changes), mine), None))
 }
 
 /// Scopes for the `names` in `path` that no symbol claim in `mine` covers.

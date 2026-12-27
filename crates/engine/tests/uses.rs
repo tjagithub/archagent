@@ -70,3 +70,16 @@ fn an_edit_is_of_the_symbol_whose_lines_change() {
     assert!(c.edits("src/gone.ts", "Plan.stop"), "a deleted file changes whole");
     assert!(!c.edits("src/domain/file1.ts", "FOOBAR"), "not touched");
 }
+
+#[test]
+fn a_symbol_between_two_changes_is_not_edited() {
+    let tmp = repo("");
+    let d = tmp.path();
+    let text = "export const a = 1;\nexport const b = 1;\nexport const c = 1;\n";
+    put(d, "src/plan.ts", text);
+    commit(d);
+    put(d, "src/plan.ts", &text.replace("a = 1", "a = 2").replace("c = 1", "c = 2"));
+    let c = changes(d);
+    assert!(c.edits("src/plan.ts", "a") && c.edits("src/plan.ts", "c"));
+    assert!(!c.edits("src/plan.ts", "b"));
+}
