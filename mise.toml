@@ -23,7 +23,7 @@ run = ["claude plugin validate .", "claude plugin test"]
 
 [tasks.ci]
 description = "Everything a release needs to pass"
-depends = ["test", "lint", "check", "plugin"]
+depends = ["test", "lint", "check", "plugin", "upgrade"]
 
 [tasks.update]
 description = "Install the newest archagent release now, past the daily check"

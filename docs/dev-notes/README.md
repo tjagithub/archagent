@@ -151,3 +151,7 @@ below. Reference that stays true goes to its own file instead:
 ## [2026-12-27](2026-12-27.md)
 
 - changed blocks count apart for claims (`fix/claim-blocks`)
+
+## [2026-12-28](2026-12-28.md)
+
+- a release must survive an update from the last one (`test/release-upgrade`)

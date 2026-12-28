@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+#MISE description="Update a live session from the last release to a release build of this checkout"
+set -euo pipefail
+
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64) target=aarch64-apple-darwin ;;
+  Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
+  *) echo "upgrade: no release for this machine" >&2 && exit 1 ;;
+esac
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+
+tag=$(gh release view --json tagName --jq .tagName)
+gh release download "$tag" --pattern "archagent-$target.tar.gz*" --dir "$dir"
+(cd "$dir" && shasum -a 256 -c "archagent-$target.tar.gz.sha256" >/dev/null)
+tar -xzf "$dir/archagent-$target.tar.gz" -C "$dir"
+
+cargo build -q --release --locked -p archagent
+built=$(cargo metadata --no-deps --format-version 1 | jq -r .target_directory)/release/archagent
+echo "upgrade: from $tag to this checkout"
+export ARCHAGENT_OLD_BIN=$dir/archagent ARCHAGENT_NEW_BIN=${ARCHAGENT_NEW_BIN:-$built}
+cargo nextest run -p archagent --test upgrade

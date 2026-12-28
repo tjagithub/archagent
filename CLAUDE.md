@@ -20,7 +20,7 @@ Keep `docs/dev-notes/` current as you work: add an entry to the day's file (`YYY
 - Profile: build with `--release --features hotpath`; environment and reading notes in `docs/dev-notes/profiling.md`.
 - Release: `mise run release X.Y.Z` (`mise-tasks/release`): checks main is clean and not behind, runs `mise run ci`,
   bumps `Cargo.toml`, `Cargo.lock` and `plugin.json`, regenerates `crates/cli/archagent.usage.kdl`, commits, tags and pushes; `.github/workflows/release.yml` publishes.
-  Ask before running it (it pushes; CI minutes). `mise tasks` lists the others, such as `ci`, `coverage` and `update`.
+  Ask before running it (it pushes; CI minutes). `mise run upgrade`, part of `ci`, updates a live session from the last release to a release build. `mise tasks` lists the others.
 - Binary: `target/debug/archagent`. Smoke tests use a `mktemp -d` git repo; stop any daemon they start (`archagent -C <dir> daemon stop`).
 
 ## Conventions
