@@ -1,72 +1,41 @@
-# archagent
+<h1 align="center">archagent</h1>
 
-**Architecture rules that coding agents can't talk their way past.**
+<p align="center">Keep coding agents on your architecture.<br>
+<a href="docs/arc42/08-concepts/modules.md">Rules</a> · <a href="docs/arc42/08-concepts/cli.md">CLI</a> · <a href="plugin/README.md">Claude Code plugin</a> · <a href="docs/roadmap/README.md">Roadmap</a></p>
 
-Coding agents write working code quickly, and quietly wear down the structure around it: a domain type that imports the
-database, a second definition of the same constant, two sessions rewriting one function. archagent checks every change
-against rules you commit, refuses the edits that break a boundary, and tells the agent how to fix them.
+An architecture checker for TypeScript, Rust and Markdown, built for coding agents. It refuses edits that break your layers and catches what drifts: import cycles, broken links, duplicate definitions, constants with two values, functions that are too complex.
 
-It is one Rust binary with a Claude Code plugin. It is deterministic: the same code and rules give the same findings,
-with no model involved.
+- **Deterministic:** the same code and rules give the same findings. No model is involved.
+- **Refused before it's written:** an edit with a forbidden import never reaches the file, and the agent is told how to fix it.
+- **Only what got worse:** findings compare a change with its base, so an old codebase can adopt it without a cleanup first.
+- **Safe in parallel:** an edit claims the symbols it changes, and one that wouldn't merge with another session's worktree is refused.
+- **Hard to loosen:** an agent's edit to the rules file goes to you, and the change is still checked against the rules it started from.
 
-## See it work
+## Usage
 
-Your rules say that `domain` may not import `db`. An agent tries it anyway:
+Install the Claude Code plugin (2.1.287 or later). The repository is private, so [`gh`](https://cli.github.com) needs a login that can read it:
+
+```sh
+gh repo clone tjagithub/archagent
+claude plugin marketplace add ./archagent
+claude plugin install archagent@archagent
+```
+
+Then run `/archagent:init` in your project. Claude proposes layers, writes `archagent.toml` once you agree, and every session is checked after you commit it.
+
+When an agent imports `db` from `domain`, it gets this instead of a written file:
 
 ```text
 archagent refused this edit. Nothing was written.
   src/domain/order.ts:1  src/domain/order.ts (domain) imports src/db/orders.ts (db). Layer domain may import only: domain
     fix: Move the code it needs into a layer that domain and db may both import (domain), or depend on an interface owned by domain and implement it in db.
-    key: layers:src/domain/order.ts:src/db/orders.ts
-The task can go on: apply the fix, then make this edit without the import.
 ```
 
-The agent gets the reason and a way forward, and you don't have to catch it in review.
+## Rules
 
-## What you get
-
-- **Boundaries that hold.** Declare your layers and what each may import. Forbidden imports are refused before they are
-  written; import cycles and imports of missing files are caught before the agent finishes.
-- **Only what the change made worse.** Findings compare your work with its base, so you can adopt archagent in an old
-  codebase without fixing it first.
-- **Parallel sessions that stay mergeable.** An edit claims the symbols it changes. Another session that touches them
-  has to ask, and an edit that would not merge with another worktree is refused.
-- **Early warning on drift.** Complex functions, duplicate definitions, constants with two values, and one name used for
-  two different things.
-- **Docs that work.** Broken links and anchors, Markdown that its renderer does not show, and malformed `SKILL.md` files.
-- **Rules that agents can't loosen unnoticed.** An edit to `archagent.toml` goes to you, and a change is also held to the
-  rules it started from.
-- **A live view.** In Claude Code, a card above the prompt shows worktrees, findings and claims as they change.
-
-It never rewrites your code. It reports or refuses, and whoever wrote the code decides how to fix it.
-
-## Get started
-
-You need Claude Code 2.1.287 or later, and [`gh`](https://cli.github.com) logged in to an account that can read this
-private repository.
-
-1. Install the plugin:
-
-   ```sh
-   gh repo clone tjagithub/archagent
-   claude plugin marketplace add ./archagent
-   claude plugin install archagent@archagent
-   ```
-
-2. Start Claude Code in your project and run `/archagent:init`. Claude proposes layers from your workspace, explains them,
-   and writes `archagent.toml` once you agree.
-3. Commit `archagent.toml`. From then on, every session in the repository is checked.
-
-The first run downloads the latest release to `~/.local/share/archagent/bin/archagent`, and it keeps itself up to date.
-Releases cover macOS on Apple silicon and Linux on x86-64; elsewhere it builds from the checkout, which needs `cargo`.
-
-## Write your rules
+Layers say what may import what:
 
 ```toml
-[modules]
-layers = { level = "enforce" }
-complexity = { level = "warn", max_cognitive = 15 }
-
 [[layer]]
 name = "domain"
 paths = ["src/domain/**"]
@@ -75,44 +44,37 @@ paths = ["src/domain/**"]
 name = "db"
 paths = ["src/db/**"]
 may_import = ["domain"]
-
-[[view]]
-name = "legacy"
-paths = ["legacy/**"]
-layers = "warn"
 ```
 
-Each rule is `off`, `observe`, `warn` or `enforce`, and a `[[view]]` sets other levels for some paths.
-`archagent init` starts you from a template: `rust-workspace`, `ts-monorepo` or `hexagonal`. See
-[all rules and levels](docs/arc42/08-concepts/modules.md).
+Every rule has a level, which a `[[view]]` can change for some paths:
 
-## Use it from the command line
+| Level | What happens | Default for |
+|---|---|---|
+| `enforce` | the check fails, and the agent keeps working until it has dealt with it | `layers`, `cycles`, `unresolved`, `package-paths` |
+| `warn` | the agent is told once | `complexity`, `signature:duplicate-definition` |
+| `observe` | recorded, no message | |
+| `off` | not computed | `types:any-crossing` |
 
-The checks need no agent, so they also run in a terminal or in CI. Put `~/.local/share/archagent/bin` on your `PATH`
-first:
+## Command line and CI
+
+The plugin downloads the binary to `~/.local/share/archagent/bin` on first use. With that on your `PATH`:
 
 ```sh
-archagent check run                                      # your uncommitted and branch work against its base
-archagent --no-daemon check run origin/main...HEAD       # a branch in CI, without the daemon
-archagent view show src/domain/order.ts                  # the rules for one path
-archagent claim list                                     # what other sessions are working on
+archagent check run                                  # check your change against its base
+archagent --no-daemon check run origin/main...HEAD   # check a branch in CI
+archagent init --dry-run                             # preview a starter archagent.toml
+archagent view show src/domain/order.ts              # show the rules for one path
 ```
 
-`check run` exits 1 when an enforced finding is new or worse. Add `--json` for output that scripts can read. See the
-[CLI reference](docs/arc42/08-concepts/cli.md).
+`check run` exits 1 when an enforced finding is new or worse. `--json` prints output for scripts.
 
-## What it supports
+Releases cover macOS on Apple silicon and Linux on x86-64. Elsewhere, the plugin builds from the checkout with `cargo`.
 
-- **Languages:** TypeScript, Rust and Markdown.
-- **Agents:** Claude Code, through the plugin. Any other agent can call the CLI.
-- **Platforms:** macOS and Linux, in a git repository.
+## Documentation
 
-archagent is at 0.5 and still changing. Shell edits are checked when the agent finishes, not before they are written. The
-other limits are in [known gaps](docs/roadmap/gaps.md).
-
-## Learn more
-
-- [The Claude Code plugin](plugin/README.md): the card, the `/archagent` pane and install options
-- [Sessions and claims](docs/arc42/08-concepts/sessions-and-claims.md): how parallel agents stay out of each other's way
-- [Architecture](docs/arc42/README.md) and [decision records](docs/adr/README.md): how it is built, and why
-- [Roadmap](docs/roadmap/README.md): what is done and what comes next
+- [Rules and levels](docs/arc42/08-concepts/modules.md): every built-in rule and how to configure it.
+- [CLI](docs/arc42/08-concepts/cli.md): commands, hooks, settings and updates.
+- [Claude Code plugin](plugin/README.md): the live card, the `/archagent` pane and install options.
+- [Sessions and claims](docs/arc42/08-concepts/sessions-and-claims.md): how parallel agents stay out of each other's way.
+- [Architecture](docs/arc42/README.md) and [decisions](docs/adr/README.md): how it is built, and why.
+- [Known gaps](docs/roadmap/gaps.md): what it doesn't catch yet.
