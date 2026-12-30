@@ -48,9 +48,9 @@ may_import = ["domain"]
 
 Every rule has a level, which a `[[view]]` can change for some paths:
 
-| Level | What happens | Default for |
+| Level | What happens | Default for, among others |
 |---|---|---|
-| `enforce` | the check fails, and the agent keeps working until it has dealt with it | `layers`, `cycles`, `unresolved`, `package-paths` |
+| `enforce` | the check fails, and the agent is sent back once to fix it | `layers`, `cycles`, `unresolved`, `package-paths` |
 | `warn` | the agent is told once | `complexity`, `signature:duplicate-definition` |
 | `observe` | recorded, no message | |
 | `off` | not computed | `types:any-crossing` |
@@ -62,7 +62,7 @@ The plugin downloads the binary to `~/.local/share/archagent/bin` on first use. 
 ```sh
 archagent check run                                  # check your change against its base
 archagent --no-daemon check run origin/main...HEAD   # check a branch in CI
-archagent init --dry-run                             # preview a starter archagent.toml
+archagent init --from hexagonal --dry-run            # preview a starter archagent.toml
 archagent view show src/domain/order.ts              # show the rules for one path
 ```
 
