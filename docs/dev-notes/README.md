@@ -155,3 +155,7 @@ below. Reference that stays true goes to its own file instead:
 ## [2026-12-28](2026-12-28.md)
 
 - a release must survive an update from the last one (`test/release-upgrade`)
+
+## [2026-12-31](2026-12-31.md)
+
+- the repository is public (`main`)

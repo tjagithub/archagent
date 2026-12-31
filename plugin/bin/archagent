@@ -49,7 +49,7 @@ sums() {
   fi
 }
 
-# The latest release for this machine, through gh, as the repository is private.
+# The latest release for this machine, through gh, which needs a login even for a public repository.
 download() {
   triple=$(target) || return 1
   command -v gh >/dev/null || return 1

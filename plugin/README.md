@@ -11,7 +11,7 @@ Shows the architecture state of a Claude Code session while it works:
 
 It needs Claude Code 2.1.287 or later, `cargo`, and an `archagent.toml` in the repository. It brings the hooks that
 refuse edits and check each turn; remove any `archagent hook claude` hooks from `.claude/settings.json`, or each event
-runs twice. `bin/archagent` downloads the latest release once (with `gh`; the repository is private) into
+runs twice. `bin/archagent` downloads the latest release once (with `gh`, which needs a login) into
 `~/.local/share/archagent`, and the daemon looks for a newer release once a day; `archagent update check` looks now. Set `ARCHAGENT_SOURCE` to a checkout
 or a git URL to build its `main` instead, in a clone of its own (a minute or two, log in `build.log` there); the daemon
 then rebuilds when `main` moves. Without `gh` or a release, it builds `main` of the checkout around this folder

@@ -145,7 +145,7 @@ For types (ADR 20), `archagent.toml` names the version (`[types] typescript = "7
 
 Nothing is installed by hand. `plugin/bin/archagent` runs `$ARCHAGENT_HOME/bin/archagent` (default
 `~/.local/share/archagent`). The first time, it downloads the latest GitHub release of `$ARCHAGENT_REPO` (default
-`tjagithub/archagent`) with `gh`, as the repository is private. It checks the archive against its `.sha256` file and
+`tjagithub/archagent`) with `gh`, which needs a login even for a public repository. It checks the archive against its `.sha256` file and
 that the binary reports the tag's version. Without `gh` or a release, it builds `main` of the checkout that holds the
 plugin instead.
 
@@ -164,8 +164,8 @@ daily limit, and says what it installed.
 
 A `v*` tag runs `.github/workflows/release.yml`: it builds `aarch64-apple-darwin` and `x86_64-unknown-linux-gnu` and
 attaches `archagent-<target>.tar.gz` with its `.sha256` to the release. The checksum catches a broken download, not a
-forged one. Artifact attestations (`gh attestation verify`) need a public repository or GitHub Enterprise Cloud, so they
-wait until the repository is public.
+forged one. The workflow does not make artifact attestations (`gh attestation verify`) yet; the repository is public, so
+it can.
 
 `check run` also holds a changed worktree to the base's rules: findings that fail there and pass here are
 reported and fail it. A commit since the base with `Archagent-Accept-Rules: <version>` accepts that version of the

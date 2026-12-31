@@ -13,10 +13,10 @@ An architecture checker for TypeScript, Rust and Markdown, built for coding agen
 
 ## Usage
 
-Install the Claude Code plugin (2.1.287 or later). The repository is private, so [`gh`](https://cli.github.com) needs a login that can read it:
+Install the plugin in Claude Code 2.1.287 or later:
 
 ```sh
-gh repo clone tjagithub/archagent
+git clone https://github.com/tjagithub/archagent.git
 claude plugin marketplace add ./archagent
 claude plugin install archagent@archagent
 ```
@@ -57,7 +57,7 @@ Every rule has a level, which a `[[view]]` can change for some paths:
 
 ## Command line and CI
 
-The plugin downloads the binary to `~/.local/share/archagent/bin` on first use. With that on your `PATH`:
+The plugin downloads the binary to `~/.local/share/archagent/bin` on first use, with [`gh`](https://cli.github.com) logged in to any GitHub account. With that folder on your `PATH`:
 
 ```sh
 archagent check run                                  # check your change against its base
@@ -68,7 +68,7 @@ archagent view show src/domain/order.ts              # show the rules for one pa
 
 `check run` exits 1 when an enforced finding is new or worse. `--json` prints output for scripts.
 
-Releases cover macOS on Apple silicon and Linux on x86-64. Elsewhere, the plugin builds from the checkout with `cargo`.
+Releases cover macOS on Apple silicon and Linux on x86-64. Elsewhere, or without `gh`, the plugin builds from the checkout with `cargo`.
 
 ## Documentation
 
