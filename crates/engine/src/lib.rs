@@ -22,7 +22,7 @@ use archagent_core::facts::FileFacts;
 use archagent_core::finding::compare;
 use archagent_core::moves::follow;
 use archagent_core::runtime::Resolved;
-use archagent_core::{Finding, Level, Policy};
+use archagent_core::{Effective, Finding, Level, Policy};
 use archagent_rules::{Analysis, Evaluation, evaluate, missing_link, missing_target};
 use archagent_snapshot::{Repo, Snapshot, SnapshotError, Spec, parse_range};
 use serde::{Deserialize, Serialize};
@@ -258,12 +258,18 @@ impl Engine {
     }
 
     pub fn view_show(&self, path: &str) -> Vec<ViewRow> {
-        self.modules()
-            .into_iter()
-            .map(|m| {
-                let eff = self.policy.effective(&m.name, path);
-                ViewRow { module: m.name, level: eff.level, views: eff.views, params: eff.params }
-            })
-            .collect()
+        let row =
+            |module: String, eff: Effective| ViewRow { module, level: eff.level, views: eff.views, params: eff.params };
+        let named = self.policy.named(path);
+        let mut rows = Vec::new();
+        for m in self.modules() {
+            let eff = self.policy.effective(&m.name, path);
+            // A finding name has a row only where its level is not that of its rule.
+            let apart = named.iter().filter(|(_, rule, e)| *rule == m.name && e.level != eff.level);
+            let apart: Vec<ViewRow> = apart.map(|(name, _, e)| row((*name).into(), e.clone())).collect();
+            rows.push(row(m.name, eff));
+            rows.extend(apart);
+        }
+        rows
     }
 }

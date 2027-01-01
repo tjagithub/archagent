@@ -37,6 +37,7 @@ cmd check subcommand_required=#true help="Check a change against the architectur
         flag --view help="Check through this runtime view: its paths, raised levels, base, extent and budget" env=ARCHAGENT_VIEW {
             arg <VIEW>
         }
+        flag --verbose help="List every place of a repeated warning, which is one line otherwise"
         arg "[RANGE]…" required=#false var=#true
     }
 }
@@ -111,6 +112,9 @@ cmd events subcommand_required=#true help="Stream finding changes as files chang
 }
 cmd module subcommand_required=#true help="Inspect the modules and their levels" {
     cmd list help="List modules, their root levels and the axes they need" effect=read
+}
+cmd explain help="Say what a finding means, why it is reported and how to set its level. Without a name, list them all" effect=read {
+    arg "[NAME]" help="The name in brackets at the end of a finding, or a rule such as `markdown:links`" required=#false
 }
 cmd view subcommand_required=#true help="Inspect the views that apply to a path" {
     cmd show help="Show the effective level of every module at a path" effect=read {

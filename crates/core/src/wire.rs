@@ -1,5 +1,5 @@
 //! The wire form of a delivered group. Each item is its compared finding flattened, without what the group
-//! already says (module, status, and level and fix when they match) or `before` when it equals the metric.
+//! already says (module, status, and name, level and fix when they match) or `before` when it equals the metric.
 
 use serde::de::Error as _;
 use serde::ser::Error as _;
@@ -38,6 +38,7 @@ impl Serialize for Group {
         let fix = shared_fix(self);
         let level = serde_json::to_value(self.level).map_err(S::Error::custom)?;
         let status = serde_json::to_value(self.status).map_err(S::Error::custom)?;
+        let module = Value::String(self.module.clone());
         let mut findings = Vec::with_capacity(self.findings.len());
         for c in &self.findings {
             let Value::Object(mut item) = serde_json::to_value(c).map_err(S::Error::custom)? else {
@@ -47,7 +48,7 @@ impl Serialize for Group {
                 item.extend(f);
             }
             item.remove("module");
-            for (k, v) in [("level", &level), ("status", &status)] {
+            for (k, v) in [("name", &module), ("level", &level), ("status", &status)] {
                 if item.get(k) == Some(v) {
                     item.remove(k);
                 }
@@ -80,6 +81,7 @@ impl<'de> Deserialize<'de> for Group {
             let mut outer: Map<String, Value> =
                 OUTER.iter().filter_map(|k| item.remove(*k).map(|v| (k.to_string(), v))).collect();
             item.insert("module".into(), Value::String(w.module.clone()));
+            item.entry("name").or_insert_with(|| Value::String(w.module.clone()));
             item.entry("level").or_insert_with(|| level.clone());
             if let Some(fix) = &w.fix {
                 item.entry("fix").or_insert_with(|| Value::String(fix.clone()));

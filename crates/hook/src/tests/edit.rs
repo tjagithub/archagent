@@ -112,5 +112,8 @@ fn a_refusal_lists_every_finding_and_names_the_first_to_the_user() {
     let got = answer(&e, &mut quiet(p)).unwrap().unwrap();
     let reason = got["hookSpecificOutput"]["permissionDecisionReason"].as_str().unwrap();
     assert!(reason.contains("src/a.rs:4  a imports b") && reason.contains("src/a.rs:9  a imports c"), "{reason}");
-    assert_eq!(got["systemMessage"], "archagent refused an edit: src/new/a.rs:4  a imports b", "the edited path");
+    assert_eq!(
+        got["systemMessage"], "archagent refused an edit: src/new/a.rs:4  a imports b [forbidden-layer-imports]",
+        "the edited path"
+    );
 }

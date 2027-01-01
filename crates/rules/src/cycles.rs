@@ -193,6 +193,7 @@ fn finding(module: &str, key: String, adj: &Adjacency, members: &BTreeSet<&str>,
     let eff = policy.effective(module, anchor);
     Some(Finding {
         module: module.into(),
+        name: module.into(),
         key,
         path: anchor.into(),
         line,

@@ -47,6 +47,23 @@ fn a_skill_names_what_it_lacks() {
 }
 
 #[test]
+fn a_finding_that_is_off_leaves_the_keys_of_the_others() {
+    let text = "---\nname: A_b\n---\n";
+    let doc = Some(Box::new(archagent_lang_md::analyze(text)));
+    let docs = [("a/SKILL.md".to_string(), Arc::new(FileFacts { doc, ..FileFacts::default() }))].into();
+    let config = Config::parse("[modules]\nmismatched-skill-names = \"off\"\n", "t").unwrap();
+    let found = check_skill(&Analysis { docs, ..Analysis::default() }, &Policy::new(config).unwrap());
+    let found: Vec<(&str, &str)> = found.iter().map(|f| (f.name.as_str(), f.key.as_str())).collect();
+    assert_eq!(
+        found,
+        [
+            ("invalid-skill-names", "markdown:skill:a/SKILL.md:name#1"),
+            ("missing-skill-descriptions", "markdown:skill:a/SKILL.md:description#1")
+        ]
+    );
+}
+
+#[test]
 fn only_skill_md_is_a_skill() {
     assert!(skill("a/README.md", "# A\n").is_empty());
 }

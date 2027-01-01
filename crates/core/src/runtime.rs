@@ -23,7 +23,7 @@ pub struct ViewSettings {
     pub base: Option<String>,
     pub extent: Option<Extent>,
     pub budget: Option<usize>,
-    /// Module or group (`signature`) to the least level it runs at here. Levels only go up.
+    /// Finding name, module or group (`signature`) to the least level it has here. Levels only go up.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub raise: BTreeMap<String, Level>,
 }
@@ -98,7 +98,11 @@ impl Resolved {
         for c in compared.iter_mut() {
             let f = &mut c.finding;
             let group = f.module.split_once(':').map(|(g, _)| g);
-            let floor = [Some(f.module.as_str()), group].into_iter().flatten().filter_map(|k| self.raise.get(k)).max();
+            let floor = [Some(f.name.as_str()), Some(f.module.as_str()), group]
+                .into_iter()
+                .flatten()
+                .filter_map(|k| self.raise.get(k))
+                .max();
             if let Some(&level) = floor
                 && level > f.level
             {

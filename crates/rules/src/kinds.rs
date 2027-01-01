@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use archagent_core::doc::Doc;
-use archagent_core::{Effective, Finding, Level, Policy};
+use archagent_core::{Effective, Finding, Policy};
 
 use crate::Analysis;
 
@@ -11,31 +11,26 @@ mod adr;
 mod agent_file;
 mod changelog;
 mod llms;
-mod problem;
+pub(crate) mod problem;
 mod site;
 mod skill;
 mod template;
 
-use problem::Problem;
+use problem::{Problem, at};
 
 type Kind<'a> = &'a dyn Fn(&str) -> bool;
 type Find<'a> = &'a dyn Fn(&str, &Doc) -> Vec<Problem>;
 
-fn finding(
-    module: &str,
-    path: &str,
-    eff: &Effective,
-    n: usize,
-    (part, line, symbol, message, fix): Problem,
-) -> Finding {
+fn finding(module: &str, path: &str, eff: &Effective, n: usize, p: Problem) -> Finding {
     Finding {
         module: module.into(),
-        key: format!("{module}:{path}:{part}#{n}"),
+        name: p.name.into(),
+        key: format!("{module}:{path}:{}#{n}", p.part),
         path: path.into(),
-        line,
-        symbol,
-        message,
-        fix: Some(fix.into()),
+        line: p.line,
+        symbol: p.symbol,
+        message: p.message,
+        fix: Some(p.fix.into()),
         metric: None,
         related: vec![],
         level: eff.level,
@@ -43,19 +38,19 @@ fn finding(
     }
 }
 
-fn run(analysis: &Analysis, policy: &Policy, module: &str, is_kind: Kind, find: Find) -> Vec<Finding> {
+/// Judges the documents that `is_kind` takes. Each problem counts in its key, also where its name is off.
+pub(crate) fn run(analysis: &Analysis, policy: &Policy, module: &str, is_kind: Kind, find: Find) -> Vec<Finding> {
     let mut out = Vec::new();
     for (path, facts) in analysis.docs.iter().filter(|(path, _)| is_kind(path)) {
         let Some(doc) = &facts.doc else { continue };
-        let eff = policy.effective(module, path);
-        if eff.level == Level::Off {
-            continue;
-        }
+        let Some(levels) = policy.levels(module, path) else { continue };
         let mut seen: BTreeMap<String, usize> = BTreeMap::new();
         for problem in find(path, doc) {
-            let n = seen.entry(problem.0.clone()).or_default();
+            let n = seen.entry(problem.part.clone()).or_default();
             *n += 1;
-            out.push(finding(module, path, &eff, *n, problem));
+            if let Some(eff) = levels.of(problem.name) {
+                out.push(finding(module, path, eff, *n, problem));
+            }
         }
     }
     out
@@ -109,7 +104,8 @@ pub fn check_adr(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
         let mut out = adr::problems(path, doc);
         if let Some(other) = twice.get(path) {
             let message = format!("the number is the one of `{other}` too");
-            out.push(("number-twice".into(), 1, None, message, "Give the later record the next free number."));
+            let fix = "Give the later record the next free number.";
+            out.push(at("duplicate-adr-numbers", "number-twice", 1, message, fix));
         }
         out
     })

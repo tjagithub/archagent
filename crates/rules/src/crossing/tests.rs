@@ -62,6 +62,16 @@ fn covers_typescript_where_the_rule_is_on() {
 }
 
 #[test]
+fn each_of_its_findings_has_a_level_of_its_own() {
+    let toml = RULES.replace("[modules]", "[modules]\nany-crossings = \"off\"");
+    let policy = Policy::new(Config::parse(&toml, "archagent.toml").unwrap()).unwrap();
+    let import = entry(EntryKind::Import, "parse", Some("pkg"), None);
+    assert!(findings("core/a.ts", &[Loose { entry: &import, returns: false }], &policy).is_empty());
+    let file = unchecked("core/a.ts", &policy).unwrap();
+    assert_eq!((file.name.as_str(), file.level), ("unchecked-files", Level::Enforce));
+}
+
+#[test]
 fn a_result_of_a_reported_import_is_one_cause() {
     let import = entry(EntryKind::Import, "parse", Some("pkg"), None);
     let result = entry(EntryKind::Result, "a", Some("pkg"), Some("parse"));

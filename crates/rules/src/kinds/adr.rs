@@ -2,7 +2,7 @@
 
 use archagent_core::doc::Doc;
 
-use super::problem::Problem;
+use super::problem::{Problem, at};
 
 pub(super) const MODULE: &str = "markdown:adr";
 
@@ -33,20 +33,16 @@ pub(super) fn problems(path: &str, doc: &Doc) -> Vec<Problem> {
     ] {
         if !has(doc, word) {
             let message = format!("the decision record has no `{word}` section");
-            out.push((format!("section:{}", word.to_ascii_lowercase()), 1, None, message, fix));
+            let part = format!("section:{}", word.to_ascii_lowercase());
+            out.push(at("missing-adr-sections", &part, 1, message, fix));
         }
     }
     let front = doc.frontmatter.as_ref().and_then(|f| f.values.as_ref().ok()).is_some_and(|v| v.contains_key("status"));
     let listed = doc.items.iter().any(|i| i.text.trim_start().to_ascii_lowercase().starts_with("status:"));
     if !(front || listed || has(doc, "Status")) {
         let message = "the decision record states no status".to_string();
-        out.push((
-            "status".into(),
-            1,
-            None,
-            message,
-            "Add `- Status: accepted`, or `proposed`, `rejected`, `deprecated`.",
-        ));
+        let fix = "Add `- Status: accepted`, or `proposed`, `rejected`, `deprecated`.";
+        out.push(at("missing-adr-statuses", "status", 1, message, fix));
     }
     // adr-tools writes `# 3. Title`; the number is that of the file name.
     let title = doc.headings.iter().find(|h| h.level == 1);
@@ -55,13 +51,9 @@ pub(super) fn problems(path: &str, doc: &Doc) -> Vec<Problem> {
         && written != file
     {
         let message = format!("the title numbers the record {written}, its file name {file}");
-        out.push((
-            "number".into(),
-            h.line,
-            Some(h.text.clone()),
-            message,
-            "Make the number of the title and the file name the same.",
-        ));
+        let fix = "Make the number of the title and the file name the same.";
+        let problem = at("mismatched-adr-numbers", "number", h.line, message, fix);
+        out.push(Problem { symbol: Some(h.text.clone()), ..problem });
     }
     out
 }

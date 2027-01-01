@@ -61,6 +61,39 @@ fn unconfigured_module_uses_default() {
     assert_eq!(Policy::new(Config::default()).unwrap().effective("complexity", "a.ts").level, Level::Warn);
 }
 
+fn named(toml: &str) -> Policy {
+    Policy::new(Config::parse(toml, "test").unwrap()).unwrap()
+}
+
+fn level_of(p: &Policy, path: &str, name: &str) -> Option<Level> {
+    p.levels("markdown:structure", path).and_then(|l| l.of(name).map(|e| e.level))
+}
+
+#[test]
+fn a_finding_name_beats_its_rule_and_the_group() {
+    let p =
+        named("[modules]\nmarkdown = \"enforce\"\n\"markdown:structure\" = \"observe\"\nskipped-headings = \"off\"\n");
+    assert_eq!(level_of(&p, "a.md", "skipped-headings"), None);
+    assert_eq!(level_of(&p, "a.md", "extra-titles"), Some(Level::Observe));
+}
+
+#[test]
+fn a_finding_name_can_be_on_while_its_rule_is_off() {
+    let p = named("[modules]\n\"markdown:structure\" = \"off\"\nextra-titles = \"warn\"\n");
+    assert_eq!(level_of(&p, "a.md", "extra-titles"), Some(Level::Warn));
+    assert_eq!(level_of(&p, "a.md", "skipped-headings"), None);
+    let off = named("[modules]\n\"markdown:structure\" = \"off\"\nextra-titles = \"off\"\n");
+    assert!(off.levels("markdown:structure", "a.md").is_none());
+}
+
+#[test]
+fn a_view_beats_a_name_set_at_the_root() {
+    let view = "[[view]]\nname = \"docs\"\npaths = [\"docs/**\"]\n\"markdown:structure\" = \"enforce\"\n";
+    let p = named(&format!("[modules]\nextra-titles = \"off\"\n{view}"));
+    assert_eq!(level_of(&p, "docs/a.md", "extra-titles"), Some(Level::Enforce));
+    assert_eq!(level_of(&p, "a.md", "extra-titles"), None);
+}
+
 const LEVELS: [Level; 4] = [Level::Off, Level::Observe, Level::Warn, Level::Enforce];
 const NESTED: [(&str, &str); 3] = [("outer", "a/**"), ("mid", "a/b/**"), ("inner", "a/b/c/**")];
 

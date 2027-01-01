@@ -99,6 +99,14 @@ proptest! {
 }
 
 #[test]
+fn a_finding_name_with_its_own_level_is_told() {
+    let toml = "[modules]\nskipped-headings = \"off\"\nlayers = \"warn\"\n";
+    let out = text(&Config::parse(toml, "t").unwrap(), &[], "abc");
+    assert!(out.contains("whatever their rule has: skipped-headings (off).\n"), "{out}");
+    assert!(!text(&Config::default(), &[], "abc").contains("whatever their rule has"));
+}
+
+#[test]
 fn an_empty_config_still_explains_how_findings_arrive() {
     let out = text(&Config::default(), &[], "abc");
     assert!(!out.contains("Layers,") && !out.contains("Rules that"));

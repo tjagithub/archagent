@@ -17,6 +17,7 @@ pub mod level;
 pub mod lines;
 pub mod markdown;
 pub mod moves;
+pub mod names;
 pub mod runtime;
 pub mod scope;
 pub mod settings;

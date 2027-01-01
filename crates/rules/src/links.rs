@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use archagent_core::dialect::Dialect;
 use archagent_core::doc::{Link, LinkKind};
-use archagent_core::{Finding, Level, Policy};
+use archagent_core::{Finding, Policy};
 
 use crate::Analysis;
 use resolve::{Found, Paths};
@@ -37,10 +37,7 @@ pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
     let judged = |p: &str| !(p.ends_with(".mdx") || p.ends_with(".qmd"));
     for (path, facts) in analysis.docs.iter().filter(|(p, _)| judged(p)) {
         let Some(doc) = &facts.doc else { continue };
-        let eff = policy.effective(MODULE, path);
-        if eff.level == Level::Off {
-            continue;
-        }
+        let Some(levels) = policy.levels(MODULE, path) else { continue };
         let dialects = policy.dialects.rendering(path, &analysis.site).dialects;
         let obsidian = dialects.contains(&Dialect::Obsidian);
         let docusaurus = dialects.contains(&Dialect::Docusaurus);
@@ -54,22 +51,29 @@ pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
             LinkKind::Anchor => true,
         };
         for link in doc.links.iter().filter(used) {
-            let (part, message, fix) = match paths.find(path, link, obsidian) {
+            let (name, part, message, fix) = match paths.find(path, link, obsidian) {
                 Found::Yes => continue,
                 Found::NoFile(to) => {
                     let message = format!("`{}` leads to {to}, which does not exist", link.target);
-                    (format!(":{to}"), message, "Correct the path, or add the file.")
+                    ("missing-link-targets", format!(":{to}"), message, "Correct the path, or add the file.")
                 }
                 Found::NoAnchor(to, anchor) => {
                     let message = format!("`#{anchor}` names no heading or anchor of {to}");
-                    (format!("#:{to}#{anchor}"), message, "Use the anchor of a heading that is there.")
+                    (
+                        "missing-anchors",
+                        format!("#:{to}#{anchor}"),
+                        message,
+                        "Use the anchor of a heading that is there.",
+                    )
                 }
             };
             if !seen.insert(part.clone()) {
                 continue;
             }
+            let Some(eff) = levels.of(name) else { continue };
             out.push(Finding {
                 module: MODULE.into(),
+                name: name.into(),
                 key: format!("{MODULE}:{path}{part}"),
                 path: path.clone(),
                 line: link.span.line,

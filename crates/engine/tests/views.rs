@@ -69,6 +69,17 @@ fn view_show_lists_every_module_at_its_level_for_the_path() {
 }
 
 #[test]
+fn view_show_has_a_row_for_a_finding_name_with_a_level_of_its_own() {
+    let set = CONFIG.replace("[modules]", "[modules]\nskipped-headings = \"off\"\nextra-titles = \"warn\"");
+    assert_ne!(set, CONFIG);
+    let tmp = repo(&set);
+    let rows = Engine::open(tmp.path()).unwrap().view_show("a.md");
+    let at = rows.iter().position(|r| r.module == "skipped-headings").unwrap();
+    assert_eq!((rows[at].level, rows[at - 1].module.as_str()), (Level::Off, "markdown:structure"));
+    assert!(!rows.iter().any(|r| r.module == "extra-titles"), "its level is that of its rule");
+}
+
+#[test]
 fn work_is_known_by_its_files_and_their_text() {
     let tmp = repo(CONFIG);
     let d = tmp.path();

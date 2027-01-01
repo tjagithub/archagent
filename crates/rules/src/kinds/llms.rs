@@ -15,12 +15,19 @@ pub(super) fn problems(_path: &str, doc: &Doc) -> Vec<Problem> {
     match doc.headings.first() {
         Some(h) if h.level == 1 => {}
         Some(h) => out.push(at(
+            "untitled-llms-files",
             "h1",
             h.line,
             "the file does not start with an H1 naming the site".into(),
             "Start it with `# Name`.",
         )),
-        None => out.push(at("h1", 1, "the file has no H1 naming the site".into(), "Start it with `# Name`.")),
+        None => out.push(at(
+            "untitled-llms-files",
+            "h1",
+            1,
+            "the file has no H1 naming the site".into(),
+            "Start it with `# Name`.",
+        )),
     }
     // Under an H2, each list item is a link, with notes after it.
     let sections: Vec<(u32, u32)> = doc
@@ -35,7 +42,8 @@ pub(super) fn problems(_path: &str, doc: &Doc) -> Vec<Problem> {
     {
         let message =
             format!("the item `{}` does not start with a link", item.text.chars().take(40).collect::<String>());
-        out.push(at(&format!("item:{}", item.line), item.line, message, "Write `- [Name](url): notes`."));
+        let part = format!("item:{}", item.line);
+        out.push(at("unlinked-llms-items", &part, item.line, message, "Write `- [Name](url): notes`."));
     }
     out
 }

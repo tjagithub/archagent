@@ -12,14 +12,14 @@ Every axis, signature, rule, extractor and surface is a module. Each view sets i
 ```toml
 [modules]
 complexity = "enforce"
-vocab = "warn"
-duplication = "off"
+coupling = "off"
+skipped-headings = "off"   # one finding of `markdown:structure`
 
 [[view]]
 name = "legacy"
 paths = ["legacy/**"]
 complexity = "observe"
-vocab = "off"
+coupling = "warn"
 
 [[view]]
 name = "domain"
@@ -50,6 +50,22 @@ defaults to `off`, and the others to `warn`:
   another layer, package or global, or a parameter of an export. Casts and annotations are accepted. It needs
   `[types] typescript` (ADR 20). A covered file that no `tsconfig.json` includes is a finding. So are types that are
   unavailable, so at `enforce` a check that could not run fails.
+
+## Finding names
+
+Each finding has a name, shown in brackets at the end of its first line: `a.md:9  … [skipped-headings]`. A rule with
+one kind of finding gives it the rule's name, which is not repeated there. `archagent explain` lists the names, and
+`archagent explain <name>` says what one means and why it is reported.
+
+- `[modules]`, a `[[view]]` and a folder's file set a level by name, as they do for a rule. In one table the finding
+  beats its rule, and the rule beats its group (`markdown`). A view beats `[modules]`, whichever of the three it sets.
+- A finding can be on while its rule is off.
+- `markdown:dialect` uses its feature IDs (`"gfm.table"`, quoted for the dot).
+- A name that is no rule, group or finding gives a notice. It is no error, because a check also reads the
+  `archagent.toml` of the base, where a typo stays until the fix is merged.
+- Keys do not hold the name, so accepts and baselines stay valid.
+
+## Composition
 
 - Levels merge through the view tree (see Views).
 - Modules declare dependencies. A module whose dependency is off is turned off, with one notice.

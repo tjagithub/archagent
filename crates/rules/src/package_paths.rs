@@ -55,6 +55,7 @@ pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
             let name = dirs[dir];
             out.push(Finding {
                 module: MODULE.into(),
+                name: MODULE.into(),
                 key: format!("{MODULE}:{path}:{to}"),
                 path: path.clone(),
                 line: i.line,

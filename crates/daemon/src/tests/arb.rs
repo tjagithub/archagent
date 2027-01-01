@@ -64,11 +64,24 @@ fn metric() -> impl Strategy<Value = Metric> {
 }
 
 pub(crate) fn finding() -> impl Strategy<Value = Finding> {
-    let head = (text(), text(), text(), any::<u32>(), of(text()), text());
+    let head = ((text(), text()), text(), text(), any::<u32>(), of(text()), text());
     let tail = (of(text()), of(metric()), vec(location(), 0..3), level(), vec(text(), 0..3));
-    (head, tail).prop_map(|((module, key, path, line, symbol, message), (fix, metric, related, level, views))| {
-        Finding { module, key, path, line, symbol, message, fix, metric, related, level, views }
-    })
+    (head, tail).prop_map(
+        |(((module, name), key, path, line, symbol, message), (fix, metric, related, level, views))| Finding {
+            module,
+            name,
+            key,
+            path,
+            line,
+            symbol,
+            message,
+            fix,
+            metric,
+            related,
+            level,
+            views,
+        },
+    )
 }
 
 pub(crate) fn compared() -> impl Strategy<Value = Compared> {

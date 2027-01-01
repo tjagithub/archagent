@@ -51,6 +51,7 @@ pub fn compared() -> impl Strategy<Value = Compared> {
             let key = format!("m:{path}:{message}");
             let finding = Finding {
                 module: "m".into(),
+                name: "ms".into(),
                 key,
                 path,
                 line,
@@ -71,6 +72,7 @@ pub fn compared() -> impl Strategy<Value = Compared> {
 pub fn sample() -> Compared {
     let finding = Finding {
         module: "layers".into(),
+        name: "forbidden-layer-imports".into(),
         key: "layers:src/a.rs:b".into(),
         path: "src/a.rs".into(),
         line: 4,

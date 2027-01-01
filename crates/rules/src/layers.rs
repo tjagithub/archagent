@@ -1,7 +1,7 @@
 use archagent_core::config::{ConfigError, LayerConfig};
 use archagent_core::scope::{self, contains};
 use archagent_core::view::{compile_glob, specificity};
-use archagent_core::{Finding, Level, Policy};
+use archagent_core::{Finding, Policy};
 use globset::GlobMatcher;
 
 use crate::Target;
@@ -134,21 +134,20 @@ pub fn check(graph: &Graph, policy: &Policy) -> Result<Vec<Finding>, ConfigError
     let mut out = Vec::new();
     for (path, edges) in &graph.imports {
         let owner = scope::owner(&policy.config.folders, path);
-        let eff = policy.effective(MODULE, path);
-        if eff.level == Level::Off {
-            continue;
-        }
+        let Some(levels) = policy.levels(MODULE, path) else { continue };
         for (target, line) in edges {
-            let file = match target {
-                Target::File(t) => Some(t.as_str()),
-                _ => None,
+            let (name, file) = match target {
+                Target::File(t) => ("forbidden-layer-imports", Some(t.as_str())),
+                _ => ("forbidden-packages", None),
             };
+            let Some(eff) = levels.of(name) else { continue };
             let judge = scope_of(&scopes, owner, path, file);
             let Some(scope) = judge else { continue };
             let Some(from) = layer_of(&scope.layers, path) else { continue };
             let Some((key_target, message, fix)) = violation(&scope.layers, from, path, target) else { continue };
             out.push(Finding {
                 module: MODULE.into(),
+                name: name.into(),
                 key: format!("{MODULE}:{path}:{key_target}"),
                 path: path.clone(),
                 line: *line,

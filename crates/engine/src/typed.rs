@@ -3,9 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
+use archagent_core::Finding;
 use archagent_core::config::user_file;
 use archagent_core::settings::compilers;
-use archagent_core::{Finding, Level};
 use archagent_lang_ts::entries;
 use archagent_lang_ts::server::{Layer, Limits, Server, locate};
 use archagent_rules::{ANY_CROSSING, Analysis, Boundary, Loose, covered, findings, unavailable, unchecked};
@@ -50,14 +50,14 @@ impl Engine {
         (original, changed): (&Spec, &Spec),
     ) -> Result<(Vec<Finding>, Vec<Finding>)> {
         let after = Side { snapshot: after, analysis: self.analyze(after)? };
-        let level =
-            covered(&after.analysis, &self.policy).iter().map(|p| self.policy.effective(ANY_CROSSING, p).level).max();
+        let paths = covered(&after.analysis, &self.policy);
+        let level = paths.iter().filter_map(|p| self.policy.levels(ANY_CROSSING, p)).map(|l| l.strictest()).max();
         let Some(level) = level else { return Ok(Default::default()) };
         let before = Side { snapshot: before, analysis: self.analyze(before)? };
         match self.both(&before, &after, (original, changed)) {
             Ok(found) => Ok(found),
             Err(Failure::Engine(e)) => Err(e),
-            Err(Failure::Types(cause)) => Ok((Vec::new(), vec![unavailable(&cause, level.max(Level::Observe))])),
+            Err(Failure::Types(cause)) => Ok((Vec::new(), vec![unavailable(&cause, level)])),
         }
     }
 
@@ -120,7 +120,7 @@ impl Engine {
         for (path, text) in &texts {
             let file = self.repo.root.join(path);
             let Some(project) = server.project_of(&opened, &file).map_err(types)? else {
-                out.push(unchecked(path, &self.policy));
+                out.extend(unchecked(path, &self.policy));
                 continue;
             };
             let asked: Vec<_> = entries(path, text).into_iter().filter(|e| boundary.crosses(path, e)).collect();

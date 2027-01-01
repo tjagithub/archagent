@@ -15,7 +15,8 @@ pub(super) fn problems(_path: &str, doc: &Doc) -> Vec<Problem> {
         .iter()
         .map(|p| {
             let message = format!("the template's blank `{}` is not filled in", p.text);
-            at(&format!("blank:{}", p.text.to_ascii_lowercase()), p.line, message, "Write the real value in its place.")
+            let part = format!("blank:{}", p.text.to_ascii_lowercase());
+            at(MODULE, &part, p.line, message, "Write the real value in its place.")
         })
         .collect()
 }

@@ -46,7 +46,9 @@ pub(crate) fn compared() -> impl Strategy<Value = Compared> {
         |(status, module, path, line, message, fix, level, accepted)| {
             let key = format!("{module}:{path}");
             let (symbol, metric, related, views) = (None, None, vec![], vec![]);
-            let finding = Finding { module, key, path, line, symbol, message, fix, metric, related, level, views };
+            let name = module.clone();
+            let finding =
+                Finding { module, name, key, path, line, symbol, message, fix, metric, related, level, views };
             Compared { status, finding, before: None, accepted }
         },
     )

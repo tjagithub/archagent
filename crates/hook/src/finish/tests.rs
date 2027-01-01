@@ -37,7 +37,7 @@ proptest! {
         let listed: Vec<&str> = text.lines().skip(1).filter(|l| !l.starts_with("  and more")).collect();
         prop_assert_eq!(listed.len(), (found.len() + out.open.len()).min(LISTED));
         for (c, l) in found.iter().zip(&listed) {
-            prop_assert_eq!(l.to_string(), format!("  {}:{}  {}", c.finding.path, c.finding.line, c.finding.message));
+            prop_assert_eq!(l.to_string(), format!("  {}:{}  {}", c.finding.path, c.finding.line, wrong(&c.finding)));
         }
         prop_assert_eq!(text.ends_with("\n  and more: CMD"), found.len() + out.open.len() > LISTED || out.selection.remaining > 0);
         let failing = out.failing();
@@ -50,14 +50,14 @@ proptest! {
         let text = hidden_reason(&out, &change);
         prop_assert!(text.starts_with(&format!("archagent.toml changed ({change}).")), "{}", text);
         for c in out.selection.groups.iter().flat_map(|g| &g.findings) {
-            prop_assert!(text.contains(&format!("  {}:{}  {}\n", c.finding.path, c.finding.line, c.finding.message)), "{}", text);
+            prop_assert!(text.contains(&format!("  {}:{}  {}\n", c.finding.path, c.finding.line, wrong(&c.finding))), "{}", text);
         }
     }
 
     #[test]
     fn the_next_reason_is_the_check_text_and_the_rule_to_fix_code(out in output()) {
         let text = next_reason(&out);
-        prop_assert!(text.starts_with(&crate::text::check(&out, &[])));
+        prop_assert!(text.starts_with(&crate::text::check(&out, &[], false)));
         prop_assert!(text.contains("The fix belongs in the code"));
     }
 }

@@ -39,7 +39,7 @@ pub(crate) fn findings(dir: &Path, verb: FindingsVerb, json: bool) -> anyhow::Re
             };
             let out: CheckOutput = client.call("findings.next", &params)?;
             print(json, &out, |o| {
-                let mut text = render::check(o, &range);
+                let mut text = render::check(o, &range, false);
                 if !o.redelivered.is_empty() {
                     text += &format!("sent again, changed since: {}\n", o.redelivered.join(", "));
                 }

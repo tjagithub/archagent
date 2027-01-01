@@ -17,14 +17,21 @@ pub(super) fn problems(_path: &str, doc: &Doc) -> Vec<Problem> {
     let mut out = Vec::new();
     if doc.frontmatter.is_some() {
         let message = "the frontmatter is not read: the harness loads the file as text, block and all".to_string();
-        out.push(at("frontmatter", 1, message, "Delete the block, or move its keys into the text."));
+        out.push(at(
+            "unread-frontmatter",
+            "frontmatter",
+            1,
+            message,
+            "Delete the block, or move its keys into the text.",
+        ));
     }
     if doc.lines > LONG {
         let message = format!(
             "the file is {} lines; long instructions are followed less well, and over {LONG} lines is long",
             doc.lines
         );
-        out.push(at("long", 1, message, "Move detail to files that it imports with `@path`, or to docs it names."));
+        let fix = "Move detail to files that it imports with `@path`, or to docs it names.";
+        out.push(at("long-agent-files", "long", 1, message, fix));
     }
     out
 }

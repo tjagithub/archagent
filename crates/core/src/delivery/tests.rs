@@ -6,6 +6,7 @@ use crate::finding::Finding;
 fn c(module: &str, path: &str, status: Status, level: Level) -> Compared {
     let finding = Finding {
         module: module.into(),
+        name: module.into(),
         key: format!("{module}:{path}"),
         path: path.into(),
         line: 1,

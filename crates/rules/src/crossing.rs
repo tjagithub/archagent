@@ -11,11 +11,13 @@ use crate::layers::Layering;
 use crate::{Analysis, Target};
 
 pub const ANY_CROSSING: &str = "types:any-crossing";
+const CROSSINGS: &str = "any-crossings";
+const UNCHECKED: &str = "unchecked-files";
 
 /// The TypeScript files the rule covers. JavaScript has too few types to judge.
 pub fn covered<'a>(analysis: &'a Analysis, policy: &Policy) -> Vec<&'a str> {
     let typed = |p: &str| [".ts", ".tsx", ".mts", ".cts"].iter().any(|e| p.ends_with(e));
-    let on = |p: &str| policy.effective(ANY_CROSSING, p).level != Level::Off;
+    let on = |p: &str| policy.levels(ANY_CROSSING, p).is_some();
     analysis.files.keys().map(String::as_str).filter(|p| typed(p) && on(p)).collect()
 }
 
@@ -34,10 +36,9 @@ impl<'a> Boundary<'a> {
     pub fn crosses(&self, path: &str, entry: &Entry) -> bool {
         let Some(from) = &entry.from else { return true };
         match self.graph.target(path, from) {
-            Some(Target::File(file)) => self
-                .layering
-                .apart(path, file)
-                .unwrap_or_else(|| self.policy.effective(ANY_CROSSING, file).level == Level::Off),
+            Some(Target::File(file)) => {
+                self.layering.apart(path, file).unwrap_or_else(|| self.policy.levels(ANY_CROSSING, file).is_none())
+            }
             // A file that is not there is the business of `unresolved`.
             Some(Target::Missing(_)) => false,
             _ => true,
@@ -58,7 +59,8 @@ pub fn findings(path: &str, loose: &[Loose], policy: &Policy) -> Vec<Finding> {
     let imported: BTreeSet<&str> =
         loose.iter().filter(|l| l.entry.kind == EntryKind::Import).map(|l| l.entry.name.as_str()).collect();
     let root = |callee: &str| callee.split(['.', '(', '[', '!', '?']).next().unwrap_or("").to_string();
-    let effective = policy.effective(ANY_CROSSING, path);
+    let levels = policy.levels(ANY_CROSSING, path);
+    let Some(effective) = levels.as_ref().and_then(|l| l.of(CROSSINGS)) else { return vec![] };
     let mut seen = BTreeMap::<&str, u32>::new();
     loose
         .iter()
@@ -67,7 +69,7 @@ pub fn findings(path: &str, loose: &[Loose], policy: &Policy) -> Vec<Finding> {
             let (message, fix) = wording(l);
             let n = seen.entry(l.entry.name.as_str()).or_default();
             *n += 1;
-            let mut found = finding(path, &l.entry.name, l.entry.line, message, fix, &effective);
+            let mut found = finding(CROSSINGS, path, &l.entry.name, l.entry.line, message, fix, effective);
             found.key = format!("{}#{n}", found.key);
             found
         })
@@ -97,10 +99,12 @@ fn wording(loose: &Loose) -> (String, String) {
 }
 
 /// A covered file that no `tsconfig.json` includes would pass unchecked.
-pub fn unchecked(path: &str, policy: &Policy) -> Finding {
+pub fn unchecked(path: &str, policy: &Policy) -> Option<Finding> {
+    let levels = policy.levels(ANY_CROSSING, path)?;
+    let effective = levels.of(UNCHECKED)?;
     let message = "No TypeScript project includes this file, so its types are not checked.".to_string();
     let fix = "a `tsconfig.json` includes this file".to_string();
-    finding(path, "project", 1, message, fix, &policy.effective(ANY_CROSSING, path))
+    Some(finding(UNCHECKED, path, "project", 1, message, fix, effective))
 }
 
 /// The rule could not run. At `enforce` this fails a check, as a finding does: a check that did not run is no pass.
@@ -108,12 +112,21 @@ pub fn unavailable(cause: &str, level: Level) -> Finding {
     let effective = Effective { level, params: Default::default(), views: Vec::new() };
     let message = format!("Types are unavailable, so `{ANY_CROSSING}` did not run: {cause}");
     let fix = "TypeScript's server answers for this repository".to_string();
-    finding("archagent.toml", "unavailable", 1, message, fix, &effective)
+    finding(ANY_CROSSING, "archagent.toml", "unavailable", 1, message, fix, &effective)
 }
 
-fn finding(path: &str, symbol: &str, line: u32, message: String, fix: String, effective: &Effective) -> Finding {
+fn finding(
+    name: &str,
+    path: &str,
+    symbol: &str,
+    line: u32,
+    message: String,
+    fix: String,
+    effective: &Effective,
+) -> Finding {
     Finding {
         module: ANY_CROSSING.into(),
+        name: name.into(),
         key: format!("{ANY_CROSSING}:{path}:{symbol}"),
         path: path.into(),
         line,

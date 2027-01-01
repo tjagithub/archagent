@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use archagent_core::dialect::{Rendering, find};
-use archagent_core::{Finding, Level, Policy};
+use archagent_core::{Finding, Policy};
 
 use crate::Analysis;
 
@@ -14,18 +14,17 @@ pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
     let mut out = Vec::new();
     for (path, facts) in analysis.docs.iter() {
         let Some(doc) = &facts.doc else { continue };
-        let eff = policy.effective(MODULE, path);
-        if eff.level == Level::Off {
-            continue;
-        }
+        let Some(levels) = policy.levels(MODULE, path) else { continue };
         let rendering = policy.dialects.rendering(path, &analysis.site);
         let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
         for used in doc.syntax.iter().filter(|s| !rendering.renders(s.feature)) {
             let Some(feature) = find(used.feature) else { continue };
             let n = seen.entry(feature.id).or_default();
             *n += 1;
+            let Some(eff) = levels.of(feature.id) else { continue };
             out.push(Finding {
                 module: MODULE.into(),
+                name: feature.id.into(),
                 key: format!("{MODULE}:{path}:{}#{n}", feature.id),
                 path: path.clone(),
                 line: used.span.line,

@@ -59,6 +59,11 @@ pub(crate) enum Noun {
         #[command(subcommand)]
         verb: ModuleVerb,
     },
+    /// Say what a finding means, why it is reported and how to set its level. Without a name, list them all.
+    Explain {
+        /// The name in brackets at the end of a finding, or a rule such as `markdown:links`.
+        name: Option<String>,
+    },
     /// Inspect the views that apply to a path.
     View {
         #[command(subcommand)]
@@ -218,6 +223,9 @@ pub(crate) struct RunArgs {
     /// Check through this runtime view: its paths, raised levels, base, extent and budget.
     #[arg(long, env = "ARCHAGENT_VIEW")]
     pub view: Option<String>,
+    /// List every place of a repeated warning, which is one line otherwise.
+    #[arg(long)]
+    pub verbose: bool,
 }
 
 #[derive(Subcommand)]

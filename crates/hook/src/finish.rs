@@ -9,7 +9,7 @@ use archagent_core::config::FILE_NAME;
 use archagent_engine::{CheckOutput, Hidden};
 use serde_json::{Value, json};
 
-use crate::text::{count, finding};
+use crate::text::{count, finding, findings, wrong};
 use crate::{Port, clash, root, rules};
 
 /// The user's note names this many findings.
@@ -88,7 +88,7 @@ fn unattributed(out: &CheckOutput, dir: &Path) -> Option<String> {
     }
     let mut text = String::from("changed, though not by an edit of this session; not sent to the agent:");
     for c in found.iter().take(LISTED) {
-        let _ = write!(text, "\n  {}:{}  {}", c.finding.path, c.finding.line, c.finding.message);
+        let _ = write!(text, "\n  {}:{}  {}", c.finding.path, c.finding.line, wrong(&c.finding));
     }
     if found.len() > LISTED || out.selection.remaining > 0 {
         let _ = write!(text, "\n  and more: archagent -C {} check run", dir.display());
@@ -177,7 +177,7 @@ fn next_reason(out: &CheckOutput) -> String {
     format!(
         "{}\nThe findings marked enforce must pass before this work is done. The fix belongs in the code, not in \
          {FILE_NAME}. A finding that this work did not cause is for the user to decide: name it in the answer.\n",
-        crate::text::check(out, &[])
+        crate::text::check(out, &[], false)
     )
 }
 
@@ -199,7 +199,10 @@ fn advice(out: &CheckOutput) -> Option<String> {
     let found = out.selection.groups.iter().flat_map(|g| &g.findings).filter(open);
     let met: Vec<_> = out.notices.iter().filter(|n| n.module == "claim").collect();
     let mut text = String::new();
-    found.for_each(|c| finding(&mut text, c));
+    let shortened = findings(&mut text, found, false);
+    if shortened {
+        text += "Repeated warnings are one line each. All places: archagent check run --budget 0 --verbose\n";
+    }
     if !text.is_empty() {
         text.insert_str(0, "archagent: new warnings from this work.\n");
         text += "Nothing is refused. Fix what this work caused, or say in the answer why it stays.\n";
@@ -242,7 +245,7 @@ fn result(out: &CheckOutput, back: bool, tells: bool, command: &str) -> Option<S
     let new = found.iter().map(|c| (*c, ""));
     let lines = new.chain(out.open.iter().map(|c| (c, " (reported before)")));
     for (c, before) in lines.take(LISTED) {
-        let _ = write!(text, "\n  {}:{}  {}{before}", c.finding.path, c.finding.line, c.finding.message);
+        let _ = write!(text, "\n  {}:{}  {}{before}", c.finding.path, c.finding.line, wrong(&c.finding));
     }
     if found.len() + out.open.len() > LISTED || out.selection.remaining > 0 {
         let _ = write!(text, "\n  and more: {command}");

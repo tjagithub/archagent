@@ -10,6 +10,7 @@ const STATUSES: [Status; 5] = [Status::New, Status::Worsened, Status::Unchanged,
 fn compared(key: &str, status: Status, level: Level) -> Compared {
     let finding = Finding {
         module: "layers".into(),
+        name: "forbidden-layer-imports".into(),
         key: key.into(),
         path: "a.ts".into(),
         line: 1,

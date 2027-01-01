@@ -26,6 +26,7 @@ pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
             }
             out.push(Finding {
                 module: MODULE.into(),
+                name: MODULE.into(),
                 key: format!("{MODULE}:{path}:{}#{n}", f.name),
                 path: path.clone(),
                 line: f.line,

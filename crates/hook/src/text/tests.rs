@@ -48,7 +48,7 @@ proptest! {
         let lines: Vec<&str> = text.lines().collect();
         prop_assert_eq!(lines.len(), expected_lines(&c), "{}", text);
         let f = &c.finding;
-        prop_assert_eq!(lines[0].to_string(), format!("  {}:{}  {}", f.path, f.line, f.message));
+        prop_assert_eq!(lines[0].to_string(), format!("  {}:{}  {}", f.path, f.line, wrong(f)));
         prop_assert!(lines[1..].iter().all(|l| l.starts_with("    ")), "details are indented");
         let key = format!("    key: {}", f.key);
         prop_assert_eq!(lines.contains(&key.as_str()), c.is_regression() && c.accepted.is_empty());
@@ -59,7 +59,7 @@ proptest! {
 
     #[test]
     fn check_ends_with_the_verdict_that_matches_the_selection(report in output(), range in prop::collection::vec("[a-z]{1,5}", 0..3)) {
-        let text = check(&report, &range);
+        let text = check(&report, &range, true);
         let sel = &report.selection;
         let last = text.lines().last().unwrap();
         prop_assert!(VERDICTS.contains(&last), "{last}");
@@ -72,14 +72,14 @@ proptest! {
 
     #[test]
     fn check_lists_every_group_finding_and_notice(report in output(), range in prop::collection::vec("[a-z]{1,5}", 0..3)) {
-        let text = check(&report, &range);
+        let text = check(&report, &range, true);
         let sel = &report.selection;
         prop_assert!(text.starts_with("archagent check: main → worktree\n"));
         for g in &sel.groups {
             let head = format!("\n{} {} {} ({})\n", g.level.as_str(), g.module, g.status.as_str(), g.findings.len());
             prop_assert!(text.contains(&head), "{head}");
             for c in &g.findings {
-                let line = format!("  {}:{}  {}\n", c.finding.path, c.finding.line, c.finding.message);
+                let line = format!("  {}:{}  {}\n", c.finding.path, c.finding.line, wrong(&c.finding));
                 prop_assert!(text.contains(&line));
             }
         }
@@ -95,6 +95,7 @@ proptest! {
 fn a_resolved_metric_reads_as_gone_and_a_changed_one_as_before_and_after() {
     let base = archagent_core::Finding {
         module: "complexity".into(),
+        name: "complexity".into(),
         key: "complexity:a.rs:f".into(),
         path: "a.rs".into(),
         line: 3,
@@ -114,4 +115,51 @@ fn a_resolved_metric_reads_as_gone_and_a_changed_one_as_before_and_after() {
     let mut out = String::new();
     finding(&mut out, &worse);
     assert_eq!(out, "  a.rs:3  f is too complex\n    cognitive: 18 → 21 (budget 15)\n    key: complexity:a.rs:f\n");
+}
+
+#[test]
+fn the_name_ends_the_first_line_unless_it_is_the_rule_or_in_the_message() {
+    let mut f = crate::tests::support::sample().finding;
+    f.message = "a skips a level".into();
+    for (module, name, want) in [
+        ("markdown:structure", "skipped-headings", "a skips a level [skipped-headings]"),
+        ("complexity", "complexity", "a skips a level"),
+        ("complexity", "", "a skips a level"),
+    ] {
+        (f.module, f.name) = (module.into(), name.into());
+        assert_eq!(wrong(&f), want);
+    }
+    (f.name, f.message) = ("gfm.table".into(), "a table (`gfm.table`) is not shown".into());
+    assert_eq!(wrong(&f), f.message);
+}
+
+/// `n` findings that differ only in their place.
+fn places(n: u32, level: archagent_core::Level) -> Vec<Compared> {
+    let at = |i: u32| {
+        let mut c = crate::tests::support::sample();
+        let f = &mut c.finding;
+        (f.path, f.line, f.key) = (format!("{}.md", i / 2), i, format!("m:{i}"));
+        (f.module, f.message, f.fix) = ("m".into(), "a div".into(), Some("Use an alert.".into()));
+        (f.metric, f.related, f.level) = (None, vec![], level);
+        (c.status, c.before, c.accepted) = (Status::New, None, vec![]);
+        c
+    };
+    (0..n).map(at).collect()
+}
+
+#[test]
+fn a_warning_repeated_in_three_places_is_one_line_unless_verbose() {
+    use archagent_core::Level::{Enforce, Warn};
+    let text = |found: &[Compared], verbose| {
+        let mut out = String::new();
+        let shortened = findings(&mut out, found, verbose);
+        (out, shortened)
+    };
+    let one = "  3 times in 2 files, first 0.md:0  a div [forbidden-layer-imports]. fix: Use an alert.\n";
+    assert_eq!(text(&places(3, Warn), false), (one.to_string(), true));
+    for (found, verbose) in [(places(3, Warn), true), (places(2, Warn), false), (places(3, Enforce), false)] {
+        let (out, shortened) = text(&found, verbose);
+        assert!(!shortened);
+        assert!(found.iter().all(|c| out.contains(&format!("key: {}\n", c.finding.key))), "{out}");
+    }
 }

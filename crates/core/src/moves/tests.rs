@@ -7,6 +7,7 @@ use crate::{Finding, Level, Status};
 fn finding(key: &str, path: &str, message: &str) -> Finding {
     Finding {
         module: key.split(':').next().unwrap().into(),
+        name: String::new(),
         key: key.into(),
         path: path.into(),
         line: 1,

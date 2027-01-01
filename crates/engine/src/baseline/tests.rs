@@ -7,6 +7,7 @@ use super::{Line, SCHEMA, Set, parse, policy_id, render};
 fn finding(key: &str, value: Option<f64>) -> Finding {
     Finding {
         module: "layers".into(),
+        name: "forbidden-layer-imports".into(),
         key: key.into(),
         path: "src/a.ts".into(),
         line: 1,

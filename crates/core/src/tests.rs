@@ -11,6 +11,7 @@ use crate::{Finding, Level};
 fn finding(module: &str, path: &str, level: Level) -> Finding {
     Finding {
         module: module.into(),
+        name: module.into(),
         key: format!("{module}:{path}"),
         path: path.into(),
         line: 1,

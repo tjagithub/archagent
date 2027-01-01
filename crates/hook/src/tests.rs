@@ -94,9 +94,12 @@ fn an_edit_that_breaks_a_rule_is_refused_with_its_finding() {
     let got = answer(&edit_event(&d.0.join("src/a.rs"), "x"), &mut quiet(p)).unwrap().unwrap();
     assert_eq!(got["hookSpecificOutput"]["permissionDecision"], "deny");
     assert!(
-        got["hookSpecificOutput"]["permissionDecisionReason"].as_str().unwrap().contains("  src/a.rs:4  a imports b\n")
+        got["hookSpecificOutput"]["permissionDecisionReason"]
+            .as_str()
+            .unwrap()
+            .contains("  src/a.rs:4  a imports b [forbidden-layer-imports]\n")
     );
-    assert_eq!(got["systemMessage"], "archagent refused an edit: src/a.rs:4  a imports b");
+    assert_eq!(got["systemMessage"], "archagent refused an edit: src/a.rs:4  a imports b [forbidden-layer-imports]");
 }
 
 #[test]

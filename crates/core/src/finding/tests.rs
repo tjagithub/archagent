@@ -7,6 +7,7 @@ use super::*;
 fn f(key: &str, value: Option<f64>) -> Finding {
     Finding {
         module: "m".into(),
+        name: "m".into(),
         key: key.into(),
         path: "a.ts".into(),
         line: 1,

@@ -242,7 +242,7 @@ fn edit(tool: &ToolInput, port: &mut dyn Port) -> anyhow::Result<Option<Value>> 
     };
     let mut answer = decide("deny", &reason);
     answer["systemMessage"] =
-        json!(format!("archagent refused an edit: {path}:{}  {}", first.finding.line, first.finding.message));
+        json!(format!("archagent refused an edit: {path}:{}  {}", first.finding.line, text::wrong(&first.finding)));
     Ok(Some(answer))
 }
 

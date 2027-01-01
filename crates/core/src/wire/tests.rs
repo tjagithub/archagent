@@ -23,14 +23,15 @@ fn item(module: &'static str) -> impl Strategy<Value = Compared> {
     let metric = prop::option::of(half().prop_map(|value| Metric { name: "cognitive".into(), value, budget: 4.0 }));
     let related = prop::collection::vec(("[a-z]{1,3}", 1u32..9, prop::option::of("[a-z ]{0,5}")), 0..3);
     let tags = || prop::collection::vec("[a-z]{1,4}", 0..3);
-    let place = ("[a-z]{1,3}\\.ts", 1u32..99, prop::option::of("[A-Za-z.]{1,6}"), "[a-z ]{0,8}");
+    let name = prop::sample::select(vec![module, "", "forbidden-packages"]);
+    let place = ("[a-z]{1,3}\\.ts", 1u32..99, prop::option::of("[A-Za-z.]{1,6}"), "[a-z ]{0,8}", name);
     let rest = (fix, metric, related, level(), tags(), status(), prop::option::of(half()), tags());
-    (place, rest).prop_map(move |((path, line, symbol, message), rest)| {
+    (place, rest).prop_map(move |((path, line, symbol, message, name), rest)| {
         let (fix, metric, related, level, views, status, before, accepted) = rest;
         let related = related.into_iter().map(|(path, line, note)| Location { path, line, note }).collect();
         let (key, fix) = (format!("{module}:{path}"), fix.map(String::from));
-        let finding =
-            Finding { module: module.into(), key, path, line, symbol, message, fix, metric, related, level, views };
+        let (module, name) = (module.into(), name.into());
+        let finding = Finding { module, name, key, path, line, symbol, message, fix, metric, related, level, views };
         Compared { status, finding, before, accepted }
     })
 }
@@ -66,6 +67,7 @@ proptest! {
         prop_assert_eq!(items.len(), group.findings.len());
         for (item, c) in items.iter().zip(&group.findings) {
             prop_assert!(item.get("module").is_none() && item.get("finding").is_none());
+            prop_assert_eq!(item.get("name").is_some(), c.finding.name != group.module);
             prop_assert_eq!(item.get("status").is_some(), c.status != group.status);
             prop_assert_eq!(item.get("level").is_some(), c.finding.level != group.level);
             prop_assert_eq!(item.get("fix").is_some(), shared.is_none() && c.finding.fix.is_some());

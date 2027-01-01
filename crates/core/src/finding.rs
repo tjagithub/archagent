@@ -24,6 +24,9 @@ pub struct Metric {
 pub struct Finding {
     /// Module that produced it, for example `complexity` or `signature:conflicting-truth`.
     pub module: String,
+    /// What is wrong, as `names` lists it; the module again where that reports one thing.
+    #[serde(default)]
+    pub name: String,
     /// Stable identity across snapshots. It never contains a line number.
     pub key: String,
     pub path: String,
@@ -40,6 +43,13 @@ pub struct Finding {
     pub level: Level,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub views: Vec<String>,
+}
+
+impl Finding {
+    /// The name, where it says more than the module.
+    pub fn own_name(&self) -> Option<&str> {
+        (!self.name.is_empty() && self.name != self.module).then_some(self.name.as_str())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

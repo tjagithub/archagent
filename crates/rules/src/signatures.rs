@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use archagent_core::config::SignatureConfig;
 use archagent_core::finding::Location;
-use archagent_core::{Finding, Level, Policy};
+use archagent_core::{Finding, Level, Policy, names};
 
 use crate::axes::{self, DefRef, THRESHOLD, normalize_name};
 use crate::graph::Graph;
@@ -55,13 +55,8 @@ pub fn effective_signatures(policy: &Policy) -> Vec<SignatureConfig> {
 
 /// What a signature reports.
 pub fn about(sig: &SignatureConfig) -> String {
-    match sig.name.as_str() {
-        "conflicting-truth" => "one constant with two values".into(),
-        "duplicate-definition" => "the same definition written twice".into(),
-        "shadowing" => "a name that hides another with a different meaning".into(),
-        "homonym" => "one exported name for two different things in a context".into(),
-        _ => format!("definitions with the same {}", sig.same.join(", ")),
-    }
+    let built_in = names::about(&format!("signature:{}", sig.name));
+    built_in.map_or_else(|| format!("definitions with the same {}", sig.same.join(", ")), str::to_string)
 }
 
 pub fn missing_axes(sig: &SignatureConfig) -> Vec<String> {
@@ -131,6 +126,7 @@ fn finding(sig: &SignatureConfig, a: DefRef, b: DefRef, policy: &Policy) -> Opti
     let a_ref = format!("{} from {}", a.def.name, a.path);
     Some(Finding {
         key: format!("{module}:{}:{}:{}:{}", b.path, b.def.name, a.path, a.def.name),
+        name: module.clone(),
         module,
         path: b.path.into(),
         line: b.def.line,

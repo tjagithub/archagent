@@ -27,7 +27,7 @@ When an agent imports `db` from `domain`, it gets this instead of a written file
 
 ```text
 archagent refused this edit. Nothing was written.
-  src/domain/order.ts:1  src/domain/order.ts (domain) imports src/db/orders.ts (db). Layer domain may import only: domain
+  src/domain/order.ts:1  src/domain/order.ts (domain) imports src/db/orders.ts (db). Layer domain may import only: domain [forbidden-layer-imports]
     fix: Move the code it needs into a layer that domain and db may both import (domain), or depend on an interface owned by domain and implement it in db.
 ```
 
@@ -55,6 +55,13 @@ Every rule has a level, which a `[[view]]` can change for some paths:
 | `observe` | recorded, no message | |
 | `off` | not computed | `types:any-crossing` |
 
+A finding ends with its name in brackets, and a name takes a level too, so one kind can be off while its rule stays on:
+
+```toml
+[modules]
+skipped-headings = "off"
+```
+
 ## Command line and CI
 
 The plugin downloads the binary to `~/.local/share/archagent/bin` on first use, with [`gh`](https://cli.github.com) logged in to any GitHub account. With that folder on your `PATH`:
@@ -64,9 +71,10 @@ archagent check run                                  # check your change against
 archagent --no-daemon check run origin/main...HEAD   # check a branch in CI
 archagent init --from hexagonal --dry-run            # preview a starter archagent.toml
 archagent view show src/domain/order.ts              # show the rules for one path
+archagent explain skipped-headings                   # say why a finding is reported
 ```
 
-`check run` exits 1 when an enforced finding is new or worse. `--json` prints output for scripts.
+`check run` exits 1 when an enforced finding is new or worse. A warning repeated in three or more places is one line; `--verbose` lists each. `--json` prints output for scripts.
 
 Releases cover macOS on Apple silicon and Linux on x86-64. Elsewhere, or without `gh`, the plugin builds from the checkout with `cargo`.
 

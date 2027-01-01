@@ -5,6 +5,7 @@ mod args;
 mod baseline;
 mod claims;
 mod config;
+mod explain;
 mod findings;
 mod hook;
 mod init;
@@ -157,7 +158,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
                 e.hold_to_base(&req.accept, &mut p.report)?;
                 Ok(p.report.output(p.extent, p.budget, page))
             })?;
-            print(json, &out, |o| render::check(o, &args.range))?;
+            print(json, &out, |o| render::check(o, &args.range, args.verbose))?;
             Ok(if out.selection.fails { ExitCode::from(1) } else { ExitCode::SUCCESS })
         }
         Noun::Module { verb: ModuleVerb::List } => {
@@ -173,6 +174,7 @@ fn run(cli: Cli) -> anyhow::Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Noun::Config { verb: ConfigVerb::Show } => config::show(&dir, json),
+        Noun::Explain { name } => explain::explain(name.as_deref(), json),
         Noun::Init(args) => init::init(&dir, &args, json),
         Noun::Hook { verb: HookVerb::Claude } => Ok(hook::claude(no_daemon)),
         Noun::Update { verb: UpdateVerb::Check } => {

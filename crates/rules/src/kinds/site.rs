@@ -37,11 +37,12 @@ pub(super) fn problems(path: &str, doc: &Doc, site: &Site) -> Vec<Problem> {
         if !(dated(stem) && stem.as_bytes().get(10) == Some(&b'-') && stem.len() > 11) {
             let message =
                 "a post's file name does not start with `YYYY-MM-DD-`, so Jekyll does not build it".to_string();
-            out.push(at("post-name", 1, message, "Rename it `YYYY-MM-DD-title.md`."));
+            out.push(at("misnamed-posts", "post-name", 1, message, "Rename it `YYYY-MM-DD-title.md`."));
         }
         if doc.frontmatter.is_none() {
             let message = "a post without frontmatter is copied as it is, not built, by Jekyll".to_string();
-            out.push(at("post-frontmatter", 1, message, "Start the file with `---` and `---`, with a title between."));
+            let fix = "Start the file with `---` and `---`, with a title between.";
+            out.push(at("missing-post-frontmatter", "post-frontmatter", 1, message, fix));
         }
     }
     let date = doc.frontmatter.as_ref().and_then(|f| f.values.as_ref().ok()).and_then(|v| v.get("date"));
@@ -49,7 +50,7 @@ pub(super) fn problems(path: &str, doc: &Doc, site: &Site) -> Vec<Problem> {
         && !matches!(date, Value::String(s) if dated(s))
     {
         let message = format!("the `date` {date} is not a date as `YYYY-MM-DD` or an ISO time");
-        out.push(at("date", 1, message, "Write `date: 2026-01-31`."));
+        out.push(at("invalid-page-dates", "date", 1, message, "Write `date: 2026-01-31`."));
     }
     out
 }

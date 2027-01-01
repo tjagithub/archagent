@@ -7,7 +7,7 @@ Grammar: `archagent <noun> <verb> [--param]`.
 | `init` | (a verb): `[--from <template>] [--list] [--dry-run] [--force] [--exclude <package>] [--target <branch>]` writes `archagent.toml`, asking on a terminal for what is left out (ADR 19) |
 | `config` | `show [<path>]`: each effective setting for a path and the file it came from |
 | `daemon` | `start`, `stop`, `status` |
-| `check` | `run [<range>] [--view] [--extent change\|touched\|global] [--accept <key>]... [--no-daemon]` |
+| `check` | `run [<range>] [--view] [--extent change\|touched\|global] [--accept <key>]... [--verbose] [--no-daemon]` |
 | `findings` | `next [<range>] [--view] [--session] [--extent] [--budget]`, `ack <key>...`, `defer <key>... [--reason]` |
 | `events` | `watch [--view]` |
 | `session` | `register [--parent] [--client] [--label]`, `end [<id>]`, `list [--all]`, `tree [--all]`, `watch [<id>]` |
@@ -19,7 +19,8 @@ Grammar: `archagent <noun> <verb> [--param]`.
 | `term` | `resolve` |
 | `place` | `suggest` |
 | `baseline` | `record [<rev>]`, `show [<rev>]`, `push [<remote>]`, `fetch [<remote>]` |
-| `module` | `list`, `enable`, `disable`, `explain` |
+| `explain` | (a verb): `[<name>]` says what a finding or rule means, why it is reported and how to set its level; without a name it lists all |
+| `module` | `list`, `enable`, `disable` |
 | `view` | `open [--name] [--path <glob>]... [--base] [--extent] [--budget] [--raise <module>=<level>]... [--parent] [--session]`, `close [<id>]`, `show <path>`, `tree [--all]` |
 | `snapshot` | `list`, `compare <a> [<b>]` |
 | `commit` | `report <sha>`, `simulate <sha> --onto <ref>` |

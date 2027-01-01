@@ -7,7 +7,7 @@ How a finding is worded. The reader is an agent or a tired person who has seen m
 
 | Part | Holds |
 |---|---|
-| first line | `path:line` and what is true, at the smallest span that shows it |
+| first line | `path:line` and what is true, at the smallest span that shows it, then the finding's name in brackets |
 | `also` | other places with the same cause, and whether they block |
 | `clear` | the condition that clears the finding |
 | `key` | the finding's ID |
@@ -22,7 +22,8 @@ How a finding is worded. The reader is an agent or a tired person who has seen m
 - Ask no questions ("did you mean"), and do not point with "the following" or "as shown".
 - Do not predict what an edit will do ("one change could clear all four").
 - Advice that fits every finding belongs in the session-start text, said once.
-- Put the long explanation of a rule in one place, not in each finding.
+- Put the long explanation of a rule in one place, not in each finding: `archagent explain` (`crates/core/src/names/`).
+- Name a finding as rustc names a lint: a plural that reads after "allow" (`skipped-headings`). No numbers, no severity.
 
 ```text
 src/core/invoice.ts:6  `parse` from 'foobar' returns `any`. `core` requires strict types.
@@ -36,5 +37,4 @@ src/core/invoice.ts:6  `parse` from 'foobar' returns `any`. `core` requires stri
 
 - Findings print `see` and `fix`, not `also` and `clear`, and many `fix` lines name one design.
 - The session-start text and edit refusals say that archagent names a fix.
-- Nothing explains one rule on request (rustc's `--explain`).
 - No test holds messages to these rules.

@@ -46,6 +46,7 @@ pub fn check(graph: &Graph, analysis: &Analysis, policy: &Policy) -> Vec<Finding
             }
             out.push(Finding {
                 module: MODULE.into(),
+                name: MODULE.into(),
                 key: format!("{MODULE}:{path}:{to}"),
                 path: path.clone(),
                 line: *line,

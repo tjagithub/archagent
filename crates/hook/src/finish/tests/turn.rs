@@ -163,6 +163,6 @@ fn a_finding_reported_before_stays_named() {
     o.open = vec![sample()];
     let text = result(&o, false, true, "CMD").unwrap();
     assert!(text.contains("nothing new (1 reported before)"), "{text}");
-    assert!(text.ends_with("\n  src/a.rs:4  a imports b (reported before)"), "{text}");
+    assert!(text.ends_with("\n  src/a.rs:4  a imports b [forbidden-layer-imports] (reported before)"), "{text}");
     assert_eq!(advice(&o), None);
 }
