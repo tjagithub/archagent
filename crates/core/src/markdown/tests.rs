@@ -30,6 +30,24 @@ fn a_file_gets_the_dialect_of_where_it_is_rendered() {
 }
 
 #[test]
+fn docusaurus_pages_are_judged_by_docusaurus_alone() {
+    let none = dialects("");
+    let paths = ["www/docusaurus.config.ts", "www/vault/.obsidian/app.json", "x/docusaurus.ts"];
+    let site = Site::new(true, paths.into_iter());
+    let at = |path| none.rendering(path, &site).to_string();
+    assert_eq!(at("www/docs/a.md"), "docusaurus");
+    assert_eq!(at("www/docs/a.mdx"), "docusaurus");
+    assert_eq!(at("www/docs/CLAUDE.md"), "agent");
+    assert_eq!(at("www/vault/a.md"), "obsidian and github");
+    for outside in ["www/README.md", "www/.github/a.md", "docs/a.md", "x/docs/a.md"] {
+        assert_eq!(at(outside), "github", "{outside}");
+    }
+    let page = none.rendering("www/docs/a.md", &site);
+    assert!(["pandoc.div", "pandoc.attributes", "gfm.table", "mermaid"].iter().all(|f| page.renders(f)));
+    assert!(!page.renders("github.alert") && !page.renders("obsidian.callout"));
+}
+
+#[test]
 fn a_hugo_config_turns_features_off() {
     let mut site = Site::new(true, ["hugo.toml", "site/config/_default/hugo.toml"].into_iter());
     site.narrow("hugo.toml", "[markup.goldmark.extensions]\ntable = false\nlinkify = true\n");

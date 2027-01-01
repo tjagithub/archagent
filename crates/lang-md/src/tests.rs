@@ -88,6 +88,14 @@ fn headings_links_and_fences() {
 }
 
 #[test]
+fn explicit_heading_ids_are_targets() {
+    let doc = analyze(
+        "# A {#one}\n## B {/* #two */}\n## C <!-- #three -->\n## D {#four .cls}\ntext {#five}\n```\n# E {#six}\n```\n",
+    );
+    assert_eq!(doc.ids, ["one", "two", "three", "four"]);
+}
+
+#[test]
 fn html_headings_are_headings_and_commented_ones_are_not() {
     let doc = analyze(
         "<div align=center>\n<h1>\n  <img src=x> My <b>tool</b>\n</h1>\n</div>\n\n<!--\n<h1>old</h1>\n-->\n\n## B\n",

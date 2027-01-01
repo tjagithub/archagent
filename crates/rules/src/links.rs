@@ -23,6 +23,12 @@ fn imports(path: &str) -> bool {
     matches!(path.rsplit('/').next(), Some("CLAUDE.md" | "CLAUDE.local.md"))
 }
 
+/// A path whose last part has no extension, which a site reads as the route of a page.
+fn route(target: &str) -> bool {
+    let path = target.split('?').next().unwrap_or_default();
+    !path.rsplit('/').next().is_some_and(|name| name.contains('.'))
+}
+
 #[hotpath::measure]
 pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
     let mut out = Vec::new();
@@ -35,14 +41,17 @@ pub fn check(analysis: &Analysis, policy: &Policy) -> Vec<Finding> {
         if eff.level == Level::Off {
             continue;
         }
-        let obsidian = policy.dialects.rendering(path, &analysis.site).dialects.contains(&Dialect::Obsidian);
+        let dialects = policy.dialects.rendering(path, &analysis.site).dialects;
+        let obsidian = dialects.contains(&Dialect::Obsidian);
+        let docusaurus = dialects.contains(&Dialect::Docusaurus);
         let mut seen = BTreeSet::new();
         let used = |l: &&Link| match l.kind {
             LinkKind::Url => false,
             // Elsewhere a wikilink is text, which `markdown:dialect` reports.
             LinkKind::Wikilink => obsidian,
             LinkKind::Import => imports(path),
-            LinkKind::File | LinkKind::Anchor => true,
+            LinkKind::File => !(docusaurus && route(&l.target)),
+            LinkKind::Anchor => true,
         };
         for link in doc.links.iter().filter(used) {
             let (part, message, fix) = match paths.find(path, link, obsidian) {

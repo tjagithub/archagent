@@ -39,7 +39,9 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
 - Rust paths: `#[path]` attributes, macro bodies and paths inside inline modules are not followed; a path
   through a `pub use` re-export resolves to the re-exporting file.
 - `markdown:links` reports relative routes of a site (`./page` for `page-js.md`) and anchors that its generator makes,
-  until step 4 reads the site's config. A `[[view]]` can turn the rule off for those documents.
+  until step 4 reads the site's config; Docusaurus routes are skipped. A `[[view]]` can turn the rule off for those documents.
+- A Docusaurus config is found but not read. Pages it takes from elsewhere (`path: "../docs"`) are judged as GitHub's, so
+  `:::` there is a finding until a `[[markdown]]` block names `docusaurus`.
 - The daemon does not recheck when a linked file that no adapter reads, such as an image, is deleted.
 - `/clear` ends the session only in the repository of the conversation's directory; one it also edited in another
   repository keeps it until the process exits. Claude Code gives `SessionEnd` 1.5 s, so a busy daemon may miss it.

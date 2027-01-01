@@ -33,6 +33,12 @@ static PLACEHOLDER: LazyLock<Option<Regex>> = LazyLock::new(|| {
 static CALLOUT: LazyLock<Option<Regex>> =
     LazyLock::new(|| Regex::new(r"(?m)^ {0,3}(?:> ?)+\[!([A-Za-z-]+)\]([+-]?)[ \t]*(.*)$").ok());
 
+/// An explicit heading ID: `{#id}`, or Docusaurus's `{/* #id */}` and `<!-- #id -->`.
+static HEADING_ID: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    let pattern = r"(?m)^ {0,3}#{1,6}[ \t].*(?:\{|\{/\*[ \t]*|<!--[ \t]*)#([^\s{}*>]+)[^{}\n]*(?:\}|-->)[ \t\r]*$";
+    Regex::new(pattern).ok()
+});
+
 /// The alert types github.com renders.
 const ALERTS: [&str; 5] = ["note", "tip", "important", "warning", "caution"];
 
@@ -64,6 +70,8 @@ pub(crate) fn scan(prose: &Masked, doc: &mut Doc) {
     }
     let block_ids = FEATURES.iter().filter(|(feature, _)| *feature == "obsidian.block-id");
     ids.extend(block_ids.flat_map(|(_, p)| p.find_iter(&prose.text)).map(|m| m.as_str().trim().to_string()));
+    let heading_ids = HEADING_ID.iter().flat_map(|p| p.captures_iter(&prose.text));
+    ids.extend(heading_ids.filter_map(|c| Some(c.get(1)?.as_str().to_string())));
     for found in PLACEHOLDER.iter().flat_map(|p| p.find_iter(&prose.text)) {
         let line = prose.span(found.range()).line;
         placeholders.push(Placeholder { line, text: found.as_str().into() });

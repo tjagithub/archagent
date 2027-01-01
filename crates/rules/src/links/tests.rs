@@ -46,6 +46,21 @@ fn a_site_may_serve_rooted_paths_from_a_folder_above() {
 }
 
 #[test]
+fn a_docusaurus_page_may_link_to_routes_but_not_to_missing_files() {
+    let text = "# T {#t-id}\n[a](./page) [b](../x/page?y#z) [c](#t-id) [d](gone.md) [e](#none)\n";
+    let doc = Some(Box::new(archagent_lang_md::analyze(text)));
+    let docs = [("www/docs/a.md".to_string(), Arc::new(FileFacts { doc, ..FileFacts::default() }))].into();
+    let site = Site::new(true, ["www/docusaurus.config.js"].into_iter());
+    let analysis = Analysis { docs, site, ..Analysis::default() };
+    let found = check(&analysis, &Policy::new(Config::default()).unwrap());
+    let keys: Vec<_> = found.iter().map(|f| f.key.as_str()).collect();
+    assert_eq!(
+        keys,
+        ["markdown:links:www/docs/a.md:www/docs/gone.md", "markdown:links:www/docs/a.md#:www/docs/a.md#none"]
+    );
+}
+
+#[test]
 fn each_broken_link_is_named_once() {
     let text = "[a](gone.md)\n![b](i.png) [a](gone.md)\n[c](b.md#none)\n[d](#none)\n";
     let docs = [("docs/a.md", text), ("docs/b.md", "# B\n")];

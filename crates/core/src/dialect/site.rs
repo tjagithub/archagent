@@ -1,6 +1,6 @@
 //! Who renders a file: what the repository says, and the dialects that follow.
 
-use super::Dialect::{self, Agent, Gfm, Github, Hugo, Jekyll, Mdx, Obsidian, Quarto};
+use super::Dialect::{self, Agent, Docusaurus, Gfm, Github, Hugo, Jekyll, Mdx, Obsidian, Quarto};
 
 /// What the repository says about who renders its documents.
 #[derive(Debug, Clone, Default)]
@@ -83,6 +83,9 @@ fn generator(path: &str) -> Option<(String, Dialect)> {
         ("_quarto", "yml" | "yaml") => Quarto,
         ("hugo", "toml" | "yaml" | "yml" | "json") => Hugo,
         ("_config", "yml" | "yaml") => Jekyll,
+        ("docusaurus", "js" | "cjs" | "mjs" | "ts" | "cts" | "mts") if name.starts_with("docusaurus.config.") => {
+            Docusaurus
+        }
         _ => return None,
     };
     // Hugo also reads `config/_default/hugo.toml`, which is the config of the directory above `config/`.
@@ -93,23 +96,31 @@ fn generator(path: &str) -> Option<(String, Dialect)> {
 /// Files a harness or a model reads by name.
 const AGENT_FILES: [&str; 6] = ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "SKILL.md", "llms.txt", "llms-full.txt"];
 
+/// Docusaurus builds pages from folders beside its config: not from a README next to it, nor from `.github/`.
+fn builds(generator: Dialect, inside: &str) -> bool {
+    generator != Docusaurus || (inside.contains('/') && !inside.starts_with('.'))
+}
+
 /// The renderers of a file that no `[[markdown]]` block names a dialect for.
 pub fn detect(path: &str, site: &Site) -> Vec<Dialect> {
     let name = path.rsplit('/').next().unwrap_or(path);
     // A file on GitHub is read in both places: strict first.
     let also = |own: Dialect| if site.github { vec![own, Github] } else { vec![own] };
-    let nearest =
-        site.generators.iter().filter(|(dir, _)| path.starts_with(dir.as_str())).max_by_key(|(dir, _)| dir.len());
+    let above = |(dir, own): &&(String, Dialect)| path.strip_prefix(dir.as_str()).is_some_and(|p| builds(*own, p));
+    let nearest = site.generators.iter().filter(above).max_by_key(|(dir, _)| dir.len()).map(|(_, own)| *own);
     if path.ends_with(".mdx") {
-        vec![Mdx]
+        vec![if nearest == Some(Docusaurus) { Docusaurus } else { Mdx }]
     } else if path.ends_with(".qmd") {
         vec![Quarto]
     } else if site.vaults.iter().any(|v| path.starts_with(v.as_str())) {
         also(Obsidian)
     } else if AGENT_FILES.contains(&name) {
         vec![Agent]
-    } else if let Some((_, own)) = nearest {
-        also(*own)
+    } else if nearest == Some(Docusaurus) {
+        // Its syntax is never GitHub's, so its pages are judged as the site shows them.
+        vec![Docusaurus]
+    } else if let Some(own) = nearest {
+        also(own)
     } else if site.github {
         vec![Github]
     } else {

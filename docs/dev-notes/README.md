@@ -11,8 +11,8 @@ below. Reference that stays true goes to its own file instead:
 
 ## [2026-12-08](2026-12-08.md)
 
-- milestone 1, in-process engine (`feat/first-slice`, ae90972)
-- milestone 2, daemon (`feat/daemon`, 2612c83)
+- milestone 1, in-process engine (`feat/first-slice`, d75c722)
+- milestone 2, daemon (`feat/daemon`, 80e0490)
 - load review of the milestone 2 daemon
 - a load test crashed the host
 - running limit from headroom
@@ -159,3 +159,8 @@ below. Reference that stays true goes to its own file instead:
 ## [2026-12-31](2026-12-31.md)
 
 - the repository is public (`main`)
+
+## [2027-01-01](2027-01-01.md)
+
+- a Docusaurus dialect, and explicit heading IDs as anchors (`fix/docusaurus-dialect`)
+- History rewritten

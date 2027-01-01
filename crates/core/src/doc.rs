@@ -103,6 +103,6 @@ pub struct Doc {
     pub links: Vec<Link>,
     pub fences: Vec<Fence>,
     pub syntax: Vec<Syntax>,
-    /// Targets a fragment can name besides headings: HTML ids, and block IDs as `^id`.
+    /// Targets a fragment can name besides headings: HTML ids, explicit heading IDs, and block IDs as `^id`.
     pub ids: Vec<String>,
 }

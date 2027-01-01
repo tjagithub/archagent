@@ -18,8 +18,11 @@ pub enum Dialect {
     Obsidian,
     /// Read raw by a harness or a model: CommonMark, and the GFM syntax that reads well as text (ADR 17).
     Agent,
-    /// MDX 3 with the remark-gfm defaults of Astro and Docusaurus, which `.mdx` files use.
+    /// MDX 3 with the remark-gfm defaults of Astro, which `.mdx` files use.
     Mdx,
+    /// Docusaurus 3 (docusaurus.io, 2027-01-01): MDX, admonitions and heading IDs. What its config can turn on
+    /// counts as shown, as the config is code and is not read.
+    Docusaurus,
     /// Pandoc's Markdown (pandoc.org/MANUAL, 3.x defaults).
     Pandoc,
     /// Quarto 1.x: Pandoc's Markdown, executable cells, shortcodes and Mermaid.
@@ -39,6 +42,7 @@ impl Dialect {
             Dialect::Obsidian => "obsidian",
             Dialect::Agent => "agent",
             Dialect::Mdx => "mdx",
+            Dialect::Docusaurus => "docusaurus",
             Dialect::Pandoc => "pandoc",
             Dialect::Quarto => "quarto",
             Dialect::Hugo => "hugo",
@@ -47,7 +51,7 @@ impl Dialect {
     }
 }
 
-use Dialect::{Agent, Commonmark, Gfm, Github, Hugo, Jekyll, Mdx, Obsidian, Pandoc, Quarto};
+use Dialect::{Agent, Commonmark, Docusaurus, Gfm, Github, Hugo, Jekyll, Mdx, Obsidian, Pandoc, Quarto};
 
 mod site;
 pub use site::{Site, detect};
@@ -64,17 +68,18 @@ const fn feature(id: &'static str, what: &'static str, renders: &'static [Dialec
     Feature { id, what, fix, renders }
 }
 
-const EVERY: &[Dialect] = &[Commonmark, Gfm, Github, Obsidian, Agent, Pandoc, Quarto, Hugo, Jekyll];
-const TABLES: &[Dialect] = &[Gfm, Github, Obsidian, Mdx, Pandoc, Quarto, Hugo, Jekyll];
-const GFM_TEXT: &[Dialect] = &[Gfm, Github, Obsidian, Agent, Mdx, Pandoc, Quarto, Hugo, Jekyll];
-const AUTOLINK: &[Dialect] = &[Gfm, Github, Obsidian, Agent, Mdx, Hugo];
-const NOTES: &[Dialect] = &[Github, Obsidian, Mdx, Pandoc, Quarto, Hugo, Jekyll];
+const EVERY: &[Dialect] = &[Commonmark, Gfm, Github, Obsidian, Agent, Docusaurus, Pandoc, Quarto, Hugo, Jekyll];
+const TABLES: &[Dialect] = &[Gfm, Github, Obsidian, Mdx, Docusaurus, Pandoc, Quarto, Hugo, Jekyll];
+const GFM_TEXT: &[Dialect] = &[Gfm, Github, Obsidian, Agent, Mdx, Docusaurus, Pandoc, Quarto, Hugo, Jekyll];
+const AUTOLINK: &[Dialect] = &[Gfm, Github, Obsidian, Agent, Mdx, Docusaurus, Hugo];
+const NOTES: &[Dialect] = &[Github, Obsidian, Mdx, Docusaurus, Pandoc, Quarto, Hugo, Jekyll];
 const DEFINITIONS: &[Dialect] = &[Pandoc, Quarto, Hugo, Jekyll];
-const MATH: &[Dialect] = &[Github, Obsidian, Pandoc, Quarto, Jekyll];
-const MERMAID: &[Dialect] = &[Github, Obsidian, Quarto];
+const MATH: &[Dialect] = &[Github, Obsidian, Docusaurus, Pandoc, Quarto, Jekyll];
+const MERMAID: &[Dialect] = &[Github, Obsidian, Docusaurus, Quarto];
 const SITES: &[Dialect] = &[Github, Obsidian];
 const VAULT: &[Dialect] = &[Obsidian];
 const PANDOC: &[Dialect] = &[Pandoc, Quarto];
+const FENCED: &[Dialect] = &[Docusaurus, Pandoc, Quarto];
 const SHORTCODE: &[Dialect] = &[Hugo, Quarto];
 const QUARTO: &[Dialect] = &[Quarto];
 const LIQUID: &[Dialect] = &[Jekyll];
@@ -101,8 +106,8 @@ pub const FEATURES: [Feature; 25] = [
     feature("obsidian.comment", "a `%%` comment", VAULT, "Write `<!-- … -->`."),
     feature("obsidian.block-id", "a block ID", VAULT, "Link to a heading instead."),
     feature("pandoc.citation", "a citation", PANDOC, "Link to the source. Put a literal `[@name]` in a code span."),
-    feature("pandoc.div", "a fenced div", PANDOC, "Write a quote, or plain paragraphs."),
-    feature("pandoc.attributes", "an attribute block", PANDOC, "Delete it."),
+    feature("pandoc.div", "a fenced div", FENCED, "Write a quote, or plain paragraphs."),
+    feature("pandoc.attributes", "an attribute block", FENCED, "Delete it."),
     feature("shortcode", "a shortcode", SHORTCODE, "Write the Markdown it stands for, or put it in a code span."),
     feature("liquid.output", "a Liquid output tag", LIQUID, "Write the value, or put the braces in a code span."),
     feature("liquid.tag", "a Liquid tag", LIQUID, "Delete it, or put it in a code span."),

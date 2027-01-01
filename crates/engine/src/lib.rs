@@ -151,7 +151,8 @@ impl Engine {
         let mut site = Site::default();
         if !docs.is_empty() {
             Arc::make_mut(&mut others).extend(docs.keys().cloned());
-            site = Site::new(self.repo.on_github(), others.iter().map(String::as_str));
+            // A generator's config may be code, such as `docusaurus.config.ts`.
+            site = Site::new(self.repo.on_github(), others.iter().chain(files.keys()).map(String::as_str));
             // The config is read from the worktree, whatever the snapshot is, as a snapshot keeps no text of it.
             for (dir, _) in site.generators.clone() {
                 for name in ["hugo.toml", "config/_default/hugo.toml"] {

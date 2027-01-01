@@ -44,6 +44,17 @@ fn a_document_edit_is_judged_by_its_dialect_and_frontmatter() {
 }
 
 #[test]
+fn a_site_config_that_is_code_names_the_dialect() {
+    let tmp = repo(CONFIG);
+    let admonition = ":::note\n\ntext\n\n:::\n";
+    put(tmp.path(), "www/docs/a.md", "# a\n");
+    let found = || Engine::open(tmp.path()).unwrap().check_edit("www/docs/b.md", admonition).unwrap().len();
+    assert_eq!(found(), 2);
+    put(tmp.path(), "www/docusaurus.config.ts", "export default {};\n");
+    assert_eq!(found(), 0);
+}
+
+#[test]
 fn a_link_to_a_generated_file_is_no_finding_and_links_wait_for_the_end() {
     let tmp = repo(CONFIG);
     let d = tmp.path();
