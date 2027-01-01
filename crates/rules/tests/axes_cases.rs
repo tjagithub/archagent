@@ -16,6 +16,7 @@ fn snapshot(edges: &[(&str, &str, Option<&[&str]>)]) -> Analysis {
             line: 1,
             names: names.map(|n| n.iter().map(|s| s.to_string()).collect()),
             reexport: false,
+            type_only: false,
         });
         (p.to_string(), FileFacts { imports: imports.collect(), ..FileFacts::default() })
     });

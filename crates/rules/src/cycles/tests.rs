@@ -89,12 +89,22 @@ proptest! {
         let names = names();
         let groups: Vec<BTreeSet<&str>> =
             components(&adj(&names, &edges)).into_iter().map(|g| g.into_iter().collect()).collect();
-        let keys = keys(&groups);
+        let keys = keys(MODULE, &groups);
         prop_assert_eq!(keys.iter().collect::<BTreeSet<_>>().len(), groups.len());
         for g in &groups {
             let dir = common_dir(g);
             prop_assert!(dir == "." || g.iter().all(|m| m.starts_with(&format!("{dir}/"))), "{dir} of {g:?}");
         }
+    }
+}
+
+#[test]
+fn generated_files_are_known_by_name() {
+    for path in ["src/routeTree.gen.ts", "a.generated.tsx", "src/__generated__/types.ts"] {
+        assert!(generated(path), "{path}");
+    }
+    for path in ["src/gen.ts", "src/generated/a.ts", "src/genre.ts"] {
+        assert!(!generated(path), "{path}");
     }
 }
 

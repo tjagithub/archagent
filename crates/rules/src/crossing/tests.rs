@@ -28,7 +28,7 @@ fn analysis(files: &[(&str, &[&str])]) -> Analysis {
     let facts = |specifiers: &[&str]| {
         let imports = specifiers
             .iter()
-            .map(|s| Import { specifier: (*s).into(), line: 1, names: None, reexport: false })
+            .map(|s| Import { specifier: (*s).into(), line: 1, names: None, reexport: false, type_only: false })
             .collect();
         Arc::new(FileFacts { imports, ..FileFacts::default() })
     };

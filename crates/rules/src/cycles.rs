@@ -1,8 +1,10 @@
 //! Import cycles between files: one finding per strongly connected group, with its shortest cycle.
+//! A group that only type imports close is `type-cycles`, as nothing loops once it is compiled.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
 use archagent_core::finding::{Location, Metric};
+use archagent_core::moves::Groups;
 use archagent_core::{Finding, Level, Policy};
 
 use crate::Target;
@@ -12,6 +14,7 @@ use crate::graph::Graph;
 mod tests;
 
 const MODULE: &str = "cycles";
+const TYPES: &str = "type-cycles";
 
 type Adjacency<'a> = BTreeMap<&'a str, Vec<(&'a str, u32)>>;
 
@@ -28,14 +31,25 @@ fn uses_ancestor(from: &str, to: &str) -> bool {
     dir.is_empty() || from.starts_with(&format!("{dir}/"))
 }
 
-fn adjacency<'a>(graph: &'a Graph, live: impl Fn(&str) -> bool) -> Adjacency<'a> {
+/// Code that a tool writes, by the usual names: nobody can untangle it by hand.
+fn generated(path: &str) -> bool {
+    let (dir, name) = path.rsplit_once('/').unwrap_or(("", path));
+    name.contains(".gen.") || name.contains(".generated.") || dir.split('/').any(|d| d == "__generated__")
+}
+
+/// The edges between live files; with `runtime`, without those that import only types.
+fn adjacency<'a>(graph: &'a Graph, runtime: bool, live: impl Fn(&str) -> bool) -> Adjacency<'a> {
     let mut adj = Adjacency::new();
     for (from, edges) in &graph.imports {
         if !live(from) {
             continue;
         }
+        let loaded = graph.runtime.get(from);
         let next = edges.iter().filter_map(|(t, line)| match t {
-            Target::File(to) if live(to) && !uses_ancestor(from, to) => Some((to.as_str(), *line)),
+            Target::File(to) if live(to) && !uses_ancestor(from, to) => {
+                let line = if runtime { loaded?.get(to)? } else { line };
+                Some((to.as_str(), *line))
+            }
             _ => None,
         });
         adj.insert(from.as_str(), next.collect());
@@ -145,53 +159,72 @@ fn common_dir(members: &BTreeSet<&str>) -> String {
 }
 
 /// Keyed by common directory, so a growing cycle reads as worsened; the first file breaks a tie between groups.
-fn keys(groups: &[BTreeSet<&str>]) -> Vec<String> {
+fn keys(module: &str, groups: &[BTreeSet<&str>]) -> Vec<String> {
     let dirs: Vec<String> = groups.iter().map(common_dir).collect();
     let shared = |d: &String| dirs.iter().filter(|x| *x == d).count() > 1;
     let key = |(d, g): (&String, &BTreeSet<&str>)| {
-        if shared(d) { format!("{MODULE}:{d}:{}", g.first().unwrap()) } else { format!("{MODULE}:{d}") }
+        if shared(d) { format!("{module}:{d}:{}", g.first().unwrap()) } else { format!("{module}:{d}") }
     };
     dirs.iter().zip(groups).map(key).collect()
 }
 
+fn finding(module: &str, key: String, adj: &Adjacency, members: &BTreeSet<&str>, policy: &Policy) -> Option<Finding> {
+    let anchor = *members.first()?;
+    let cycle = shortest_cycle(adj, members, anchor);
+    let &(_, line) = cycle.first()?;
+    let chain = cycle.iter().map(|(f, _)| *f).chain([anchor]).collect::<Vec<_>>().join(" → ");
+    let (kind, fix) = match module {
+        TYPES => ("Import cycle through types", "Move the types both sides need into a module neither imports."),
+        _ => (
+            "Import cycle",
+            "Move what both sides need into a module neither imports, or invert one import behind an interface.",
+        ),
+    };
+    let mut message = format!("{kind}: {chain}");
+    if members.len() > cycle.len() {
+        message.push_str(&format!(" ({} files import each other in this group)", members.len()));
+    }
+    let next = |i: usize| cycle.get(i + 1).map_or(anchor, |c| c.0);
+    let related = cycle.iter().enumerate().skip(1).map(|(i, &(path, line))| Location {
+        path: path.into(),
+        line,
+        note: Some(format!("imports {}", next(i))),
+    });
+    let eff = policy.effective(module, anchor);
+    Some(Finding {
+        module: module.into(),
+        key,
+        path: anchor.into(),
+        line,
+        symbol: None,
+        message,
+        fix: Some(fix.into()),
+        metric: Some(Metric { name: "files".into(), value: members.len() as f64, budget: 1.0 }),
+        related: related.collect(),
+        level: eff.level.min(policy.effective(MODULE, anchor).level),
+        views: eff.views.clone(),
+    })
+}
+
+/// The findings, and every member of the group behind each key.
 #[hotpath::measure]
-pub fn check(graph: &Graph, policy: &Policy) -> Vec<Finding> {
-    let live = |p: &str| policy.effective(MODULE, p).level != Level::Off;
-    let adj = adjacency(graph, live);
-    let groups: Vec<BTreeSet<&str>> = components(&adj).into_iter().map(|g| g.into_iter().collect()).collect();
-    let mut out = Vec::new();
-    for (members, key) in groups.iter().zip(keys(&groups)) {
-        let anchor = *members.first().unwrap();
-        let cycle = shortest_cycle(&adj, members, anchor);
-        let Some(&(_, line)) = cycle.first() else { continue };
-        let chain = cycle.iter().map(|(f, _)| *f).chain([anchor]).collect::<Vec<_>>().join(" → ");
-        let mut message = format!("Import cycle: {chain}");
-        if members.len() > cycle.len() {
-            message.push_str(&format!(" ({} files import each other in this group)", members.len()));
+pub fn check(graph: &Graph, policy: &Policy) -> (Vec<Finding>, Groups) {
+    let on = |module: &str, p: &str| policy.effective(module, p).level != Level::Off;
+    let live = |p: &str| on(MODULE, p) && !generated(p);
+    let groups = |adj| components(adj).into_iter().map(|g| g.into_iter().collect()).collect::<Vec<BTreeSet<&str>>>();
+    let runtime = adjacency(graph, true, live);
+    let looping = groups(&runtime);
+    let all = adjacency(graph, false, |p| live(p) && on(TYPES, p));
+    let mut typed = groups(&all);
+    // A group with a runtime loop in it is reported as that loop, not twice.
+    let loops: BTreeSet<&str> = looping.iter().flatten().copied().collect();
+    typed.retain(|g| g.is_disjoint(&loops));
+    let mut out = (Vec::new(), Groups::new());
+    for (module, adj, groups) in [(MODULE, &runtime, &looping), (TYPES, &all, &typed)] {
+        for (members, key) in groups.iter().zip(keys(module, groups)) {
+            out.0.extend(finding(module, key.clone(), adj, members, policy));
+            out.1.insert(key, members.iter().map(|m| m.to_string()).collect());
         }
-        let next = |i: usize| cycle.get(i + 1).map_or(anchor, |c| c.0);
-        let related = cycle.iter().enumerate().skip(1).map(|(i, &(path, line))| Location {
-            path: path.into(),
-            line,
-            note: Some(format!("imports {}", next(i))),
-        });
-        let eff = policy.effective(MODULE, anchor);
-        out.push(Finding {
-            module: MODULE.into(),
-            key,
-            path: anchor.into(),
-            line,
-            symbol: None,
-            message,
-            fix: Some(
-                "Move what both sides need into a module neither imports, or invert one import behind an interface."
-                    .into(),
-            ),
-            metric: Some(Metric { name: "files".into(), value: members.len() as f64, budget: 1.0 }),
-            related: related.collect(),
-            level: eff.level,
-            views: eff.views.clone(),
-        });
     }
     out
 }

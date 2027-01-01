@@ -33,7 +33,7 @@ fn a_file_that_no_adapter_reads_is_never_judged() {
 
 #[test]
 fn a_document_edit_is_judged_by_its_dialect_and_frontmatter() {
-    let structure = "[modules]\n\"markdown:structure\" = \"enforce\"\n";
+    let structure = "[modules]\n\"markdown:structure\" = \"enforce\"\n\"markdown:dialect\" = \"enforce\"\n";
     let tmp = repo(&CONFIG.replace("[modules]\n", structure));
     let engine = Engine::open(tmp.path()).unwrap();
     let found =
@@ -45,7 +45,7 @@ fn a_document_edit_is_judged_by_its_dialect_and_frontmatter() {
 
 #[test]
 fn a_site_config_that_is_code_names_the_dialect() {
-    let tmp = repo(CONFIG);
+    let tmp = repo(&CONFIG.replace("[modules]\n", "[modules]\n\"markdown:dialect\" = \"enforce\"\n"));
     let admonition = ":::note\n\ntext\n\n:::\n";
     put(tmp.path(), "www/docs/a.md", "# a\n");
     let found = || Engine::open(tmp.path()).unwrap().check_edit("www/docs/b.md", admonition).unwrap().len();

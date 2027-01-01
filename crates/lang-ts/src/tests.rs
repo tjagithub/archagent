@@ -280,3 +280,17 @@ fn only_exports_from_another_file_are_reexports() {
     let passed: Vec<_> = f.imports.iter().filter(|i| i.reexport).map(|i| i.specifier.as_str()).collect();
     assert_eq!(passed, ["./b", "./c"]);
 }
+
+#[test]
+fn only_imports_written_as_types_are_type_only() {
+    let types = "import type { A } from './a';\nimport { type B } from './b';\nexport type { C } from './c';\n\
+        export { type D } from './d';\nexport type * from './e';\nlet f: import('./f').F;\n";
+    let values = "import { type G, g } from './g';\nimport './h';\nimport {} from './i';\nimport('./j');\n\
+        export * from './k';\nexport { l } from './l';\nimport { m } from './m';\n";
+    for (src, type_only) in [(types, true), (values, false)] {
+        let f = analyze("src/z.ts", src);
+        assert!(f.parse_errors.is_empty(), "{:?}", f.parse_errors);
+        assert_eq!(f.imports.len(), src.lines().count());
+        f.imports.iter().for_each(|i| assert_eq!(i.type_only, type_only, "{}", i.specifier));
+    }
+}

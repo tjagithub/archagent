@@ -30,7 +30,9 @@ What the shipped milestones do not cover yet. Remove a line when a change closes
   tsconfig `paths` and `baseUrl` come from the nearest `tsconfig.json`/`jsconfig.json`, and `#x` imports from the
   nearest `package.json`. Not read: `include`/`files` (a file in a named config such as `tsconfig.app.json`),
   `extends` of a package (`@tsconfig/node20`), `references` and `rootDirs`.
-- A cycle is keyed by its members' common directory. A cycle that spreads into a parent directory gets a new key.
+- A cycle that spreads is matched by the files of its old shortest loop. If fewer than two of them stay in the group, it
+  is `new`. A larger type-only group around a runtime loop is not reported until that loop is gone.
+- An import that is used only as a type but not marked `type` counts as a runtime import in `cycles`.
 - `shadowing` reads only top-level definitions, so a local that hides an import is not seen.
 - Names bound by destructuring (`export const { a, b } = load()`) are not TS definitions or symbols, so no rule sees
   them and an edit to one claims nothing.

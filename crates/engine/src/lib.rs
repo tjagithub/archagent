@@ -205,7 +205,7 @@ impl Engine {
         old.extend(typed.0);
         new.findings.extend(typed.1);
         if !old.is_empty() && !new.findings.is_empty() {
-            follow(&mut old, &new.findings, &self.repo.moves(&before, &after)?);
+            follow(&mut old, &new.findings, &self.repo.moves(&before, &after)?, &new.groups);
         }
         let mut compared = compare(&old, &new.findings);
         let mut notices = new.notices;

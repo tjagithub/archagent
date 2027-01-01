@@ -8,7 +8,7 @@ use archagent_core::{Config, Finding, Policy};
 use archagent_rules::{Analysis, evaluate};
 
 pub fn import(specifier: &str, line: u32) -> Import {
-    Import { specifier: specifier.into(), line, names: None, reexport: false }
+    Import { specifier: specifier.into(), line, names: None, reexport: false, type_only: false }
 }
 
 /// A file that imports each specifier on its own line.

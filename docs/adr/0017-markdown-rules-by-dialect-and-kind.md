@@ -60,10 +60,10 @@ as phrase lists out of the enforced rules.
 
 ### Rules
 
-- `markdown:dialect` (enforce): a syntax use the file's dialect does not render. The fix names the equivalent
+- `markdown:dialect` (warn): a syntax use the file's dialect does not render. The fix names the equivalent
   when there is one: wikilink to relative link, `%%` to `<!-- -->`, callout to alert or fenced div for the
   shared types, `<!-- -->` to `{/* */}` in MDX.
-- `markdown:links` (enforce): file links, heading anchors (the dialect's slug rules), wikilinks and embeds
+- `markdown:links` (warn): file links, heading anchors (the dialect's slug rules), wikilinks and embeds
   (Obsidian's resolution), Quarto cross-references and `@path` imports resolve.
 - `markdown:structure` (warn): the frontmatter parses, one H1, no skipped heading levels.
 - Kinds come after the dialects, each its own module so a repository can turn one off: ADR, CHANGELOG (Keep a

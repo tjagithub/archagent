@@ -7,8 +7,10 @@ use archagent_rules::{Analysis, evaluate, modules};
 use common::{analysis, def, policy};
 
 fn file(imports: &[&str], defs: Vec<Def>) -> FileFacts {
-    let imports =
-        imports.iter().map(|s| Import { specifier: s.to_string(), line: 1, names: None, reexport: false }).collect();
+    let imports = imports
+        .iter()
+        .map(|s| Import { specifier: s.to_string(), line: 1, names: None, reexport: false, type_only: false })
+        .collect();
     FileFacts { imports, defs, ..FileFacts::default() }
 }
 

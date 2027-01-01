@@ -49,6 +49,9 @@ pub struct Import {
     /// `export … from` or a visible `use`: files that import this one can reach the target through it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub reexport: bool,
+    /// Written as types only (`import type`), so it is gone after compilation.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub type_only: bool,
 }
 
 /// tsconfig settings that move imports: `extends`, `compilerOptions.baseUrl` and `compilerOptions.paths`.

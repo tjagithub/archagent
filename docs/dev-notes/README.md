@@ -164,3 +164,4 @@ below. Reference that stays true goes to its own file instead:
 
 - a Docusaurus dialect, and explicit heading IDs as anchors (`fix/docusaurus-dialect`)
 - History rewritten
+- Markdown rules and cycles through types only warn (`fix/default-levels`)

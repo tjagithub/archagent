@@ -12,10 +12,10 @@ pub enum Level {
 
 impl Level {
     /// The level of a module that `archagent.toml` does not name: import rules block, the others report.
+    /// Markdown rules only warn until a repository opts in, and so do cycles that types alone close.
     pub fn default_for(module: &str) -> Self {
         match module {
-            "layers" | "cycles" | "unresolved" | "package-paths" | "markdown:dialect" | "markdown:links"
-            | "markdown:skill" => Level::Enforce,
+            "layers" | "cycles" | "unresolved" | "package-paths" => Level::Enforce,
             "types:any-crossing" => Level::Off,
             _ => Level::Warn,
         }

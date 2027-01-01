@@ -31,10 +31,15 @@ Built-in rules. The first four judge imports and default to `enforce`; `types:an
 defaults to `off`, and the others to `warn`:
 
 - `layers`: `[[layer]]` blocks with `may_import` and `deny_packages`. In TypeScript, `import()`, type imports, bundler
-  queries (`./w.ts?worker`) and JSON files count like any import, here and in `cycles`.
+  queries (`./w.ts?worker`) and JSON files count like any import, here and in the
+  cycle rules.
 - `cycles`: one finding per group of files that import each other. It shows the shortest loop and counts the
   group's files, so a growing group is worse. A Rust module that uses its parent or crate root is no cycle edge.
-  Files where `cycles` is `off` leave the graph.
+  Files where `cycles` is `off` leave the graph, and so do generated files: `.gen.` or `.generated.` in the name, or a
+  `__generated__` folder. A group that spreads to another directory stays the same finding, and is worse.
+- `type-cycles` (warns): a group that only type imports close (`import type`, `import { type A }`, `import("./x").T`), as
+  nothing loops at run time. It runs where `cycles` does, never at a higher level. A group with a runtime loop in it is
+  reported as `cycles` alone.
 - `unresolved`: a TypeScript import of a file that does not exist, relative or through an alias such as `@/x`. A file that
   git ignores counts as generated, so it is not reported. Rust is left to its compiler.
 - `package-paths`: a relative import into another named package. Import the package by its name.

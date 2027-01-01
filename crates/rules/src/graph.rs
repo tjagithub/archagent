@@ -15,6 +15,8 @@ pub struct Graph {
     /// importer → (target, line)
     pub imports: BTreeMap<String, Vec<(Target, u32)>>,
     pub file_edges: BTreeSet<(String, String)>,
+    /// importer → file → the first line that imports more than types from it
+    pub runtime: BTreeMap<String, BTreeMap<String, u32>>,
     /// The file edges that pass the target's names on.
     reexports: BTreeSet<(String, String)>,
     /// (importer, file) → the names the importer binds from it unqualified; `None` for all.
@@ -58,6 +60,9 @@ impl Graph {
         let Target::File(to) = target else { return };
         if to != from {
             self.file_edges.insert((from.to_string(), to.clone()));
+            if !import.type_only {
+                self.runtime.entry(from.into()).or_default().entry(to.clone()).or_insert(import.line);
+            }
             if import.reexport {
                 self.reexports.insert((from.to_string(), to.clone()));
             }

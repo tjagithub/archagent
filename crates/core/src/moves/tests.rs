@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Moves, follow};
+use super::{Groups, Moves, follow};
 use crate::finding::{Location, Metric, compare};
 use crate::{Finding, Level, Status};
 
@@ -35,7 +35,7 @@ fn statuses(old: Finding, new: Finding, moves: &[(&str, &str)]) -> Vec<Status> {
     let moves: Moves = moves.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
     let mut original = [old];
     let changed = [new];
-    follow(&mut original, &changed, &moves);
+    follow(&mut original, &changed, &moves, &Groups::new());
     compare(&original, &changed).into_iter().map(|c| c.status).collect()
 }
 
@@ -78,6 +78,22 @@ fn a_cycle_follows_its_files_to_another_directory() {
 }
 
 #[test]
+fn a_cycle_that_spreads_to_another_directory_keeps_its_history() {
+    let sized = |value, f| Finding { metric: Some(Metric { name: "files".into(), value, budget: 1.0 }), ..f };
+    let status = |members: &[&str], module: &str| {
+        let key = format!("{module}:.");
+        let mut original = [sized(2.0, cycle("cycles:x", ["x/a.ts", "x/b.ts"]))];
+        let changed = [sized(3.0, cycle(&key, ["w/c.ts", "x/a.ts"]))];
+        let groups = Groups::from([(key, members.iter().map(|m| m.to_string()).collect())]);
+        follow(&mut original, &changed, &Moves::new(), &groups);
+        compare(&original, &changed).into_iter().map(|c| c.status).collect::<Vec<_>>()
+    };
+    assert_eq!(status(&["w/c.ts", "x/a.ts", "x/b.ts"], "cycles"), [Status::Worsened]);
+    assert_eq!(status(&["w/c.ts", "w/d.ts", "x/a.ts"], "cycles"), NEW, "one shared file is not the same cycle");
+    assert_eq!(status(&["w/c.ts", "x/a.ts", "x/b.ts"], "type-cycles").len(), 2);
+}
+
+#[test]
 fn an_overlap_survives_a_move_that_swaps_its_sides() {
     let pair = |key: &str, path: &str, other: &str| Finding { symbol: Some("X".into()), ..cycle(key, [path, other]) };
     let old = pair("sig:b.ts:X:a.ts:X", "b.ts", "a.ts");
@@ -111,7 +127,7 @@ proptest! {
             picked.iter().zip(&moved).filter(|(_, m)| **m).map(|(p, _)| (p.to_string(), format!("lib/{p}"))).collect();
         let mut original: Vec<Finding> = picked.iter().map(|p| break_in(p)).collect();
         let changed: Vec<Finding> = picked.iter().map(|p| break_in(moves.get(*p).map_or(p, String::as_str))).collect();
-        follow(&mut original, &changed, &moves);
+        follow(&mut original, &changed, &moves, &Groups::new());
         prop_assert!(compare(&original, &changed).iter().all(|c| c.status == Status::Unchanged));
     }
 
@@ -124,7 +140,7 @@ proptest! {
         let at = |k: &String| k.split(':').nth(1).unwrap().to_string();
         let mut original: Vec<Finding> = old.iter().map(|k| finding(k, &at(k), "")).collect();
         let changed: Vec<Finding> = new.iter().map(|k| finding(k, &at(k), "")).collect();
-        follow(&mut original, &changed, &moves);
+        follow(&mut original, &changed, &moves, &Groups::new());
         let after: Vec<&String> = original.iter().map(|f| &f.key).collect();
         prop_assert_eq!(after.iter().collect::<std::collections::BTreeSet<_>>().len(), after.len());
         for (before, now) in old.iter().zip(&after) {

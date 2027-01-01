@@ -26,6 +26,7 @@ use archagent_core::config::ConfigError;
 use archagent_core::contexts::Contexts;
 use archagent_core::dialect::Site;
 use archagent_core::facts::FileFacts;
+use archagent_core::moves::Groups;
 use archagent_core::{Finding, Level, Policy};
 use serde::{Deserialize, Serialize};
 
@@ -38,7 +39,7 @@ pub use unresolved::missing_target;
 pub const GATED: [&str; 3] = ["layers", "markdown:dialect", "package-paths"];
 
 /// The modules that are not signatures, and what each reports.
-const BUILT_IN: [(&str, &str); 17] = [
+const BUILT_IN: [(&str, &str); 18] = [
     ("markdown:adr", "a decision record without context, decision, consequences or status, or with a number twice"),
     ("markdown:agent-file", "a CLAUDE.md or AGENTS.md with frontmatter, which is read as text, or too long"),
     ("markdown:llms", "an llms.txt that does not start with an H1 or whose list items are not links"),
@@ -54,6 +55,7 @@ const BUILT_IN: [(&str, &str); 17] = [
     ("markdown:skill", "a SKILL.md whose frontmatter lacks a sound name or description"),
     ("markdown:structure", "frontmatter that does not parse, not one H1, or a skipped heading level"),
     ("package-paths", "a relative import into another workspace package"),
+    ("type-cycles", "files that import each other in a loop, but only through types"),
     (ANY_CROSSING, "an `any` that enters a path from another layer, a package, a global or a caller"),
     ("unresolved", "an import of a file that does not exist"),
 ];
@@ -90,6 +92,8 @@ pub struct Notice {
 pub struct Evaluation {
     pub findings: Vec<Finding>,
     pub notices: Vec<Notice>,
+    /// The files of each import cycle, by finding key.
+    pub groups: Groups,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -114,7 +118,9 @@ pub fn evaluate(analysis: &Analysis, policy: &Policy) -> Result<Evaluation, Conf
     eval.findings.extend(complexity::check(analysis, policy));
     eval.findings.extend(layers::check(&graph, policy)?);
     eval.findings.extend(coupling::check(&graph, policy));
-    eval.findings.extend(cycles::check(&graph, policy));
+    let (cycles, groups) = cycles::check(&graph, policy);
+    eval.findings.extend(cycles);
+    eval.groups = groups;
     eval.findings.extend(unresolved::check(&graph, analysis, policy));
     eval.findings.extend(package_paths::check(analysis, policy));
     eval.findings.extend(dialect::check(analysis, policy));

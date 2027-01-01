@@ -100,16 +100,16 @@ impl Collector<'_> {
     }
 
     /// Without a bundler query: `./w.ts?worker` depends on `./w.ts`.
-    fn import(&mut self, specifier: Option<&str>, span: Span, names: Option<Vec<String>>) {
+    fn import(&mut self, specifier: Option<&str>, span: Span, names: Option<Vec<String>>, type_only: bool) {
         if let Some(specifier) = specifier.and_then(|s| s.split('?').next()) {
             let line = self.lines.line(span);
-            self.facts.imports.push(Import { specifier: specifier.into(), line, names, reexport: false });
+            self.facts.imports.push(Import { specifier: specifier.into(), line, names, reexport: false, type_only });
         }
     }
 
-    fn reexport(&mut self, specifier: Option<&str>, span: Span, names: Option<Vec<String>>) {
+    fn reexport(&mut self, specifier: Option<&str>, span: Span, names: Option<Vec<String>>, type_only: bool) {
         let known = self.facts.imports.len();
-        self.import(specifier, span, names);
+        self.import(specifier, span, names, type_only);
         self.facts.imports[known..].iter_mut().for_each(|i| i.reexport = true);
     }
 
@@ -155,13 +155,19 @@ impl Collector<'_> {
         let Some(module) = stmt.as_module_declaration() else { return };
         match module {
             ModuleDeclaration::ImportDeclaration(i) => {
-                self.import(i.source.value.as_str(), i.span, Some(i.specifiers.as_ref().map_or(vec![], |s| bound(s))));
+                let names = i.specifiers.as_ref().map_or(vec![], |s| bound(s));
+                let type_only = i.import_kind.is_type() || i.specifiers.as_ref().is_some_and(|s| only_types(s));
+                self.import(i.source.value.as_str(), i.span, Some(names), type_only);
             }
             ModuleDeclaration::ExportAllDeclaration(e) => {
-                self.reexport(e.source.value.as_str(), e.span, e.exported.as_ref().map(|_| vec![]));
+                let names = e.exported.as_ref().map(|_| vec![]);
+                self.reexport(e.source.value.as_str(), e.span, names, e.export_kind.is_type());
             }
             // Re-exported names are not bound in this file.
-            ModuleDeclaration::ExportFromDeclaration(e) => self.reexport(e.source.value.as_str(), e.span, Some(vec![])),
+            ModuleDeclaration::ExportFromDeclaration(e) => {
+                let inline = !e.specifiers.is_empty() && e.specifiers.iter().all(|s| s.export_kind.is_type());
+                self.reexport(e.source.value.as_str(), e.span, Some(vec![]), e.export_kind.is_type() || inline);
+            }
             ModuleDeclaration::ExportDeclaration(e) => self.declaration(&e.declaration, true),
             ModuleDeclaration::ExportDefaultDeclaration(e) => match &e.declaration {
                 ExportDefaultDeclarationKind::FunctionDeclaration(f) => {
@@ -180,6 +186,12 @@ impl Collector<'_> {
             _ => {}
         }
     }
+}
+
+/// `import { type A, type B }`: every name is marked as a type.
+fn only_types(specifiers: &[ImportDeclarationSpecifier]) -> bool {
+    let marked = |s: &_| matches!(s, ImportDeclarationSpecifier::ImportSpecifier(s) if s.import_kind.is_type());
+    !specifiers.is_empty() && specifiers.iter().all(marked)
 }
 
 /// Names an import binds as they are spelled in the source module: not namespaces, nor renamed imports.
@@ -212,8 +224,8 @@ fn collect(allocator: &Allocator, path: &str, src: &str) -> (FileFacts, Vec<Stri
     }
     let mut nested = nested::Nested::default();
     nested.visit_program(&ret.program);
-    for (specifier, span) in nested.0 {
-        c.import(Some(&specifier), span, Some(vec![]));
+    for (specifier, span, type_only) in nested.0 {
+        c.import(Some(&specifier), span, Some(vec![]), type_only);
     }
     c.facts.imports.sort_by_key(|i| i.line);
     c.facts.parse_errors = ret.diagnostics.iter().map(|e| e.to_string()).collect();
